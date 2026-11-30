@@ -16,6 +16,8 @@ public static class ThemeManager
     [
         ("Dark", "Dark"), ("Light", "Light"),
         ("Steel", "Steel"), ("Chart Room", "ChartRoom"), ("Combat Information Center", "CIC"),
+        // Seasonal, temporary: to be archived after the holidays (a saved "Neon Christmas" setting then falls back to System).
+        ("Neon Christmas", "NeonChristmas"),
     ];
 
     public static readonly IReadOnlyList<string> Options = ["System", .. Themes.Select(t => t.Name)];

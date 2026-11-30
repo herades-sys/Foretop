@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Live Battle: choose the columns.** A new **Columns** button (and right-click on a column header) lists the
+  statistics columns with a tick each: battles, win rate, damage, XP, PR, karma, ship battles, ship win rate, ship PR
+  and the last 7 days. Untick the ones you don't want; both teams follow, and the choice is kept for the next start.
+  Player and ship always show; **Show all** brings everything back.
+- **Neon Christmas theme.** A seasonal theme for the holidays (Settings → Theme), removed again after the season;
+  anyone still using it then goes back to System. Combat Information Center's layout, font and dense rows with a cyan
+  interface, emerald success colours, a thin row of small cyan, green and red lights under the top bar, a green and red
+  line under the logo and three snowflakes in the sidebar. All of it is static (no animation). Rating, class, team and
+  armour colours are unchanged. Switching to another theme removes the decorations.
+- **Fixes.** A damaged replay with a huge packet size is reported as a cut-off packet instead of failing to open. A
+  replay whose `playerName` is not text no longer breaks the player list. Counting your battle result no longer
+  holds up the next battle's starting totals while ship statistics and expected values are fetched.
+
 ## 1.10.1 — 2026-11-26
 
 - **Battle History: YOUR PR.** A new column shows your Personal Rating in each battle (the wows-numbers formula on

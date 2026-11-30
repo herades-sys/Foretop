@@ -10,6 +10,9 @@ public partial class MainWindow : Window
     {
         _host = host;
         InitializeComponent();
+        // Static seasonal details, only for a theme that asks for them; a theme switch builds a new window, so this is enough.
+        if (TryFindResource("SeasonalDecor") is true)
+            SeasonLights.Visibility = SeasonLine.Visibility = SeasonSnow.Visibility = Visibility.Visible;
         var s = host.Settings.Current;
         Width = Math.Max(MinWidth, s.WindowWidth);
         Height = Math.Max(MinHeight, s.WindowHeight);

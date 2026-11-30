@@ -99,7 +99,7 @@ dotnet test
 dotnet run --project src/Foretop.App
 ```
 
-Theme colours come from `docs/themes/themes.json` (`python tools/themes/make_theme_xaml.py` writes the XAML).
+Theme colours come from `docs/themes/themes.json` (`python tools/themes/make_theme_xaml.py` writes the XAML). A theme may add its own colour keys and `"seasonalDecor": true` for the static seasonal details in the main window (Neon Christmas).
 
 Release build (tests, self-contained publish, MSI via WiX 5 from NuGet, portable zip,
 SHA-256 list) into `dist\`; the previous `dist\` is moved to `build\archive\`:
@@ -145,7 +145,7 @@ Ship Intelligence (applied once the ship data is loaded): `--ship <name>`,
 `--account <name>` (session only, not saved).
 Others: `--data-dir <folder>` (use another data folder, so test runs never touch your real settings and database),
 `--anonymize` (player names → "Player 1, 2…", no clan tags; for screenshots), `--stats-filter <min tier>`, `--stats-mode <Random|Ranked|Coop|Operations|Battle>`,
-`--stats-view <Overall|Filtered|Both>`, `--replay <path|latest>` (any folder), `--replay-time <s>`, `--replay-debug`, `--replay-full`, `--replay-zoom <z>[,x,z]`,
+`--stats-view <Overall|Filtered|Both>`, `--hide-columns "XP,SHIP BTL"` (Live Battle columns off for this run, not saved), `--column-picker` (open the Columns list), `--replay <path|latest>` (any folder), `--replay-time <s>`, `--replay-debug`, `--replay-full`, `--replay-zoom <z>[,x,z]`,
 `--render-minimap <WxH,…> <folder>`, `--window <WxH>` (may exceed the monitor), `--analytics-source <Account|Recorded>`, `--analytics-tiers 8,10`,
 `--analytics-min 20`, `--analytics-class Battleship`, `--player-search <text>`, `--clan <tag>`, `--clan-search <text>`, `--soak <minutes>` (long-session test, needs
 `--data-dir`), `--update-feed <json>`,

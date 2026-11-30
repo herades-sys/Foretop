@@ -48,15 +48,24 @@
                 </Style>
             </Border.Style>
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="44" Margin="16,0">
-                    <Grid Width="22" Height="22" VerticalAlignment="Center">
-                        <Border Background="{DynamicResource Accent}" CornerRadius="{DynamicResource RadiusCard}" />
-                        <Path Data="{StaticResource LogoMark}" Stroke="#0B1522" StrokeThickness="1.7" StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform" />
+                <Grid DockPanel.Dock="Top" Height="44">
+                    <StackPanel Orientation="Horizontal" Margin="16,0">
+                        <Grid Width="22" Height="22" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource Accent}" CornerRadius="{DynamicResource RadiusCard}" />
+                            <Path Data="{StaticResource LogoMark}" Stroke="#0B1522" StrokeThickness="1.7" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform" />
+                        </Grid>
+                        <TextBlock Text="Foretop" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"
+                                   Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolVis}}" />
+                    </StackPanel>
+                    <!-- Seasonal themes only (SeasonalDecor): a thin static green and red line under the logo -->
+                    <Grid x:Name="SeasonLine" VerticalAlignment="Bottom" Height="1" Margin="16,0,16,0" Opacity="0.7" IsHitTestVisible="False"
+                          Visibility="Collapsed">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <Rectangle Fill="{DynamicResource ChristmasGreen}" />
+                        <Rectangle Grid.Column="1" Fill="{DynamicResource ChristmasRed}" />
                     </Grid>
-                    <TextBlock Text="Foretop" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"
-                               Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolVis}}" />
-                </StackPanel>
+                </Grid>
 
                 <!-- Account footer -->
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="19,14"
@@ -111,6 +120,14 @@
                     </Button.Style>
                 </Button>
 
+                <Grid>
+                <!-- Seasonal themes only (SeasonalDecor): three small static snowflakes in the empty space under the pages -->
+                <Canvas x:Name="SeasonSnow" Width="70" Height="44" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10"
+                        IsHitTestVisible="False" Visibility="Collapsed">
+                    <TextBlock Text="❄" FontFamily="Segoe UI Symbol" FontSize="15" Foreground="{DynamicResource ChristmasIce}" Opacity="0.32" Canvas.Left="6" Canvas.Top="16" />
+                    <TextBlock Text="❄" FontFamily="Segoe UI Symbol" FontSize="10" Foreground="{DynamicResource ChristmasIce}" Opacity="0.24" Canvas.Left="31" Canvas.Top="2" />
+                    <TextBlock Text="❄" FontFamily="Segoe UI Symbol" FontSize="12" Foreground="{DynamicResource ChristmasIce}" Opacity="0.28" Canvas.Left="50" Canvas.Top="22" />
+                </Canvas>
                 <StackPanel Margin="0,8,0,0">
                     <RadioButton Style="{StaticResource NavButton}" Content="Dashboard" Tag="{StaticResource IconDashboard}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Dashboard}" />
@@ -133,6 +150,7 @@
                     <RadioButton Style="{StaticResource NavButton}" Content="Settings" Tag="{StaticResource IconSettings}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Settings}" />
                 </StackPanel>
+                </Grid>
             </DockPanel>
         </Border>
 
@@ -205,6 +223,8 @@
                     </StackPanel>
                 </Grid>
             </Border>
+            <!-- Seasonal themes only (SeasonalDecor): small static lights along the top bar's bottom line; takes no space -->
+            <views:SeasonalLights x:Name="SeasonLights" VerticalAlignment="Bottom" Margin="0,0,0,-4" Panel.ZIndex="1" Visibility="Collapsed" />
 
             <ContentControl Grid.Row="1" Content="{Binding CurrentContent}" Focusable="False" />
 

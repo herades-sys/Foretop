@@ -75,6 +75,12 @@ make room for full player and ship names, in this order: 7 days, XP, ship win ra
 battles, PR, damage. The team header says which are hidden ("XP, SHIP WR hidden"); they return when the window is wider, and their values are always in
 the row's tooltip. If even then a name does not fit, it ends in "…" and the tooltip shows it in full.
 
+**Columns** (top right, next to Refresh) chooses which statistics the tables show: tick or untick battles, win rate,
+damage, XP, PR, karma, ship battles, ship win rate, ship PR and the last 7 days. Right-clicking a column header opens
+the same list. Player and ship always show. The choice is kept for the next start; the button reads "Columns (6/10)"
+while some are off, and **Show all** brings them all back. A ticked column can still be left out when it has no data
+(PR outside Random battles, karma with the lookup off, XP and 7 days in compact mode) or when the window is too narrow.
+
 **Mode** (above the tables): which battles the columns count. **Random** (the default), **Ranked**, **Co-op** or
 **Operations**; **Battle's mode** follows the battle on screen (Ranked statistics in a ranked battle, and so on;
 Random for battle types the API has no statistics for, such as clan battles). The badge next to each team name says
@@ -346,7 +352,7 @@ and sends nothing about you; it needs the GitHub repository to be public.
 | Switch to Live Battle | Jump to the battle when one starts. |
 | Show bots | Show AI ships in co-op and operations. |
 | Show karma from WoWS Karma | The KARMA column and its lookup; sends the battle's account IDs to wows-karma.com. On by default. |
-| Theme | System (follows Windows), Dark, Light, Steel (refined dark, higher contrast), Chart Room (light, paper and navy ink) or Combat Information Center (near-black, dense, blue vs orange teams). A theme sets colours, corners, fonts and row height; a font chosen below overrides its fonts. |
+| Theme | System (follows Windows), Dark, Light, Steel (refined dark, higher contrast), Chart Room (light, paper and navy ink) or Combat Information Center (near-black, dense, blue vs orange teams); for the holidays also Neon Christmas (Combat Information Center with a cyan interface, emerald success colours and static lights and snowflakes; nothing moves), a seasonal theme that will be removed again. A theme sets colours, corners, fonts and row height; a font chosen below overrides its fonts. |
 | Font | Any font installed on Windows (the list shows each in its own style); Default is Segoe UI. |
 | Text size | 90–150 %. Scales the whole interface, so tables and charts keep their proportions. |
 | Check for updates | Look for a new version on GitHub after start and once a day (About → Updates). |
