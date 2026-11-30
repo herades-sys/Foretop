@@ -71,6 +71,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             new("KARMA", "Karma", "In-game karma from WoWS Karma (when the lookup is on in Settings)"),
             new("SHIP BTL", "Battles in this ship", "The player's battles in the ship of this battle"),
             new("SHIP WR", "Win rate in this ship", "The player's win rate in the ship of this battle"),
+            new("SHIP DMG", "Damage in this ship", "The player's average damage in the ship of this battle"),
             new("SHIP PR", "PR in this ship", "Personal Rating in the ship of this battle (Random battles only)"),
             new("7 DAYS", "Last 7 days", "Win rate over the last 7 days (needs earlier statistics saved by Foretop)"),
         ];
@@ -121,6 +122,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         new("Avg damage", nameof(PlayerRowViewModel.AvgDamage), true),
         new("Battles", nameof(PlayerRowViewModel.Battles), true),
         new("Ship win rate", nameof(PlayerRowViewModel.ShipWinRate), true),
+        new("Ship avg damage", nameof(PlayerRowViewModel.ShipAvgDamage), true),
         new("Recent win rate", nameof(PlayerRowViewModel.RecentWinRate), true),
     ];
 

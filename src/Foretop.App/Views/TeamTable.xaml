@@ -162,7 +162,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn x:Name="XpColumn" Header="XP" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="8" SortMemberPath="AvgXp">
+                    <DataGridTemplateColumn x:Name="XpColumn" Header="XP" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="9" SortMemberPath="AvgXp">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
 <StackPanel VerticalAlignment="Center">
@@ -188,7 +188,7 @@
                     </DataGridTemplateColumn>
 
                     <!-- In-game karma from WoWS Karma (third party); off in Settings: column disabled -->
-                    <DataGridTemplateColumn x:Name="KarmaColumn" Header="KARMA" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="6" SortMemberPath="Karma">
+                    <DataGridTemplateColumn x:Name="KarmaColumn" Header="KARMA" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="7" SortMemberPath="Karma">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock x:Name="k" Text="{Binding KarmaText}" Style="{StaticResource Num}" VerticalAlignment="Center" />
@@ -202,7 +202,7 @@
                     </DataGridTemplateColumn>
 
                     <!-- Statistics in the ship of this battle (not affected by the tier filter) -->
-                    <DataGridTemplateColumn Header="SHIP BTL" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="4" SortMemberPath="ShipBattles">
+                    <DataGridTemplateColumn Header="SHIP BTL" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="5" SortMemberPath="ShipBattles">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding ShipBattlesText}" Style="{StaticResource Num}" VerticalAlignment="Center" />
@@ -210,7 +210,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="SHIP WR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="7" SortMemberPath="ShipWinRate">
+                    <DataGridTemplateColumn Header="SHIP WR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="8" SortMemberPath="ShipWinRate">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding ShipWinRateText}" Style="{StaticResource Num}" VerticalAlignment="Center"
@@ -219,7 +219,17 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn x:Name="ShipPrColumn" Header="SHIP PR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="5" SortMemberPath="ShipPr">
+                    <!-- Average damage in the ship of this battle; coloured against that ship's expected damage (wows-numbers) -->
+                    <DataGridTemplateColumn Header="SHIP DMG" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="4" SortMemberPath="ShipAvgDamage">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding ShipAvgDamageText}" Style="{StaticResource Num}" VerticalAlignment="Center"
+                                           Foreground="{Binding ShipDamageRatioRated, Converter={StaticResource Rating}, ConverterParameter=ratio}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn x:Name="ShipPrColumn" Header="SHIP PR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="6" SortMemberPath="ShipPr">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding ShipPrText}" Style="{StaticResource Num}" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -228,7 +238,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn x:Name="RecentColumn" Header="7 DAYS" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="9" SortMemberPath="RecentWinRate">
+                    <DataGridTemplateColumn x:Name="RecentColumn" Header="7 DAYS" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="10" SortMemberPath="RecentWinRate">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding RecentText}" Style="{StaticResource Num}"

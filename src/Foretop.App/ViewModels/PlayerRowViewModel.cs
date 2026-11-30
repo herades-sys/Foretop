@@ -187,6 +187,9 @@ public sealed class PlayerRowViewModel : ObservableObject
     /// <summary>Win rate used for colouring: none below 10 battles in the ship, where it means little.</summary>
     public double? ShipWinRateRated => WinRateColoured && ShipBattles >= 10 ? ShipWinRate : null;
 
+    /// <summary>Ship damage colour (damage vs. that ship's expected damage), likewise only from 10 battles in the ship.</summary>
+    public double? ShipDamageRatioRated => ShipBattles >= 10 ? ShipDamageRatio : null;
+
     /// <summary>Ship PR colour, likewise only from 10 battles in the ship.</summary>
     public double? ShipPrRated => ShipBattles >= 10 ? ShipPr : null;
 

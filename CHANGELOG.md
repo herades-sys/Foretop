@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.1 — 2026-12-01
+
+- **Live Battle: SHIP DMG.** A new column shows each player's average damage in the ship they are playing in this
+  battle (DMG stays their average over all ships). It is coloured against that ship's expected damage from
+  wows-numbers, from 10 battles in the ship; it can be sorted ("Ship avg damage") and turned off under Columns.
+
 ## 1.11.0 — 2026-11-30
 
 - **Live Battle: choose the columns.** A new **Columns** button (and right-click on a column header) lists the
