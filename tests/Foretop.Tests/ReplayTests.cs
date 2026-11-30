@@ -264,6 +264,48 @@ public class ReplayTests
         Assert.Equal(data.Warnings.Count, data.Warnings.Distinct().Count());
     }
 
+    [Fact]
+    public void A_huge_packet_size_is_a_cut_off_packet_not_a_crash()
+    {
+        // size + offset would overflow int and pass a "body + size > length" check.
+        var p = new Packets().Add(0x00, 0, w => { w.Write(900001); w.Write((short)0); });
+        var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        w.Write(p.Bytes);
+        w.Write(int.MaxValue - 4); w.Write(0x08u); w.Write(1f);
+        w.Write(new byte[16]);
+
+        var data = ReplayParser.Parse(ReplayFile.Parse(BuildReplay("{\"mapName\":\"spaces/x\"}", ms.ToArray())), Defs());
+
+        Assert.Contains(data.Warnings, x => x.Contains("cut-off packet"));
+    }
+
+    [Theory]
+    [InlineData("123")]
+    [InlineData("{\"x\":1}")]
+    [InlineData("null")]
+    public void A_player_name_that_is_not_text_does_not_break_the_player_list(string playerName)
+    {
+        var defs = Defs();
+        var avatar = defs.Entity("Avatar")!;
+        const int avatarId = 1000;
+        var pickle = Encoding.ASCII.GetBytes("(l(l(I1\nS'Bob'\nta(I2\nI1001\ntaa.");
+        var p = new Packets()
+            .Add(0x00, 0, w => { w.Write(avatarId); w.Write((short)1); })
+            .Add(0x08, 0.1f, w =>
+            {
+                var args = new MemoryStream();
+                var a = new BinaryWriter(args);
+                a.Write(42L); a.Write((byte)0); a.Write((byte)0); a.Write((byte)pickle.Length); a.Write(pickle);
+                w.Write(avatarId); w.Write(avatar.MethodIndex("onArenaStateReceived")); w.Write((int)args.Length); w.Write(args.ToArray());
+            });
+        var arena = "{\"mapName\":\"spaces/x\",\"playerName\":" + playerName + ",\"vehicles\":[{\"name\":\"Bob\",\"shipId\":11,\"relation\":0}]}";
+
+        var data = ReplayParser.Parse(ReplayFile.Parse(BuildReplay(arena, p.Bytes)), defs);
+
+        Assert.Equal("Bob", Assert.Single(data.Players).Name);
+    }
+
     private static void ArenaState(BinaryWriter w, EntityDef avatar, int avatarId)
     {
         var garbage = new byte[] { 0xFF, 0xFE, 0x00, 0x13 };

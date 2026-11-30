@@ -74,7 +74,8 @@ public static class ReplayParser
             var type = BitConverter.ToUInt32(pk, p + 4);
             var t = BitConverter.ToSingle(pk, p + 8);
             var body = p + 12;
-            if (size < 0 || body + size > pk.Length) { warnings.Add("The replay ends in a cut-off packet."); break; }
+            // Compared as remaining bytes: body + size could overflow int for a damaged size and pass the check.
+            if (size < 0 || size > pk.Length - body) { warnings.Add("The replay ends in a cut-off packet."); break; }
             var payload = pk.AsSpan(body, size);
             p = body + size;
             if (t > last && t < 100_000) last = t;
@@ -364,7 +365,7 @@ public static class ReplayParser
         var vehicleKey = Vote(v => v is long l && vehicleIds.Contains((int)l));
         // Account id: the key whose value in the recording player's record is the id in header block 2 ("<account>.<arena>").
         long? accountKey = null;
-        var selfName = root.TryGetProperty("playerName", out var pn) ? pn.GetString() : null;
+        var selfName = root.TryGetProperty("playerName", out var pn) && pn.ValueKind == JsonValueKind.String ? pn.GetString() : null;
         if (selfAccount is long sa && nameKey is long nk0 && records.FirstOrDefault(r => r.GetValueOrDefault(nk0) as string == selfName) is { } selfRec)
             accountKey = selfRec.Where(kv => kv.Value is long l && l == sa).Select(kv => (long?)kv.Key).FirstOrDefault();
         // Chat sender id (the player's avatar entity): the key whose values are the ids chat lines name.
