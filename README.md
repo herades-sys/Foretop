@@ -46,8 +46,8 @@ shows sample battles; everything else is real game and API data.</sub>
 
 | File | Size | |
 |---|---|---|
-| [Foretop-1.10.1-x64.msi](https://github.com/herades-sys/Foretop/releases/download/v1.10.1/Foretop-1.10.1-x64.msi) | 57 MB | Installer, for your Windows account only (no administrator prompt), adds a Start menu entry |
-| [Foretop-1.10.1-portable-x64.zip](https://github.com/herades-sys/Foretop/releases/download/v1.10.1/Foretop-1.10.1-portable-x64.zip) | 70 MB | Portable: unzip anywhere and run `Foretop.exe` |
+| [Foretop-1.11.0-x64.msi](https://github.com/herades-sys/Foretop/releases/download/v1.11.0/Foretop-1.11.0-x64.msi) | 57 MB | Installer, for your Windows account only (no administrator prompt), adds a Start menu entry |
+| [Foretop-1.11.0-portable-x64.zip](https://github.com/herades-sys/Foretop/releases/download/v1.11.0/Foretop-1.11.0-portable-x64.zip) | 70 MB | Portable: unzip anywhere and run `Foretop.exe` |
 
 Both are self-contained: no .NET install needed. Installing a newer MSI replaces the
 old version and keeps your settings and history. From 1.4.0 on, Foretop finds new releases itself and
@@ -58,8 +58,8 @@ PC": click *More info* → *Run anyway*. To check a download, compare its SHA-25
 (`Get-FileHash <file>` in PowerShell) with the release:
 
 ```
-Foretop-1.10.1-x64.msi            303CF9AF43048203E8B747E9577952F5CE75AB5AF36E774F89196513AF02A65C
-Foretop-1.10.1-portable-x64.zip   21CE48042D032EF384B99CABF63544D654C28507682B89F6858CED3FA693B495
+Foretop-1.11.0-x64.msi            8144B693D7CF3A78450C67CAD5E036E6BE1DFF3CFC4ABCBAEC41F8CCB96A864A
+Foretop-1.11.0-portable-x64.zip   2A21401631788AC6BF5D6850E9E1E1B8B529F72A72FFBB93C8A03D54A14B9AB4
 ```
 
 ## Install

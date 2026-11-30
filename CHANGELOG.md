@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 — 2026-11-30
 
 - **Live Battle: choose the columns.** A new **Columns** button (and right-click on a column header) lists the
   statistics columns with a tick each: battles, win rate, damage, XP, PR, karma, ship battles, ship win rate, ship PR
