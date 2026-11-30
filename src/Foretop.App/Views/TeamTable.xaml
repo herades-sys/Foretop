@@ -25,6 +25,18 @@
             <Separator />
             <MenuItem Header="Copy player name" Click="OnCopyName" />
         </ContextMenu>
+        <!-- Right-click on the column headers: which statistics columns to show (same list as Live Battle → Columns) -->
+        <ContextMenu x:Key="ColumnMenu" x:Shared="False" ItemsSource="{Binding ColumnChoices}">
+            <ContextMenu.ItemContainerStyle>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="Header" Value="{Binding Label}" />
+                    <Setter Property="ToolTip" Value="{Binding Tip}" />
+                    <Setter Property="IsCheckable" Value="True" />
+                    <Setter Property="IsChecked" Value="{Binding IsShown, Mode=TwoWay}" />
+                    <Setter Property="StaysOpenOnClick" Value="True" />
+                </Style>
+            </ContextMenu.ItemContainerStyle>
+        </ContextMenu>
     </UserControl.Resources>
 
     <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
@@ -51,7 +63,7 @@
 
             <!-- 12 rows: no row virtualisation, so the column fitter sees every name -->
             <DataGrid x:Name="Grid" ItemsSource="{Binding Rows, ElementName=Root}" MouseDoubleClick="OnRowDoubleClick"
-                      EnableRowVirtualization="False" LoadingRow="OnLoadingRow" UnloadingRow="OnUnloadingRow"
+                      EnableRowVirtualization="False" LoadingRow="OnLoadingRow" UnloadingRow="OnUnloadingRow" ContextMenu="{StaticResource ColumnMenu}"
                       ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="30000">
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">

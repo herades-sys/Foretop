@@ -25,6 +25,15 @@ public sealed record SortOption(string Label, string? Property, bool Descending)
     public override string ToString() => Label;
 }
 
+/// <summary>A statistics column of the team tables the user can show or hide. Key = the column header.</summary>
+public sealed partial class LiveColumnChoice(string key, string label, string tip) : ObservableObject
+{
+    public string Key { get; } = key;
+    public string Label { get; } = label;
+    public string Tip { get; } = tip;
+    [ObservableProperty] private bool _isShown = true;
+}
+
 public sealed partial class LiveBattleViewModel : ObservableObject
 {
     private readonly AppHost _host;
@@ -51,6 +60,27 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         _statsViewMode = Enum.TryParse<StatsView>(st.StatsView, out var sv) ? sv : StatsView.Filtered;
         _selectedGameMode = GameModeOptions.FirstOrDefault(o => o.Key == st.StatsMode) ?? GameModeOptions[1];
         ApplySort();
+
+        ColumnChoices =
+        [
+            new("BATTLES", "Battles", "Number of battles"),
+            new("WR", "Win rate", "Win rate"),
+            new("DMG", "Average damage", "Average damage per battle"),
+            new("XP", "Average experience", "Average base experience per battle (not shown in compact mode)"),
+            new("PR", "Personal Rating", "Personal Rating (third-party; Random battles only)"),
+            new("KARMA", "Karma", "In-game karma from WoWS Karma (when the lookup is on in Settings)"),
+            new("SHIP BTL", "Battles in this ship", "The player's battles in the ship of this battle"),
+            new("SHIP WR", "Win rate in this ship", "The player's win rate in the ship of this battle"),
+            new("SHIP PR", "PR in this ship", "Personal Rating in the ship of this battle (Random battles only)"),
+            new("7 DAYS", "Last 7 days", "Win rate over the last 7 days (needs earlier statistics saved by Foretop)"),
+        ];
+        var hidden = new HashSet<string>(st.HiddenLiveColumns ?? [], StringComparer.OrdinalIgnoreCase);
+        foreach (var c in ColumnChoices)
+        {
+            c.IsShown = !hidden.Contains(c.Key);
+            c.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LiveColumnChoice.IsShown)) OnColumnChoiceChanged(); };
+        }
+        _hiddenColumns = HiddenKeys();
 
         _refreshTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background, (_, _) => FlushUpdates(), _ui);
 
@@ -210,6 +240,59 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         s.StatsMinTier = tier;
         s.StatsView = view;
         s.StatsMode = mode;
+        try { _host.Settings.Save(s); } catch (System.IO.IOException) { } // the choice still applies for this run
+    }
+
+    // ------------------------------------------------------------------ columns
+
+    /// <summary>The statistics columns of the team tables, each with a show/hide tick (Columns button, header right-click).</summary>
+    public IReadOnlyList<LiveColumnChoice> ColumnChoices { get; }
+
+    /// <summary>Headers of the columns the user turned off; the team tables leave them out.</summary>
+    [ObservableProperty] private IReadOnlyList<string> _hiddenColumns;
+
+    [ObservableProperty] private bool _isColumnPickerOpen;
+
+    public string ColumnButtonText
+    {
+        get
+        {
+            var shown = ColumnChoices.Count(c => c.IsShown);
+            return shown == ColumnChoices.Count ? "Columns" : $"Columns ({shown}/{ColumnChoices.Count})";
+        }
+    }
+
+    /// <summary>False in development runs (--hide-columns), which must not change the saved choice.</summary>
+    public bool PersistColumns { get; set; } = true;
+
+    private bool _settingColumns;
+
+    private List<string> HiddenKeys() => ColumnChoices.Where(c => !c.IsShown).Select(c => c.Key).ToList();
+
+    /// <summary>Show exactly the columns not listed (development runs and the Show all button).</summary>
+    public void SetHiddenColumns(IEnumerable<string> keys)
+    {
+        var set = new HashSet<string>(keys, StringComparer.OrdinalIgnoreCase);
+        _settingColumns = true;
+        try { foreach (var c in ColumnChoices) c.IsShown = !set.Contains(c.Key); }
+        finally { _settingColumns = false; }
+        OnColumnChoiceChanged();
+    }
+
+    [RelayCommand]
+    private void ShowAllColumns() => SetHiddenColumns([]);
+
+    private void OnColumnChoiceChanged()
+    {
+        if (_settingColumns) return;
+        var keys = HiddenKeys();
+        HiddenColumns = keys;
+        OnPropertyChanged(nameof(ColumnButtonText));
+        if (!PersistColumns) return;
+        var cur = _host.Settings.Current.HiddenLiveColumns ?? [];
+        if (cur.Count == keys.Count && cur.All(k => keys.Contains(k, StringComparer.OrdinalIgnoreCase))) return;
+        var s = _host.Settings.Clone();
+        s.HiddenLiveColumns = keys;
         try { _host.Settings.Save(s); } catch (System.IO.IOException) { } // the choice still applies for this run
     }
 

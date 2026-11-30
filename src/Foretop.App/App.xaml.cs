@@ -213,6 +213,14 @@ public partial class App : Application
             if (Core.Game.ArenaInfoParser.TryParse(json, out var info, out _)) shell.Live.ShowBattle(info!, live: false);
         }
 
+        // --hide-columns "XP,SHIP BTL": Live Battle columns turned off for this run only ("" shows all); --column-picker opens the Columns list
+        if (Arg("--hide-columns") is { } hideColumns)
+        {
+            shell.Live.PersistColumns = false;
+            shell.Live.SetHiddenColumns(hideColumns.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        }
+        if (args.Contains("--column-picker")) window.Dispatcher.BeginInvoke(() => shell.Live.IsColumnPickerOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
         if (Arg("--page") is { } page)
         {
             if (page.Equals("Statistics", StringComparison.OrdinalIgnoreCase)) page = nameof(Page.Analytics);

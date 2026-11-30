@@ -50,6 +50,13 @@ public partial class TeamTable : UserControl
 
     public bool RandomStats { get => (bool)GetValue(RandomStatsProperty); set => SetValue(RandomStatsProperty, value); }
 
+    /// <summary>Headers of the statistics columns the user turned off (Live Battle → Columns).</summary>
+    public static readonly DependencyProperty HiddenColumnsProperty =
+        DependencyProperty.Register(nameof(HiddenColumns), typeof(IEnumerable<string>), typeof(TeamTable),
+            new PropertyMetadata(null, (d, _) => ((TeamTable)d).ApplyCompact(((TeamTable)d).Compact)));
+
+    public IEnumerable<string>? HiddenColumns { get => (IEnumerable<string>?)GetValue(HiddenColumnsProperty); set => SetValue(HiddenColumnsProperty, value); }
+
     /// <summary>Which statistics the columns show ("ALL TIERS", "TIER VI+"); shown next to the team name.</summary>
     public static readonly DependencyProperty BadgeProperty =
         DependencyProperty.Register(nameof(Badge), typeof(string), typeof(TeamTable), new PropertyMetadata(null));
@@ -133,12 +140,18 @@ public partial class TeamTable : UserControl
 
     private void ApplyCompact(bool compact)
     {
-        // The view decides which columns exist; the column fitter decides which of them fit.
-        Enable(XpColumn, !compact);
-        Enable(RecentColumn, !compact && ShowRecent);
-        Enable(KarmaColumn, ShowKarma);
-        Enable(PrColumn, RandomStats);
-        Enable(ShipPrColumn, RandomStats);
+        // The view and the user's column choice decide which columns exist; the column fitter decides which of them fit.
+        var off = new HashSet<string>(HiddenColumns ?? [], StringComparer.OrdinalIgnoreCase);
+        foreach (var column in Grid.Columns)
+        {
+            if (column.Header is not string header || header is "PLAYER" or "SHIP") continue;
+            var on = !off.Contains(header);
+            if (column == XpColumn) on &= !compact;
+            else if (column == RecentColumn) on &= !compact && ShowRecent;
+            else if (column == KarmaColumn) on &= ShowKarma;
+            else if (column == PrColumn || column == ShipPrColumn) on &= RandomStats;
+            Enable(column, on);
+        }
         Grid.RowHeight = TwoLine ? (compact ? 34 : 38) : compact ? 24 : 28;
         RequestFit();
     }

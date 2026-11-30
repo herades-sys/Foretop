@@ -764,9 +764,24 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="{DynamicResource RadiusSmall}">
-                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                        <DockPanel>
+                            <!-- Tick column, only for checkable items (column choices) -->
+                            <TextBlock x:Name="tick" DockPanel.Dock="Left" Width="20" Text="✓" FontWeight="SemiBold" Visibility="Collapsed"
+                                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                        </DockPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsCheckable" Value="True">
+                            <Setter TargetName="tick" Property="Visibility" Value="Hidden" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsCheckable" Value="True" />
+                                <Condition Property="IsChecked" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                        </MultiTrigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="b" Property="Background" Value="{DynamicResource RowSelected}" />
                         </Trigger>

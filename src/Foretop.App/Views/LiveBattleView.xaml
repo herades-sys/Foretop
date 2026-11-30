@@ -49,6 +49,30 @@
         <!-- Header + toolbar -->
         <DockPanel Grid.Row="0" LastChildFill="True">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid Margin="0,0,6,0" VerticalAlignment="Center">
+                    <ToggleButton x:Name="ColumnPickerButton" Style="{StaticResource Chip}" Content="{Binding ColumnButtonText}" IsChecked="{Binding IsColumnPickerOpen}"
+                                  ToolTip="Choose which statistics the team tables show (also: right-click a column header)" />
+                    <Popup IsOpen="{Binding IsColumnPickerOpen}" PlacementTarget="{Binding ElementName=ColumnPickerButton}" Placement="Bottom" StaysOpen="False"
+                           AllowsTransparency="True">
+                        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,8" MinWidth="230">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Content="Show all" Command="{Binding ShowAllColumnsCommand}" Padding="8,1" Margin="10,0,0,0" />
+                                    <TextBlock Text="COLUMNS" Style="{StaticResource Dim}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding ColumnChoices}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsShown}" ToolTip="{Binding Tip}" Margin="0,2" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" MaxWidth="230" Margin="0,6,0,0"
+                                           Text="Player and ship always show. A ticked column can still be left out when there is no data for it or not enough width." />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Grid>
                 <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0"
                         ToolTip="Fetch fresh statistics, ignoring the cache" IsEnabled="{Binding HasBattle}" />
                 <Button Content="Open replay…" Command="{Binding OpenFileCommand}" Style="{StaticResource AccentButton}"
@@ -166,11 +190,11 @@
             <views:TeamTable Grid.Column="0" Header="FRIENDLY TEAM" FitGroup="{StaticResource TeamColumns}" Accent="{StaticResource Friendly}"
                              Rows="{Binding FriendlyView}" Summary="{Binding FriendlySummary}" Compact="{Binding CompactMode}" ShowKarma="{Binding ShowKarma}" RandomStats="{Binding IsRandomMode}"
                              ShowRecent="{Binding HasRecentData}" Badge="{Binding TableBadge}" BadgeTip="{Binding TableBadgeTip}"
-                             TwoLine="{Binding ShowBothLines}" />
+                             TwoLine="{Binding ShowBothLines}" HiddenColumns="{Binding HiddenColumns}" />
             <views:TeamTable Grid.Column="2" Header="ENEMY TEAM" FitGroup="{StaticResource TeamColumns}" Accent="{StaticResource Enemy}"
                              Rows="{Binding EnemyView}" Summary="{Binding EnemySummary}" Compact="{Binding CompactMode}" ShowKarma="{Binding ShowKarma}" RandomStats="{Binding IsRandomMode}"
                              ShowRecent="{Binding HasRecentData}" Badge="{Binding TableBadge}" BadgeTip="{Binding TableBadgeTip}"
-                             TwoLine="{Binding ShowBothLines}" />
+                             TwoLine="{Binding ShowBothLines}" HiddenColumns="{Binding HiddenColumns}" />
         </Grid>
 
         <!-- Team comparison -->

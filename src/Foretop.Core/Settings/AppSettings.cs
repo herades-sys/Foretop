@@ -41,6 +41,8 @@ public sealed class AppSettings
     public bool ShowBots { get; set; } = true;
     /// <summary>Look up players' karma on WoWS Karma (wows-karma.com; sends the battle's account IDs there).</summary>
     public bool ShowWowsKarma { get; set; } = true;
+    /// <summary>Live Battle team table columns the user turned off, by header ("XP", "SHIP PR"). Player and ship always show.</summary>
+    public List<string> HiddenLiveColumns { get; set; } = [];
 
     /// <summary>The player's own nickname, learnt from the last live battle (shown in the sidebar).</summary>
     public string? PlayerName { get; set; }
