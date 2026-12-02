@@ -170,6 +170,35 @@
                 </StackPanel>
             </Border>
 
+            <!-- Privacy -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Privacy and stored data" Style="{StaticResource H2}" Margin="0,0,0,8" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
+                        Foretop has no server and collects nothing: no account, no telemetry, no tracking. Its developer receives
+                        none of your data. Everything Foretop keeps stays on this PC, in the data folder.
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
+                        <Run FontWeight="SemiBold" Text="On this PC:" />
+                        your settings (the application ID encrypted for your Windows account), saved Wargaming answers, your
+                        battle history and results, ship data read from the game, ship icons and logs.
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
+                        <Run FontWeight="SemiBold" Text="Other players:" />
+                        their names, statistics, battle rosters and clan members are deleted automatically after 90 days, so a
+                        player who deletes their Wargaming account also disappears from Foretop (GDPR right to erasure).
+                        Saved Wargaming answers go after 30 days without use. Recorded battles older than 90 days keep the
+                        battle and your own entry. Your own results stay until you delete the data folder.
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
+                        <Run FontWeight="SemiBold" Text="Sent over the internet:" />
+                        only requests to the Wargaming API (statistics), wows-numbers.com (expected values), wows-karma.com
+                        (the account IDs of the players in your battle, unless karma is turned off) and GitHub (the update check).
+                    </TextBlock>
+                    <TextBlock Text="{Binding PrivacyCleanupInfo}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
             <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
                 <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" Padding="24,6" />
                 <TextBlock Text="{Binding SaveResult}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="12,0,0,0" />

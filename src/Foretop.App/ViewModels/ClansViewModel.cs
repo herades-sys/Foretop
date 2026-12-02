@@ -94,7 +94,7 @@ public sealed partial class ClansViewModel : ObservableObject
     public string HistoryNote => Clan?.Record is not { } r ? ""
         : r.FirstChecked >= DateTimeOffset.UtcNow.AddMinutes(-1) && Left.Count == 0
             ? "First look at this clan: from now on Foretop notices who leaves, each time it checks the clan. The Wargaming API lists only current members, so earlier departures are unknown. Track the clan to have it checked every 6 hours while Foretop runs."
-            : $"Foretop has checked this clan since {r.FirstChecked.LocalDateTime:g} (last check {r.LastChecked.LocalDateTime:g}); departures before the first check are unknown."
+            : $"Foretop has checked this clan since {r.FirstChecked.LocalDateTime:g} (last check {r.LastChecked.LocalDateTime:g}); departures before the first check are unknown, and departures are kept for {Core.Data.PrivacyCleanup.RetentionDays} days (privacy)."
               + (r.Tracked ? " Tracked: checked every 6 hours while Foretop runs." : " Track the clan to have it checked every 6 hours while Foretop runs.");
 
     partial void OnQueryChanged(string value)

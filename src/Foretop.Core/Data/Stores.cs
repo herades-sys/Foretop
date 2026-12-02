@@ -189,7 +189,8 @@ public sealed class SnapshotStore(Database db)
 
 public sealed record BattleRecord(
     long Id, string BattleKey, Region Region, DateTimeOffset? StartedAt, DateTimeOffset DetectedAt,
-    string MatchGroup, string? Map, string? PlayerName, string ArenaJson, string? SummaryJson, string Source)
+    string MatchGroup, string? Map, string? PlayerName, string ArenaJson, string? SummaryJson, string Source,
+    bool OthersRemoved = false)
 {
     public DateTimeOffset When => StartedAt ?? DetectedAt;
 }
@@ -198,7 +199,7 @@ public sealed record BattleRecord(
 public sealed class BattleHistoryStore(Database db)
 {
     private const string Columns =
-        "b.id, b.battle_key, b.region, b.started_at, b.detected_at, b.match_group, b.map, b.player_name, b.arena_json, b.summary_json, b.source, b.summary_z";
+        "b.id, b.battle_key, b.region, b.started_at, b.detected_at, b.match_group, b.map, b.player_name, b.arena_json, b.summary_json, b.source, b.summary_z, b.others_removed";
 
     /// <param name="source">"live" for detected battles, "file" for opened replays.</param>
     public void Upsert(string battleKey, Region region, DateTime? startedAt, string matchGroup, string? map,
@@ -211,9 +212,10 @@ public sealed class BattleHistoryStore(Database db)
             VALUES ($k, $r, $s, $d, $g, $m, $p, $a, NULL, $z, $src)
             ON CONFLICT(battle_key) DO UPDATE SET
                 -- The statistics recorded live are kept: opening the replay of that battle later must not replace them.
-                summary_z = CASE WHEN battles.source = 'live' AND excluded.source <> 'live' THEN battles.summary_z
+                -- A battle whose other players were removed (privacy cleanup) does not get them back either.
+                summary_z = CASE WHEN battles.others_removed = 1 OR (battles.source = 'live' AND excluded.source <> 'live') THEN battles.summary_z
                                  ELSE COALESCE(excluded.summary_z, battles.summary_z) END,
-                summary_json = CASE WHEN battles.source = 'live' AND excluded.source <> 'live' THEN battles.summary_json
+                summary_json = CASE WHEN battles.others_removed = 1 OR (battles.source = 'live' AND excluded.source <> 'live') THEN battles.summary_json
                                     WHEN excluded.summary_z IS NULL THEN battles.summary_json ELSE NULL END,
                 source = CASE WHEN battles.source = 'live' THEN 'live' ELSE excluded.source END
             """;
@@ -286,7 +288,7 @@ public sealed class BattleHistoryStore(Database db)
         using var c = db.Open();
         using var cmd = c.CreateCommand();
         cmd.CommandText = """
-            SELECT id, COALESCE(LENGTH(summary_z), 0) * 7 + COALESCE(LENGTH(summary_json), 0) * 3 + LENGTH(source)
+            SELECT id, COALESCE(LENGTH(summary_z), 0) * 7 + COALESCE(LENGTH(summary_json), 0) * 3 + LENGTH(source) + others_removed * 1000000007
             FROM battles ORDER BY COALESCE(started_at, detected_at) DESC LIMIT $l
             """;
         cmd.Parameters.AddWithValue("$l", limit);
@@ -318,7 +320,8 @@ public sealed class BattleHistoryStore(Database db)
                 rd.GetString(5), rd.IsDBNull(6) ? null : rd.GetString(6), rd.IsDBNull(7) ? null : rd.GetString(7),
                 rd.GetString(8),
                 !rd.IsDBNull(11) ? Compression.Unpack((byte[])rd.GetValue(11)) : rd.IsDBNull(9) ? null : rd.GetString(9),
-                rd.GetString(10)));
+                rd.GetString(10),
+                rd.GetInt64(12) != 0));
         }
         return list;
     }

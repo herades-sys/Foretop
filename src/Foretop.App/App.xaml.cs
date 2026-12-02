@@ -153,17 +153,31 @@ public partial class App : Application
         _ = _host.Ships.EnsureLoadedAsync(_host.Region, CancellationToken.None);
         _ = _host.Expected.GetAsync(CancellationToken.None);
 
-        // Housekeeping: drop cached API responses nobody has needed for 30 days (they are refetched if needed).
+        // Housekeeping after start and once a day: drop cached API responses nobody has needed for 30 days (they are
+        // refetched if needed) and other players' data older than 90 days (privacy: GDPR right to erasure).
         var host = _host;
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
-            try
+            while (true)
             {
-                var removed = host.Cache.Prune(TimeSpan.FromDays(30));
-                host.Log.LogInformation("Cache: {Removed} old responses pruned, {Count} kept, {Kb} KB",
-                    removed, host.Cache.Count(), host.Cache.SizeBytes() / 1024);
+                try
+                {
+                    var removed = host.Cache.Prune(TimeSpan.FromDays(30));
+                    host.Log.LogInformation("Cache: {Removed} old responses pruned, {Count} kept, {Kb} KB",
+                        removed, host.Cache.Count(), host.Cache.SizeBytes() / 1024);
+                }
+                catch (Exception ex) { host.Log.LogWarning(ex, "Cache maintenance failed"); }
+                try
+                {
+                    var p = Core.Data.PrivacyCleanup.Run(host.Database, logArchiveDir: System.IO.Path.Combine(Services.AppPaths.ArchiveDir, "logs"));
+                    host.LastPrivacyCleanup = p;
+                    host.Log.LogInformation(
+                        "Privacy cleanup: other players removed from {Battles} battles; {Snapshots} snapshots, {Accounts} accounts, {Members} clan members, {Clans} clans, {Logs} log archives deleted",
+                        p.BattlesCleared, p.Snapshots, p.Accounts, p.ClanMembers, p.Clans, p.LogArchives);
+                }
+                catch (Exception ex) { host.Log.LogWarning(ex, "Privacy cleanup failed"); }
+                await Task.Delay(TimeSpan.FromDays(1));
             }
-            catch (Exception ex) { host.Log.LogWarning(ex, "Cache maintenance failed"); }
         });
 
         // After Updates.Start, so the screen's update check uses the same release source. Development arguments

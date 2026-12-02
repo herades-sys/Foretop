@@ -368,6 +368,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         Subtitle = string.Join("  ·  ", new[]
         {
             live ? "Live" : stored is null ? "From file" : $"From history · stats as of {stored.DetectedAt.LocalDateTime:g}",
+            stored is { OthersRemoved: true } ? $"other players removed after {Core.Data.PrivacyCleanup.RetentionDays} days (privacy)" : null,
             info.StartedAt?.ToString("g"),
             info.PlayersPerTeam > 0 ? $"{info.PlayersPerTeam} vs {info.PlayersPerTeam}" : null,
             Regions.Label(battleRegion),

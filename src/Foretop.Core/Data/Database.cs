@@ -5,7 +5,7 @@ namespace Foretop.Core.Data;
 /// <summary>Owns the SQLite file and its schema. Connections are pooled by Microsoft.Data.Sqlite.</summary>
 public sealed class Database
 {
-    private const int SchemaVersion = 7;
+    private const int SchemaVersion = 8;
     private readonly string _connectionString;
 
     public Database(string path)
@@ -180,6 +180,11 @@ public sealed class Database
                     PRIMARY KEY (region, clan_id, account_id)
                 );
                 """);
+        }
+        if (version < 8)
+        {
+            // Privacy cleanup: recorded battles older than 90 days keep only your own entry (see PrivacyCleanup).
+            Exec(c, "ALTER TABLE battles ADD COLUMN others_removed INTEGER NOT NULL DEFAULT 0;");
         }
         Exec(c, $"PRAGMA user_version = {SchemaVersion};");
         tx.Commit();

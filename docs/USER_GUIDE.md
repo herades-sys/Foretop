@@ -387,5 +387,25 @@ the Wargaming API (player statistics), wows-numbers.com (PR expected values), wo
 of the players in a battle, unless turned off in Settings) and GitHub (the update check, which only reads the public
 release page).
 
+Foretop has no server and collects nothing: no account, no telemetry, no tracking, and its developer receives none of
+your data. Everything it keeps stays on your PC in `%LOCALAPPDATA%\Foretop`:
+
+| What | Kept |
+|---|---|
+| Your settings (`settings.json`; the application ID is encrypted for your Windows account) | until you change them |
+| Your own battle results, your statistics snapshots and your own entry in each recorded battle | until you delete the folder |
+| Saved Wargaming answers (statistics, ship lists) | 30 days without use |
+| Other players: names, statistics snapshots, battle rosters and their statistics, clan members and departures | **90 days** |
+| Logs | 30 days as files, then in monthly zips, deleted once the whole month is older than 90 days |
+| Ship data read from the game (`shipdata\`), ship icons (`icons\`), downloaded updates (`updates\`) | no personal data |
+
+Other players' data is deleted automatically after 90 days (shortly after start and then once a day), so a player who
+deletes their Wargaming account also disappears from Foretop: the GDPR right to erasure. A recorded battle older than
+90 days keeps the battle (time, map, mode, your ship, your statistics) and shows *other players removed after 90 days
+(privacy)*; Battle History, a player's past encounters and *Players you meet most* then count only the last 90 days.
+Settings → **Privacy and stored data** says the same and shows what the last cleanup removed. One exception: a
+database Foretop could not read is moved to `archive\` and kept there so it can be recovered; delete it yourself if you
+don't need it.
+
 Foretop is not affiliated with or endorsed by Wargaming. World of Warships is a
 trademark of Wargaming.

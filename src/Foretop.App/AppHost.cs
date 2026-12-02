@@ -112,6 +112,9 @@ public sealed class AppHost : IDisposable
     /// <summary>Set when the database was unreadable at startup and moved aside; the path of the moved copy.</summary>
     public string? DatabaseArchivedTo { get; }
 
+    /// <summary>The latest privacy cleanup (other players' data older than 90 days); null until the first one ran.</summary>
+    public Core.Data.PrivacyCleanupResult? LastPrivacyCleanup { get; set; }
+
     /// <summary>
     /// Opens the database. A damaged file is moved to archive\&lt;time&gt;\ (never deleted) and a fresh one created,
     /// so a broken cache cannot stop the app from starting.

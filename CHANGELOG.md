@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.2 — 2026-12-02
+
+- **Privacy: other players' data is deleted after 90 days.** Foretop keeps everything on your PC and has no server;
+  now data about other players (names, statistics snapshots, battle rosters and their statistics, clan members and
+  departures, old log archives) is also removed automatically once it is 90 days old, shortly after start and then once
+  a day. A player who deletes their Wargaming account thereby also disappears from Foretop (GDPR right to erasure).
+  Recorded battles older than 90 days keep the battle and your own entry and say *other players removed after 90 days
+  (privacy)*. Your own results stay. A new **Privacy and stored data** card in Settings explains what is stored, for how
+  long and what is sent where, and shows what the last cleanup removed.
+
 ## 1.11.1 — 2026-12-01
 
 - **Live Battle: SHIP DMG.** A new column shows each player's average damage in the ship they are playing in this

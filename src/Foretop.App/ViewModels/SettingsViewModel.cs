@@ -130,6 +130,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
     public string CacheInfo => $"{_host.Cache.Count():N0} cached API responses · {_host.Ships.Count:N0} ships in catalogue";
 
+    public string PrivacyCleanupInfo => _host.LastPrivacyCleanup is not { } p
+        ? "The cleanup runs shortly after start and then once a day."
+        : $"Last cleanup {p.At.LocalDateTime:g}: " + (p.Total == 0
+            ? "nothing was old enough to remove."
+            : string.Join("; ", new[]
+              {
+                  p.BattlesCleared > 0 ? $"other players removed from {p.BattlesCleared:N0} recorded battle{(p.BattlesCleared == 1 ? "" : "s")}" : null,
+                  DeletedText(p),
+              }.Where(s => s is not null)) + ".");
+
+    private static string? DeletedText(Core.Data.PrivacyCleanupResult p)
+    {
+        var parts = new[]
+        {
+            p.Snapshots > 0 ? $"{p.Snapshots:N0} statistics snapshots" : null,
+            p.Accounts > 0 ? $"{p.Accounts:N0} player names" : null,
+            p.ClanMembers > 0 ? $"{p.ClanMembers:N0} clan members" : null,
+            p.Clans > 0 ? $"{p.Clans:N0} clans" : null,
+            p.LogArchives > 0 ? $"{p.LogArchives:N0} old log archives" : null,
+        }.Where(s => s is not null).ToList();
+        return parts.Count == 0 ? null : "deleted " + string.Join(", ", parts);
+    }
+
     private void Load()
     {
         Region = _draft.Region;
