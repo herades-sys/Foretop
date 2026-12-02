@@ -248,7 +248,8 @@ public sealed partial class UpdateService : ObservableObject
 
     /// <summary>
     /// A small script waits for this process to end, runs the MSI with a progress bar only, then starts the installed
-    /// Foretop again. The script and the installer stay in %LOCALAPPDATA%\Foretop\updates.
+    /// Foretop again. The script and the installer stay in %LOCALAPPDATA%\Foretop\updates until a newer version
+    /// replaces them (<see cref="Core.Updates.UpdateFolderCleanup"/>, run at start and once a day).
     /// </summary>
     private void RunInstallerAndExit(string msi, ReleaseInfo release)
     {

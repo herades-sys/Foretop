@@ -46,8 +46,8 @@ shows sample battles; everything else is real game and API data.</sub>
 
 | File | Size | |
 |---|---|---|
-| [Foretop-1.11.2-x64.msi](https://github.com/herades-sys/Foretop/releases/download/v1.11.2/Foretop-1.11.2-x64.msi) | 57 MB | Installer, for your Windows account only (no administrator prompt), adds a Start menu entry |
-| [Foretop-1.11.2-portable-x64.zip](https://github.com/herades-sys/Foretop/releases/download/v1.11.2/Foretop-1.11.2-portable-x64.zip) | 70 MB | Portable: unzip anywhere and run `Foretop.exe` |
+| [Foretop-1.11.3-x64.msi](https://github.com/herades-sys/Foretop/releases/download/v1.11.3/Foretop-1.11.3-x64.msi) | 57 MB | Installer, for your Windows account only (no administrator prompt), adds a Start menu entry |
+| [Foretop-1.11.3-portable-x64.zip](https://github.com/herades-sys/Foretop/releases/download/v1.11.3/Foretop-1.11.3-portable-x64.zip) | 70 MB | Portable: unzip anywhere and run `Foretop.exe` |
 
 Both are self-contained: no .NET install needed. Installing a newer MSI replaces the
 old version and keeps your settings and history. From 1.4.0 on, Foretop finds new releases itself and
@@ -58,8 +58,8 @@ PC": click *More info* → *Run anyway*. To check a download, compare its SHA-25
 (`Get-FileHash <file>` in PowerShell) with the release:
 
 ```
-Foretop-1.11.2-x64.msi            6DB591B2EA9FDFE96716A09E1E0A14CB44F401C72CED0C5A4D949BAE86A9C724
-Foretop-1.11.2-portable-x64.zip   4FE5083B47ACE2472E59E062C557CC66A039340B844189CCFAD5E664C62B35F2
+Foretop-1.11.3-x64.msi            BAC0E4CA6D81BAD3B3561AFA106BAE66D6A1B0DED9AD8157AF0F96A25E1A66AE
+Foretop-1.11.3-portable-x64.zip   9628D98A334BDD9943E47F9E6F5C43F0DA835D08B0A3C4A8D75FF5E96A43885E
 ```
 
 ## Install
@@ -126,7 +126,7 @@ archive/               replaced files, kept by project rule
 
 `%LOCALAPPDATA%\Foretop`: `foretop.db` (cache and battle history),
 `settings.json` (application ID DPAPI-encrypted), `logs\`, `icons\` (ship icon cache),
-`shipdata\` (ship data read from the client, one file per build), `updates\` (downloaded installers)
+`shipdata\` (ship data read from the client, one file per build), `updates\` (the newest downloaded installer; older ones are removed)
 and `archive\` (a damaged database is moved there, never deleted; monthly log zips).
 
 Foretop has no server and collects nothing. Other players' data (names, snapshots, battle rosters, clan members) is

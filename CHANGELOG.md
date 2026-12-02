@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.3 — 2026-12-02
+
+- **Old update installers are removed.** The updater kept every downloaded installer (about 57 MB each) with its
+  install log and script in `%LOCALAPPDATA%\Foretop\updates`. Now only the newest version's files stay; older ones and
+  unfinished downloads are removed shortly after start and then once a day.
+
 ## 1.11.2 — 2026-12-02
 
 - **Privacy: other players' data is deleted after 90 days.** Foretop keeps everything on your PC and has no server;

@@ -154,7 +154,8 @@ public partial class App : Application
         _ = _host.Expected.GetAsync(CancellationToken.None);
 
         // Housekeeping after start and once a day: drop cached API responses nobody has needed for 30 days (they are
-        // refetched if needed) and other players' data older than 90 days (privacy: GDPR right to erasure).
+        // refetched if needed), other players' data older than 90 days (privacy: GDPR right to erasure) and installers
+        // of older Foretop versions.
         var host = _host;
         _ = Task.Run(async () =>
         {
@@ -176,6 +177,14 @@ public partial class App : Application
                         p.BattlesCleared, p.Snapshots, p.Accounts, p.ClanMembers, p.Clans, p.LogArchives);
                 }
                 catch (Exception ex) { host.Log.LogWarning(ex, "Privacy cleanup failed"); }
+                try
+                {
+                    var u = Core.Updates.UpdateFolderCleanup.Run(System.IO.Path.Combine(Services.AppPaths.DataDir, "updates"));
+                    if (u.Files > 0)
+                        host.Log.LogInformation("Updates folder: {Files} old installer files removed ({Mb:0} MB), kept {Version}",
+                            u.Files, u.Bytes / 1048576.0, u.Kept?.ToString(3) ?? "none");
+                }
+                catch (Exception ex) { host.Log.LogWarning(ex, "Updates folder cleanup failed"); }
                 await Task.Delay(TimeSpan.FromDays(1));
             }
         });

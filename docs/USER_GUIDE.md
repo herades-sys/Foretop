@@ -327,7 +327,9 @@ bar. It opens the release notes with:
 - **Open download page** (portable version): download the new zip and replace `Foretop.exe`.
 - **Skip this version** hides the button until a newer one comes out; **Later** just closes the panel.
 
-Downloaded installers are kept in `%LOCALAPPDATA%\Foretop\updates`. The check only reads the public release page
+Downloaded installers are kept in `%LOCALAPPDATA%\Foretop\updates`, only the newest one: shortly after start and
+once a day Foretop removes the installers, install logs and unfinished downloads of older versions. The check only
+reads the public release page
 and sends nothing about you; it needs the GitHub repository to be public.
 
 ## 8. Where the numbers come from
@@ -397,7 +399,7 @@ your data. Everything it keeps stays on your PC in `%LOCALAPPDATA%\Foretop`:
 | Saved Wargaming answers (statistics, ship lists) | 30 days without use |
 | Other players: names, statistics snapshots, battle rosters and their statistics, clan members and departures | **90 days** |
 | Logs | 30 days as files, then in monthly zips, deleted once the whole month is older than 90 days |
-| Ship data read from the game (`shipdata\`), ship icons (`icons\`), downloaded updates (`updates\`) | no personal data |
+| Ship data read from the game (`shipdata\`), ship icons (`icons\`), downloaded updates (`updates\`) | no personal data; only the newest installer is kept |
 
 Other players' data is deleted automatically after 90 days (shortly after start and then once a day), so a player who
 deletes their Wargaming account also disappears from Foretop: the GDPR right to erasure. A recorded battle older than
