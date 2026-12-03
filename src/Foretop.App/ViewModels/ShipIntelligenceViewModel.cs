@@ -28,9 +28,9 @@ public sealed partial class ShipRow(ShipData ship) : ObservableObject
 
     public string Name => Ship.DisplayName;
     public string Nation => Ship.NationName;
-    public string Class => ShipFacts.ClassName(Ship.Species);
+    public string Class => Core.Stats.ShipLabels.ClassName(Ship.Species);
     public int Tier => Ship.Tier;
-    public string TierText => ShipFacts.TierRoman(Ship.Tier);
+    public string TierText => Core.Stats.ShipLabels.TierMark(Ship.Tier);
     public string Availability => Ship.Availability;
     public double? HitPoints => Ship.Top.HitPoints;
     public string HitPointsText => ShipFacts.N0(Ship.Top.HitPoints);
@@ -68,8 +68,8 @@ public sealed class OwnShipRow(Foretop.Core.Stats.ShipPerformance perf, ShipData
     public ShipData? Ship { get; } = ship;
     public string Name => Ship?.DisplayName ?? $"Ship {perf.ShipId} (not in the game files)";
     public int Tier => Ship?.Tier ?? 0;
-    public string TierText => Ship is null ? "?" : ShipFacts.TierRoman(Ship.Tier);
-    public string Class => Ship is null ? "" : ShipFacts.ClassName(Ship.Species);
+    public string TierText => Ship is null ? "?" : Core.Stats.ShipLabels.TierMark(Ship.Tier);
+    public string Class => Ship is null ? "" : Core.Stats.ShipLabels.ClassName(Ship.Species);
     public string Nation => Ship?.NationName ?? "";
     public int Battles => perf.Totals.Battles;
     public double? WinRate => perf.Totals.WinRate;
@@ -163,7 +163,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     }
 
     public string TestShipNotice => Current is { IsTestShip: true } s
-        ? $"{s.DisplayName} is a test ship: {s.NationName}, tier {ShipFacts.TierRoman(s.Tier)} {ShipFacts.ClassName(s.Species).ToLower(CultureInfo.CurrentCulture)}. "
+        ? $"{s.DisplayName} is a test ship: {s.NationName}, tier {Core.Stats.ShipLabels.TierMark(s.Tier)} {Core.Stats.ShipLabels.ClassName(s.Species).ToLower(CultureInfo.CurrentCulture)}. "
           + "The game marks it as being tested, so its characteristics can still change and the game itself shows no statistics for it. "
           + "Foretop shows none either: no damage, armour, modules, equipment or results."
         : "";
@@ -306,7 +306,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         var q = SearchText.Trim();
         return q.Length == 0 || s.DisplayName.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
                s.NationName.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
-               ShipFacts.ClassName(s.Species).Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
+               Core.Stats.ShipLabels.ClassName(s.Species).Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
                string.Equals(r.TierText, q, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -433,7 +433,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         Summary = ShipFacts.Summary(s, c, _host.ShipData.Data?.Upgrades ?? []);
         ShipTags = string.Join("  ·  ", new[]
         {
-            s.NationName, "Tier " + ShipFacts.TierRoman(s.Tier), ShipFacts.ClassName(s.Species), s.Availability,
+            s.NationName, "Tier " + Core.Stats.ShipLabels.TierMark(s.Tier), Core.Stats.ShipLabels.ClassName(s.Species), s.Availability,
             s.Year is null ? null : "Commissioned " + s.Year, s.IsPaperShip ? "Paper ship" : null,
         }.Where(x => x is not null));
         Preview = LoadImage(_host.ShipData.PreviewPath(s));

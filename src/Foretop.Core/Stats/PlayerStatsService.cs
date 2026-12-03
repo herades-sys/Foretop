@@ -377,7 +377,7 @@ public sealed class PlayerStatsService
         foreach (var id in ids)
         {
             var c = _cache.Get(region, KindAccount, Key(id));
-            if (!force && c is not null && c.Age < maxAge && HasModeData(c.Json))
+            if (IsFresh(c, maxAge, force))
                 result[id] = c.Json is null ? null : new AccountEntry(Deserialize<AccountInfoDto>(c.Json), c.FetchedAt);
             else
             {
@@ -403,12 +403,7 @@ public sealed class PlayerStatsService
             }
             var now = DateTimeOffset.UtcNow;
             foreach (var id in missing)
-            {
-                raw.TryGetValue(id, out var el);
-                var json = el?.GetRawText();
-                _cache.Put(region, KindAccount, Key(id), json);
-                result[id] = json is null ? null : new AccountEntry(Deserialize<AccountInfoDto>(json), now);
-            }
+                result[id] = Store(region, KindAccount, id, raw) is { } json ? new AccountEntry(Deserialize<AccountInfoDto>(json), now) : null;
         }
         return result;
     }
@@ -438,13 +433,7 @@ public sealed class PlayerStatsService
                 _log.LogInformation("Clan lookup failed ({Error}); using cached tags", ex.Message);
                 return result;
             }
-            foreach (var id in missing)
-            {
-                raw.TryGetValue(id, out var el);
-                var json = el?.GetRawText();
-                _cache.Put(region, KindClan, Key(id), json);
-                result[id] = ClanTag(json);
-            }
+            foreach (var id in missing) result[id] = ClanTag(Store(region, KindClan, id, raw));
         }
         return result;
 
@@ -459,7 +448,7 @@ public sealed class PlayerStatsService
         var c = _cache.Get(region, KindShips, Key(id));
         string? json;
         var stale = false;
-        if (!force && c is not null && c.Age < maxAge && HasModeData(c.Json))
+        if (IsFresh(c, maxAge, force))
         {
             json = c.Json;
         }
@@ -479,6 +468,22 @@ public sealed class PlayerStatsService
             }
         }
         return (json is null ? [] : Deserialize<List<ShipStatsDto>>(json), stale);
+    }
+
+    /// <summary>
+    /// A cached statistics response that is used as it is: not too old, with every game mode in it, and no forced
+    /// refresh. One that is not fresh is still what is shown when the API cannot be reached.
+    /// </summary>
+    private static bool IsFresh([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] CachedJson? c, TimeSpan maxAge, bool force) =>
+        !force && c is not null && c.Age < maxAge && HasModeData(c.Json);
+
+    /// <summary>Puts one account's part of a fetched answer into the cache (null = the API has nothing for it) and returns it.</summary>
+    private string? Store(Region region, string kind, long id, Dictionary<long, JsonElement?> raw)
+    {
+        raw.TryGetValue(id, out var el);
+        var json = el?.GetRawText();
+        _cache.Put(region, kind, Key(id), json);
+        return json;
     }
 
     /// <summary>

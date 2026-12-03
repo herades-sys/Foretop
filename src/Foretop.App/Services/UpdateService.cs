@@ -275,7 +275,7 @@ public sealed partial class UpdateService : ObservableObject
     private bool ConfirmClosing(ReleaseInfo release)
     {
         if (_host.Watcher.Status.State != Core.Game.WatcherState.InBattle) return true;
-        return MessageBox.Show(
+        return Views.MessageDialog.Show(
             $"A battle is running. Installing Foretop {release.Version.ToString(3)} closes Foretop now and starts it again when the installer has finished (about a minute).\n\nInstall now?",
             "Foretop", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
     }

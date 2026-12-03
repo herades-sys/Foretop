@@ -221,7 +221,8 @@ foretop/
   src/Foretop.Core/          net10.0, no UI
     Game/      GameLocator, ArenaInfo(+Parser), BattleWatcher, BattleTypes
     Api/       WgApiClient, RequestScheduler (priority + rate limit + retry), DTOs, Region
-    Stats/     PersonalRating, ExpectedValuesProvider, ShipCatalog, PlayerStatsService
+    Stats/     PersonalRating, ExpectedValuesProvider, ShipCatalog, PlayerStatsService, ShipLabels (the tier and
+               class texts every page uses)
     Data/      Database (schema/migrations), ApiCache, SnapshotStore, BattleHistoryStore
     Settings/  AppSettings, SettingsStore, ISecretProtector
     GameData/  GameFileSystem (idx/pkg), Unpickler, GameParamsReader, GameTexts, ShipExtractor,
@@ -232,7 +233,9 @@ foretop/
   src/Foretop.App/           net10.0-windows, WPF
     ViewModels/  Shell, LiveBattle, PlayerRow, Settings, …
     Views/       XAML per screen (Ship Intelligence: ShipIntelligenceView hosts ShipDatabase/Profile,
-                 ShipArmour (+ ArmourCanvas), ShipStatistics, ShipComparison, ShipEquipment); Themes/
+                 ShipArmour (+ ArmourCanvas), ShipStatistics, ShipComparison, ShipEquipment); MessageDialog (the
+                 questions Foretop asks, in its theme and text size; the message of a failed start stays a Windows
+                 message box); Themes/
     Services/    DpapiSecretProtector, file logger, UpdateService
   tests/Foretop.Tests/       core
   tests/Foretop.App.Tests/   app layer (AppFixture: UI thread, App.xaml resources, AppHost on a temporary data folder)
@@ -502,6 +505,11 @@ Failures of the game's own files (index cut short during a game update, definiti
 nothing, so waiting battles are not marked "the replay could not be read"; notes of that kind written by versions up
 to 1.11.3 are tried again. Track points whose time, position or heading is not a finite number are dropped by the
 parser, and the player interpolates headings with one remainder operation instead of a loop.
+
+The game's files are read one caller at a time (`ShipDataStore.WithFileSystemAsync`). A replay holds that turn only
+while its entity definitions and its map are read; the decoding of the packets, which takes seconds, runs outside
+it, one replay at a time (`ReplayLibrary`). `ReplayParser.Parse` takes a cancellation token and looks at it every
+4,096 packets, and `ReplaysViewModel` cancels the replay that was being opened when another one is chosen.
 
 Not decoded yet: shells, torpedoes, planes, capture progress and ribbons. The large packet at the end of the
 stream (type 0x22) is the battle-results JSON with the recording player's own credits and XP; it is not used yet.

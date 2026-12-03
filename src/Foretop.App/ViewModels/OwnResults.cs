@@ -85,7 +85,8 @@ public sealed class OwnBattleRow
         Tooltip = test ? "A ship in testing: no damage or other values are shown, and the battle is left out of the totals." : r.Status switch
         {
             ResultStatus.Unavailable when r.Extras?.ResultNote is { } why => "No result: " + why + ".",
-            ResultStatus.Unavailable => r.Baseline is null && r.Mode is ResultModes.Random or ResultModes.Ranked or ResultModes.Coop
+            // Rows stored before the reason was kept with the battle.
+            ResultStatus.Unavailable => r.Baseline is null && ResultModes.HasTotals(r.Mode)
                 ? "The account totals could not be read at the start of this battle (hidden profile or API not reachable)."
                 : "The Wargaming API keeps no totals for this battle type, so there is no result for it.",
             ResultStatus.Pending => "The Wargaming API counts a battle shortly after it ends; a battle you leave early is counted when it ends for everyone.",

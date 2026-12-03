@@ -19,7 +19,7 @@ internal static class Fmt
     public static string Int(long v) => v.ToString("N0", C);
     /// <summary>PR as everywhere in Foretop: whole number, no thousands separator.</summary>
     public static string Pr(double? v) => v is double d ? d.ToString("0", C) : "—";
-    public static string Tier(int? t) => t is int x and > 0 ? ShipRanking.Roman(x) : "?";
+    public static string Tier(int? t) => t is int x and > 0 ? ShipLabels.Roman(x) : "?";
     public static string Signed(double? v, string f, string unit = "") => v is double d ? (d > 0 ? "+" : "") + d.ToString(f, C) + unit : "—";
 
     /// <summary>Relative difference b vs a in percent; null when a is missing or zero.</summary>
@@ -335,7 +335,7 @@ public sealed partial class TierGroup : ObservableObject
     public TierGroup(string name, Action changed)
     {
         Name = name;
-        Chips = Enumerable.Range(1, 11).Select(t => new FilterChip(ShipRanking.Roman(t), t, changed)).ToList();
+        Chips = Enumerable.Range(1, 11).Select(t => new FilterChip(ShipLabels.Roman(t), t, changed)).ToList();
     }
 
     public string Name { get; }
@@ -438,7 +438,7 @@ public sealed partial class PrProgressionPanel : AnalyticsPanel
 
     public PrProgressionPanel(IAnalyticsData data) : base(data)
     {
-        LineChips = new[] { "Selection", "All tiers", "VI+", "VIII+", "X+" }.Concat(Enumerable.Range(1, 11).Select(ShipRanking.Roman))
+        LineChips = new[] { "Selection", "All tiers", "VI+", "VIII+", "X+" }.Concat(Enumerable.Range(1, 11).Select(ShipLabels.Roman))
             .Select((l, i) => new FilterChip(l, i, Refresh) { IsChecked = i == 0 }).ToList();
         _window = Windows[0];
     }

@@ -35,7 +35,7 @@
                     <Border DockPanel.Dock="Right" Width="70" Height="4" CornerRadius="2" Background="{DynamicResource Border2}" VerticalAlignment="Center"
                             Margin="6,0,0,0">
                         <Border HorizontalAlignment="Left" CornerRadius="2" Background="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                Width="{Binding HealthFraction, Converter={x:Static views:FractionWidth.Instance}, ConverterParameter=70}" />
+                                Width="{Binding HealthFraction, Converter={x:Static views:RatioToWidth.Instance}, ConverterParameter=70}" />
                     </Border>
                     <TextBlock Text="{Binding Name}" Style="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
@@ -162,7 +162,7 @@
                                                  Command="{Binding DataContext.SetSpeedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                  CommandParameter="{Binding}">
                                         <RadioButton.IsChecked>
-                                            <MultiBinding Converter="{x:Static views:EqualsConverter.Instance}" Mode="OneWay">
+                                            <MultiBinding Converter="{x:Static views:AllEqual.Instance}" Mode="OneWay">
                                                 <Binding />
                                                 <Binding Path="DataContext.Speed" RelativeSource="{RelativeSource AncestorType=UserControl}" />
                                             </MultiBinding>

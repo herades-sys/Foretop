@@ -27,7 +27,8 @@ public static class ReplayParser
     internal const int MaxPlayerListBytes = 4 << 20;
 
     /// <param name="note">Shown first among the warnings (e.g. that the replay comes from another game version).</param>
-    public static ReplayData Parse(ReplayFile file, EntityDefs defs, string? note = null)
+    /// <param name="ct">Stops the decoding of a replay nobody waits for any more (another one was opened, the app closes).</param>
+    public static ReplayData Parse(ReplayFile file, EntityDefs defs, string? note = null, CancellationToken ct = default)
     {
         JsonDocument arena;
         try { arena = JsonDocument.Parse(file.ArenaJson); }
@@ -74,8 +75,11 @@ public static class ReplayParser
 
         var pk = file.Packets;
         var p = 0;
+        var packets = 0;
         while (p + 12 <= pk.Length)
         {
+            // A battle has some hundred thousand packets: asked every 4096 of them, which is every few milliseconds.
+            if ((++packets & 0xFFF) == 0) ct.ThrowIfCancellationRequested();
             var size = BitConverter.ToInt32(pk, p);
             var type = BitConverter.ToUInt32(pk, p + 4);
             var t = BitConverter.ToSingle(pk, p + 8);
@@ -254,7 +258,7 @@ public static class ReplayParser
         var vehicleIds = types.Where(kv => kv.Value == "Vehicle").Select(kv => kv.Key).ToHashSet();
         long? selfAccount = file.ExtraBlocks.Select(b => b.Split('.')[0].Trim()).Select(s => long.TryParse(s, out var a) ? a : (long?)null).FirstOrDefault(a => a > 0);
         var chatSenders = chat.Select(c => c.Sender).Where(id => id != 0).ToHashSet();
-        var players = BuildPlayers(root, playerBlobs, vehicleIds, selfAccount, chatSenders, warnings);
+        var players = BuildPlayers(root, playerBlobs, vehicleIds, selfAccount, chatSenders, warnings, ct);
 
         // The recording player's ship is in view the whole time.
         if (players.FirstOrDefault(pl => pl.IsSelf) is { VehicleId: > 0 } self)
@@ -343,7 +347,7 @@ public static class ReplayParser
     /// between versions, so the keys are found by their values: the player's name and the vehicle's entity id.
     /// </summary>
     private static List<ReplayPlayer> BuildPlayers(JsonElement root, List<byte[]> blobs, HashSet<int> vehicleIds, long? selfAccount,
-        HashSet<long> chatSenders, List<string> warnings)
+        HashSet<long> chatSenders, List<string> warnings, CancellationToken ct = default)
     {
         var arena = new List<(string Name, long ShipId, int Relation)>();
         if (root.TryGetProperty("vehicles", out var vs) && vs.ValueKind == JsonValueKind.Array)
@@ -365,6 +369,7 @@ public static class ReplayParser
         var records = new List<Dictionary<long, object?>>();
         foreach (var blob in blobs)
         {
+            ct.ThrowIfCancellationRequested(); // here, not in the try below: that one takes every failure for a bad list
             object? obj;
             // The list comes from the file: its size is bounded, and going past the bounds is one more unreadable list.
             try { obj = Unpickler.Load(blob, UnpicklerLimits.ReplayPlayerList); }

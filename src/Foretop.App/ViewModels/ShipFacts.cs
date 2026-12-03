@@ -26,18 +26,6 @@ public static class ShipFacts
     public static string Pct(double? v) => v is double d ? d.ToString("0.#", C) + "%" : Missing;
     public static string Kn(double? v) => v is double d ? d.ToString("0.#", C) + " kn" : Missing;
 
-    public static string ClassName(string species) => species switch
-    {
-        "Destroyer" => "Destroyer", "Cruiser" => "Cruiser", "Battleship" => "Battleship", "AirCarrier" => "Aircraft carrier",
-        "Submarine" => "Submarine", "Auxiliary" => "Auxiliary", _ => species,
-    };
-
-    public static string TierRoman(int tier) => tier switch
-    {
-        1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", 9 => "IX", 10 => "X", 11 => "★",
-        _ => tier.ToString(C),
-    };
-
     public static string MainSummary(ShipConfig c) => c.Main is { } m ? $"{m.Guns} × {m.Calibre.ToString("0", C)} mm" : Missing;
 
     public static string ArmourRange(ShipConfig c) =>

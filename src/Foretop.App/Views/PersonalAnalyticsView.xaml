@@ -340,7 +340,7 @@
                                                      Command="{Binding DataContext.SetMetricCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                      CommandParameter="{Binding}">
                                             <RadioButton.IsChecked>
-                                                <MultiBinding Converter="{x:Static views:EqualsConverter.Instance}" Mode="OneWay">
+                                                <MultiBinding Converter="{x:Static views:AllEqual.Instance}" Mode="OneWay">
                                                     <Binding />
                                                     <Binding Path="DataContext.Metric" RelativeSource="{RelativeSource AncestorType=UserControl}" />
                                                 </MultiBinding>

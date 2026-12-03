@@ -190,6 +190,10 @@ battle's result.
 
 - Works for **Random, Ranked and Co-op** battles. The API keeps no totals for
   operations, clan battles, events or training rooms; those show "No result".
+- With a **hidden profile** the API gives Foretop no totals, so there is no result
+  for any battle, and Foretop says so ("No result: your profile is hidden, …").
+  A battle during which the totals could not be read (the API was not reachable
+  or too slow) has no result either and names that reason.
 - A battle you leave early is counted when it ends for everyone, up to 20 minutes
   later. If two battles are counted at once, they appear together in one row
   ("2 battles"), and the totals stay exact.
@@ -375,7 +379,7 @@ and sends nothing about you; it needs the GitHub repository to be public.
 | Show karma from WoWS Karma | The KARMA column and its lookup; sends the battle's account IDs to wows-karma.com. Off in a new installation; an installation from 1.11.3 or earlier keeps its setting. |
 | Theme | System (follows Windows), Dark, Light, Steel (refined dark, higher contrast), Chart Room (light, paper and navy ink) or Combat Information Center (near-black, dense, blue vs orange teams); for the holidays also Neon Christmas (Combat Information Center with a cyan interface, emerald success colours and static lights and snowflakes; nothing moves), a seasonal theme that will be removed again. A theme sets colours, corners, fonts and row height; a font chosen below overrides its fonts. |
 | Font | Any font installed on Windows (the list shows each in its own style); Default is Segoe UI. |
-| Text size | 90–150 %. Scales the whole interface, so tables and charts keep their proportions; tooltips, menus, drop-down lists and the startup window follow. Windows' own message boxes keep their size. |
+| Text size | 90–150 %. Scales the whole interface, so tables and charts keep their proportions; tooltips, menus, drop-down lists, the startup window and the questions Foretop asks follow. The message for a start that failed is a Windows message box and keeps its size. |
 | Check for updates | Look for a new version on GitHub after start and once a day (About → Updates). |
 | Compact mode | Fewer columns, tighter rows. |
 | Start with Windows / minimised | Launch on sign-in. |

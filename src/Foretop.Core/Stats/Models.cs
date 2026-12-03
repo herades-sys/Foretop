@@ -46,21 +46,10 @@ public sealed record ShipInfo(
     long ShipId, string Name, int Tier, ShipClass Class, string Nation,
     bool IsPremium, bool IsSpecial, string? ImageSmall, string? ImageContour)
 {
-    public string ClassShort => Class switch
-    {
-        ShipClass.Destroyer => "DD",
-        ShipClass.Cruiser => "CA",
-        ShipClass.Battleship => "BB",
-        ShipClass.AirCarrier => "CV",
-        ShipClass.Submarine => "SS",
-        _ => "?",
-    };
+    public string ClassShort => ShipLabels.ClassShort(Class);
 
-    public string TierRoman => Tier switch
-    {
-        1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI",
-        7 => "VII", 8 => "VIII", 9 => "IX", 10 => "X", 11 => "★", _ => Tier.ToString(),
-    };
+    /// <summary>The tier as lists show it: a Roman numeral, ★ for tier 11.</summary>
+    public string TierRoman => ShipLabels.TierMark(Tier);
 
     public static ShipClass ParseClass(string? type) => type switch
     {

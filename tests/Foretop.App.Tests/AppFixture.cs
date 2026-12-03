@@ -32,6 +32,8 @@ public sealed class AppFixture : IDisposable
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(_dispatcher));
                 // The resources of App.xaml without the app's start (see App.RunsStartup).
                 new App { RunsStartup = false }.InitializeComponent();
+                // No main window here: a window a test creates would become it, and closing that one would end the app.
+                System.Windows.Application.Current.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
                 Host = new AppHost();
             }
             catch (Exception ex)

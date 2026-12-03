@@ -122,8 +122,20 @@ public sealed class BattleResultTracker
     /// whole battle) has nothing to measure from: totals read from now on may already count it, so it has no result.
     /// </summary>
     private static BattleResult Ended(BattleResult r, DateTimeOffset now) => r is { IsOpen: true, Baseline: null }
-        ? r with { EndedAt = now, Status = ResultStatus.Unavailable }
+        ? WithoutTotals(r, ResultMath.NoStartTotalsNote) with { EndedAt = now }
         : r with { EndedAt = now };
+
+    /// <summary>
+    /// The row as a battle without a result. A battle of a type the API keeps totals for says why it has none
+    /// (<paramref name="why"/>); one of another type needs no reason and gets none.
+    /// </summary>
+    private static BattleResult WithoutTotals(BattleResult r, string? why) => r with
+    {
+        Status = ResultStatus.Unavailable,
+        Extras = why is not null && ResultModes.HasTotals(r.Mode)
+            ? (r.Extras ?? new Personal.PersonalExtras()) with { ResultNote = why }
+            : r.Extras,
+    };
 
     internal async Task OnBattleStartedAsync(ArenaInfo info)
     {
@@ -226,8 +238,8 @@ public sealed class BattleResultTracker
         {
             // Everything that needs the API first, without the lock. A battle type without totals needs none of it.
             var applied = Volatile.Read(ref _applied);
-            (AccountStatisticsDto? Stats, bool Unreachable) fetched = mode is null
-                ? (null, false)
+            (AccountStatisticsDto? Stats, bool Unreachable, bool Hidden) fetched = mode is null
+                ? (null, false, false)
                 : await FetchAsync(region, accountId.Value, retries: round == 0 ? 3 : 0).ConfigureAwait(false);
             var stats = fetched.Stats;
             var ships = stats is null ? new ShipTotals() : await FetchOverlapShipsAsync(region, accountId.Value, stats).ConfigureAwait(false);
@@ -239,7 +251,8 @@ public sealed class BattleResultTracker
             await _gate.WaitAsync().ConfigureAwait(false);
             try
             {
-                again = StoreStart(fresh, stats, fetched.Unreachable && DateTimeOffset.UtcNow < retryUntil, baseline, shipBaseline, ships, applied, later);
+                var whyNone = fetched.Hidden ? ResultMath.HiddenProfileNote : fetched.Unreachable ? ResultMath.NoStartTotalsNote : null;
+                again = StoreStart(fresh, stats, fetched.Unreachable && DateTimeOffset.UtcNow < retryUntil, baseline, shipBaseline, ships, applied, later, whyNone);
             }
             finally
             {
@@ -258,9 +271,10 @@ public sealed class BattleResultTracker
     /// <param name="askAgain">The API could not be reached and it is not too late to ask again.</param>
     /// <param name="applied">The value of the change counter from before the totals were fetched.</param>
     /// <param name="later">Receives earlier battles counted by these totals, still to be completed (outside the lock).</param>
+    /// <param name="whyNone">Why there are no totals, when that is known (hidden profile, API not reachable).</param>
     /// <returns>True when the totals have to be read again.</returns>
     private bool StoreStart(BattleResult fresh, AccountStatisticsDto? stats, bool askAgain, StatTotals? baseline,
-        Personal.ShipCombatTotals? shipBaseline, ShipTotals ships, int applied, List<BattleResult> later)
+        Personal.ShipCombatTotals? shipBaseline, ShipTotals ships, int applied, List<BattleResult> later, string? whyNone = null)
     {
         var stored = _store.Get(fresh.BattleKey);
         if (stored is not null and not { IsOpen: true, Baseline: null }) return false; // ended or given up meanwhile
@@ -288,13 +302,15 @@ public sealed class BattleResultTracker
             ApplyTotals(row.Region, row.AccountId, stats, later, ships);
         }
 
-        // No totals: the battle type has none, the profile is hidden, or the API stayed unreachable.
-        _store.Upsert(row with
-        {
-            Status = baseline is null ? ResultStatus.Unavailable : ResultStatus.Pending,
-            Baseline = baseline,
-            Extras = row.Extras is { } x ? x with { ShipBaseline = shipBaseline } : null,
-        });
+        // No totals: the battle type has none, the profile is hidden, or the API stayed unreachable. The row says which.
+        _store.Upsert(baseline is null
+            ? WithoutTotals(row, whyNone)
+            : row with
+            {
+                Status = ResultStatus.Pending,
+                Baseline = baseline,
+                Extras = row.Extras is { } x ? x with { ShipBaseline = shipBaseline } : null,
+            });
         _log.LogInformation("Battle result: {Key} ({Mode}) baseline {Battles} battles", row.BattleKey, row.Mode, baseline?.Battles);
         return false;
     }
@@ -528,12 +544,8 @@ public sealed class BattleResultTracker
             try
             {
                 var expected = await Expected(CancellationToken.None).ConfigureAwait(false);
-                if (expected.TryGetValue(r.ShipId, out var e))
-                    x = x with
-                    {
-                        Rating = PersonalRating.Compute([(r.ShipId, one)], expected),
-                        RatingExpected = [e.AvgDamage, e.AvgFrags, e.WinRate],
-                    };
+                if (PersonalRating.OfBattle(r.ShipId, one, expected) is var (rating, against))
+                    x = x with { Rating = rating, RatingExpected = against };
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
             {
@@ -571,9 +583,9 @@ public sealed class BattleResultTracker
     /// <summary>
     /// Fresh account totals (never from the cache). Without totals, Unreachable tells the two reasons apart: false when
     /// the profile is hidden or the account has no data (asking again will not help), true when the API could not be
-    /// reached or its answer not read (asking again later may).
+    /// reached or its answer not read (asking again later may). Hidden is the first of these, for the text of the row.
     /// </summary>
-    private async Task<(AccountStatisticsDto? Stats, bool Unreachable)> FetchAsync(Region region, long accountId, int retries)
+    private async Task<(AccountStatisticsDto? Stats, bool Unreachable, bool Hidden)> FetchAsync(Region region, long accountId, int retries)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -581,17 +593,17 @@ public sealed class BattleResultTracker
             {
                 var raw = await _api.GetAccountInfoRawAsync(region, [accountId], RequestPriority.High, CancellationToken.None,
                     extra: WgApiClient.ResultAccountExtra).ConfigureAwait(false);
-                if (!raw.TryGetValue(accountId, out var json) || json is null) return (null, false);
+                if (!raw.TryGetValue(accountId, out var json) || json is null) return (null, false, false);
                 var dto = json.Value.Deserialize<AccountInfoDto>(WgJson.Options);
                 if (dto is { HiddenProfile: true }) _log.LogInformation("Battle result: no account totals, the profile is hidden");
-                return (dto is null || dto.HiddenProfile ? null : dto.Statistics, false);
+                return (dto is null || dto.HiddenProfile ? null : dto.Statistics, false, dto is { HiddenProfile: true });
             }
             catch (Exception ex) when (ex is WgApiException or HttpRequestException or TaskCanceledException or JsonException)
             {
                 if (attempt >= retries)
                 {
                     _log.LogWarning("Battle result: account totals not fetched: {Error}", ex.Message);
-                    return (null, true);
+                    return (null, true, false);
                 }
                 await Task.Delay(StartRetryDelay).ConfigureAwait(false);
             }

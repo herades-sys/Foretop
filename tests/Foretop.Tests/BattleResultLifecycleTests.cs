@@ -117,6 +117,7 @@ public class BattleResultLifecycleTests
         var ended = store.Get(info.BattleKey)!;
         Assert.Equal(ResultStatus.Unavailable, ended.Status);
         Assert.NotNull(ended.EndedAt);
+        Assert.Equal(ResultMath.NoStartTotalsNote, ended.Extras!.ResultNote);
 
         down = false;
         await start.WaitAsync(TimeSpan.FromSeconds(20)); // the reading stops by itself
@@ -139,6 +140,7 @@ public class BattleResultLifecycleTests
 
         var row = store.Get("cut")!;
         Assert.Equal(ResultStatus.Unavailable, row.Status);
+        Assert.Equal(ResultMath.NoStartTotalsNote, row.Extras!.ResultNote);
         Assert.NotNull(row.EndedAt);
         Assert.Empty(store.AllOpen());
         Assert.Equal(0, api.AccountInfoCalls);
@@ -153,8 +155,26 @@ public class BattleResultLifecycleTests
 
         await tracker.OnBattleStartedAsync(info).WaitAsync(TimeSpan.FromSeconds(20));
 
-        Assert.Equal(ResultStatus.Unavailable, store.Get(info.BattleKey)!.Status);
+        var row = store.Get(info.BattleKey)!;
+        Assert.Equal(ResultStatus.Unavailable, row.Status);
+        // The row says why: a hidden profile is not "the API keeps no totals for this battle type".
+        Assert.Equal(ResultMath.HiddenProfileNote, row.Extras!.ResultNote);
         Assert.Equal(1, api.AccountInfoCalls);
+    }
+
+    [Fact]
+    public async Task A_battle_whose_totals_stay_unreadable_says_so_and_not_that_the_profile_is_hidden()
+    {
+        var (tracker, store, api) = Setup();
+        api.AccountInfo = _ => throw new HttpRequestException("No such host is known.");
+        // The roster carries a start time long past: it is too late to ask again, so the row is closed at once.
+        var info = Battle() with { StartedAt = DateTime.Now.AddHours(-1) };
+
+        await tracker.OnBattleStartedAsync(info).WaitAsync(TimeSpan.FromSeconds(20));
+
+        var row = store.Get(info.BattleKey)!;
+        Assert.Equal(ResultStatus.Unavailable, row.Status);
+        Assert.Equal(ResultMath.NoStartTotalsNote, row.Extras!.ResultNote);
     }
 
     [Fact]

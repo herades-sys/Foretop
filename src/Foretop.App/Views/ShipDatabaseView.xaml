@@ -53,7 +53,7 @@
                     <DataGrid x:Name="Grid" ItemsSource="{Binding View}" MouseDoubleClick="OnRowOpen" views:GridKeys.EnterOpens="True" RowHeight="30" SelectionMode="Single"
                               AutomationProperties.Name="Ships">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="34" CanUserSort="False">
+                            <DataGridTemplateColumn Width="34" MinWidth="34" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Margin="0" HorizontalAlignment="Center"
@@ -66,14 +66,14 @@
                                     <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="NATION" Binding="{Binding Nation}" Width="110" />
-                            <DataGridTextColumn Header="CLASS" Binding="{Binding Class}" Width="120" />
-                            <DataGridTemplateColumn Header="TIER" SortMemberPath="Tier" Width="54">
+                            <DataGridTextColumn Header="NATION" Binding="{Binding Nation}" Width="110" MinWidth="110" />
+                            <DataGridTextColumn Header="CLASS" Binding="{Binding Class}" Width="120" MinWidth="120" />
+                            <DataGridTemplateColumn Header="TIER" SortMemberPath="Tier" Width="54" MinWidth="54">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding TierText}" HorizontalAlignment="Center" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="AVAILABILITY" SortMemberPath="Availability" Width="110">
+                            <DataGridTemplateColumn Header="AVAILABILITY" SortMemberPath="Availability" Width="110" MinWidth="110">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource Tag}" HorizontalAlignment="Left" x:Name="tag">
@@ -96,37 +96,37 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="HIT POINTS" SortMemberPath="HitPoints" Width="86">
+                            <DataGridTemplateColumn Header="HIT POINTS" SortMemberPath="HitPoints" Width="86" MinWidth="86">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding HitPointsText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="MAIN BATTERY" Width="110">
+                            <DataGridTemplateColumn Header="MAIN BATTERY" Width="110" MinWidth="110">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding MainBattery}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="RANGE" SortMemberPath="Range" Width="76">
+                            <DataGridTemplateColumn Header="RANGE" SortMemberPath="Range" Width="76" MinWidth="76">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding RangeText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="RELOAD" SortMemberPath="Reload" Width="64">
+                            <DataGridTemplateColumn Header="RELOAD" SortMemberPath="Reload" Width="64" MinWidth="64">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding ReloadText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="SPEED" SortMemberPath="Speed" Width="64">
+                            <DataGridTemplateColumn Header="SPEED" SortMemberPath="Speed" Width="64" MinWidth="64">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding SpeedText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="DETECTABILITY" SortMemberPath="Detect" Width="100">
+                            <DataGridTemplateColumn Header="DETECTABILITY" SortMemberPath="Detect" Width="100" MinWidth="100">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding DetectText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="ARMOUR, MM" SortMemberPath="ArmourMax" Width="90">
+                            <DataGridTemplateColumn Header="ARMOUR, MM" SortMemberPath="ArmourMax" Width="90" MinWidth="90">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding ArmourText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

@@ -60,6 +60,9 @@ public sealed class HistoryRow
         { Status: ResultStatus.Ok } => "No PR: no expected values for this ship.",
         { Status: ResultStatus.Combined or ResultStatus.Merged } =>
             "No PR for this battle alone: Wargaming counted several battles at once (a battle left early), so they cannot be told apart.",
+        { Status: ResultStatus.Unavailable, Extras.ResultNote: { } why } => "No PR, as the battle has no result: " + why + ".",
+        { Status: ResultStatus.Unavailable } own when ResultModes.HasTotals(own.Mode) =>
+            "No PR: the account totals could not be read at the start of this battle, so it has no result.",
         { Status: ResultStatus.Unavailable } => "No PR: the API keeps no totals for this battle type.",
         _ => "No PR: Wargaming never counted this battle.",
     };

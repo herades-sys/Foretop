@@ -86,14 +86,14 @@ public sealed partial class ProfileViewModel : ObservableObject
         _searchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background, async (_, _) => await SearchAsync(),
             Dispatcher.CurrentDispatcher);
         _searchTimer.Stop();
-        TierChips = Enumerable.Range(1, 11).Select(t => new FilterChip(t == 11 ? "★" : Roman(t), t, ApplyShipFilter)).ToList();
+        TierChips = Enumerable.Range(1, 11).Select(t => new FilterChip(ShipLabels.TierMark(t), t, ApplyShipFilter)).ToList();
         ClassChips = new (string Label, ShipClass Cls)[]
             {
                 ("DD", ShipClass.Destroyer), ("CA", ShipClass.Cruiser), ("BB", ShipClass.Battleship),
                 ("CV", ShipClass.AirCarrier), ("SS", ShipClass.Submarine),
             }
             .Select(c => new FilterChip(c.Label, (int)c.Cls, ApplyShipFilter)).ToList();
-        BestTierChips = ShipRanking.Tiers.Select(t => new FilterChip(ShipRanking.Roman(t), t, OnBestFilterChanged)).ToList();
+        BestTierChips = ShipRanking.Tiers.Select(t => new FilterChip(ShipLabels.Roman(t), t, OnBestFilterChanged)).ToList();
         MinBattlesOptions = [new(1), new(5), new(10), new(DefaultMinBattles), new(50), new(100), new(null)];
         _selectedMinBattles = MinBattlesOptions[3];
     }
@@ -191,7 +191,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         var result = ShipRanking.Rank(_allShips.Select(r => (r.Perf, r.Ship)), tiers, min);
 
         BestShips = result.Top
-            .Select(r => new ChartBar($"{ShipRanking.Roman(r.Ship.Tier)} {r.Ship.Name}", r.Pr,
+            .Select(r => new ChartBar($"{ShipLabels.Roman(r.Ship.Tier)} {r.Ship.Name}", r.Pr,
                 $"PR {r.Pr.ToString("0", inv)} · {r.Battles:N0} battle{(r.Battles == 1 ? "" : "s")}", RatingBrushConverter.For(r.Pr, "pr")))
             .ToList();
 
@@ -220,11 +220,6 @@ public sealed partial class ProfileViewModel : ObservableObject
                 : $"Tier {c.Label}: {qualifying:N0} of {ofTier.Count:N0} ship{(ofTier.Count == 1 ? "" : "s")} with {min:N0}+ battles and a PR";
         }
     }
-
-    private static string Roman(int t) => t switch
-    {
-        1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", 9 => "IX", _ => "X",
-    };
 
     [RelayCommand]
     private void ClearShipFilter()
@@ -571,13 +566,5 @@ public sealed partial class ProfileViewModel : ObservableObject
 
     private static string Pct(double? v) => v is double d ? d.ToString("0.0", CultureInfo.CurrentCulture) + "%" : "—";
 
-    internal static string ClassName(ShipClass c) => c switch
-    {
-        ShipClass.Destroyer => "Destroyers",
-        ShipClass.Cruiser => "Cruisers",
-        ShipClass.Battleship => "Battleships",
-        ShipClass.AirCarrier => "Aircraft carriers",
-        ShipClass.Submarine => "Submarines",
-        _ => "Other",
-    };
+    internal static string ClassName(ShipClass c) => ShipLabels.ClassPlural(c) ?? "Other";
 }

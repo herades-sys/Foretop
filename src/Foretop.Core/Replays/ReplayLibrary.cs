@@ -21,6 +21,10 @@ public sealed class ReplayLibrary(Func<string?> gameRoot, ShipDataStore shipData
     private readonly Dictionary<string, MapAssets> _maps = new(StringComparer.OrdinalIgnoreCase);
     // Entity definitions per client build: the installed one plus older builds still on disk for older replays.
     private readonly Dictionary<string, EntityDefs> _defs = new(StringComparer.Ordinal);
+    // One replay is decoded at a time: decoding takes seconds and, for a moment, some hundred MB, and both the Replays
+    // page and the battle facts ask for it. It is its own lock, not the one of the game files (ShipDataStore): under
+    // that one only the definitions and the map images are fetched, so an armour model never waits for a replay.
+    private readonly SemaphoreSlim _decoding = new(1, 1);
 
     public string? Folder => gameRoot() is { } root ? System.IO.Path.Combine(root, "replays") : null;
 
@@ -96,15 +100,10 @@ public sealed class ReplayLibrary(Func<string?> gameRoot, ShipDataStore shipData
 
     private async Task<(ReplayData Data, MapAssets Map)> OpenCoreAsync(string path, CancellationToken ct)
     {
-        var file = await Task.Run(() => ReplayFile.Read(path), ct).ConfigureAwait(false);
-        var result = await shipData.WithFileSystemAsync(fs =>
-        {
-            var (defs, note) = GameDefsFor(fs, file);
-            var data = ReplayParser.Parse(file, defs, note);
-            return (data, Map(fs, data.MapSpace));
-        }, ct).ConfigureAwait(false);
-        if (result.data is null) throw new InvalidDataException("Replays need the game installation (for its map images and message definitions).");
-        return (result.data, result.Item2);
+        const string noGame = "Replays need the game installation (for its map images and message definitions).";
+        var data = await ParseCoreAsync(path, ct).ConfigureAwait(false) ?? throw new InvalidDataException(noGame);
+        var map = await shipData.WithFileSystemAsync(fs => Map(fs, data.MapSpace), ct).ConfigureAwait(false);
+        return (data, map ?? throw new InvalidDataException(noGame));
     }
 
     /// <summary>Decodes a replay without loading map images (personal battle facts). Null without the game installation.</summary>
@@ -116,12 +115,19 @@ public sealed class ReplayLibrary(Func<string?> gameRoot, ShipDataStore shipData
 
     private async Task<ReplayData?> ParseCoreAsync(string path, CancellationToken ct)
     {
-        var file = await Task.Run(() => ReplayFile.Read(path), ct).ConfigureAwait(false);
-        return await shipData.WithFileSystemAsync(fs =>
+        await _decoding.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            var (defs, note) = GameDefsFor(fs, file);
-            return ReplayParser.Parse(file, defs, note);
-        }, ct).ConfigureAwait(false);
+            var file = await Task.Run(() => ReplayFile.Read(path), ct).ConfigureAwait(false);
+            // The game files are held only while the definitions are looked up (cached per build after the first replay).
+            var found = await shipData.WithFileSystemAsync(fs => ((EntityDefs Defs, string? Note)?)GameDefsFor(fs, file), ct).ConfigureAwait(false);
+            if (found is not var (defs, note)) return null;
+            return await Task.Run(() => ReplayParser.Parse(file, defs, note, ct), ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _decoding.Release();
+        }
     }
 
     /// <summary>

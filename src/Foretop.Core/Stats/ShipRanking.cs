@@ -23,13 +23,6 @@ public static class ShipRanking
 {
     public static readonly int[] Tiers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
-    /// <summary>Roman numeral for a tier; 11 is "XI" here (the ship lists use ★).</summary>
-    public static string Roman(int tier) => tier switch
-    {
-        1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", 9 => "IX", 10 => "X",
-        11 => "XI", _ => tier.ToString(System.Globalization.CultureInfo.InvariantCulture),
-    };
-
     /// <param name="ships">The player's per-ship results with the catalogue entry (null when the ship is unknown).</param>
     /// <param name="tiers">Selected tiers; empty = all tiers.</param>
     /// <param name="minBattles">Minimum battles in the ship (1 or more).</param>
@@ -71,7 +64,7 @@ public static class ShipRanking
         {
             var j = i;
             while (j + 1 < sorted.Count && sorted[j + 1] == sorted[j] + 1) j++;
-            parts.Add(j == i ? Roman(sorted[i]) : j == i + 1 ? $"{Roman(sorted[i])}, {Roman(sorted[j])}" : $"{Roman(sorted[i])}–{Roman(sorted[j])}");
+            parts.Add(j == i ? ShipLabels.Roman(sorted[i]) : j == i + 1 ? $"{ShipLabels.Roman(sorted[i])}, {ShipLabels.Roman(sorted[j])}" : $"{ShipLabels.Roman(sorted[i])}–{ShipLabels.Roman(sorted[j])}");
             i = j + 1;
         }
         return (sorted.Count == 1 ? "Tier " : "Tiers ") + string.Join(", ", parts);

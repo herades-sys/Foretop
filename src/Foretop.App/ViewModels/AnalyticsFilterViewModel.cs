@@ -24,7 +24,7 @@ public sealed record ActiveFilter(string Text, IRelayCommand Remove);
 public sealed partial class ShipPick(ShipMeta ship, int battles, Action changed) : ObservableObject
 {
     public ShipMeta Ship { get; } = ship;
-    public string Label { get; } = $"{(ship.Tier is int t ? ShipRanking.Roman(t) : "?")} {ship.Name}";
+    public string Label { get; } = $"{(ship.Tier is int t ? ShipLabels.Roman(t) : "?")} {ship.Name}";
     public int Battles { get; } = battles;
     [ObservableProperty] private bool _isChecked;
     [ObservableProperty] private bool _isVisible = true;
@@ -43,7 +43,7 @@ public sealed partial class AnalyticsFilterViewModel : ObservableObject
 
     public AnalyticsFilterViewModel()
     {
-        TierChips = Enumerable.Range(1, 11).Select(t => new FilterChip(ShipRanking.Roman(t), t, OnTierChipChanged)).ToList();
+        TierChips = Enumerable.Range(1, 11).Select(t => new FilterChip(ShipLabels.Roman(t), t, OnTierChipChanged)).ToList();
         ClassChips = new (string Label, string Key)[]
             {
                 ("DD", "Destroyer"), ("CA", "Cruiser"), ("BB", "Battleship"), ("CV", "AirCarrier"), ("SS", "Submarine"),
@@ -341,7 +341,7 @@ public sealed partial class ChartFilter : ObservableObject
     {
         _changed = changed;
         ClassChips = new[] { "DD", "CA", "BB", "CV", "SS" }.Select((l, i) => new FilterChip(l, i, Raise) { Tip = AnalyticsGroups.ClassName(ClassKeys[i]) }).ToList();
-        TierChips = withTiers ? Enumerable.Range(1, 11).Select(t => new FilterChip(ShipRanking.Roman(t), t, Raise)).ToList() : [];
+        TierChips = withTiers ? Enumerable.Range(1, 11).Select(t => new FilterChip(ShipLabels.Roman(t), t, Raise)).ToList() : [];
     }
 
     public IReadOnlyList<FilterChip> ClassChips { get; }

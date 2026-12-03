@@ -280,6 +280,20 @@ public class ReplayTests
         Assert.Contains(data.Warnings, x => x.Contains("cut-off packet"));
     }
 
+    [Fact]
+    public void Decoding_stops_when_nobody_waits_for_the_replay_any_more()
+    {
+        // A long (or crafted) replay was decoded to its end even after another one had been opened.
+        var p = new Packets().Add(0x00, 0, w => { w.Write(900001); w.Write((short)0); });
+        for (var i = 0; i < 10_000; i++) p.Add(0x7F, i, w => w.Write(0)); // a type the decoder skips
+        var file = ReplayFile.Parse(BuildReplay("{\"mapName\":\"spaces/x\"}", p.Bytes));
+        using var givenUp = new CancellationTokenSource();
+        givenUp.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => ReplayParser.Parse(file, Defs(), ct: givenUp.Token));
+        Assert.Equal(9999, ReplayParser.Parse(file, Defs(), ct: CancellationToken.None).Duration); // unchanged without it
+    }
+
     [Theory]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]

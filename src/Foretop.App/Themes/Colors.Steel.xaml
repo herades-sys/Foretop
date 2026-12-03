@@ -32,7 +32,7 @@
     <SolidColorBrush x:Key="NoticeBg" Color="#2C2718" />
     <SolidColorBrush x:Key="Friendly" Color="#9CEBDF" />
     <SolidColorBrush x:Key="ChatOverlay" Color="#E0141A23" />
-    <SolidColorBrush x:Key="Enemy" Color="#EE6F65" />
+    <SolidColorBrush x:Key="Enemy" Color="#EF796F" />
     <SolidColorBrush x:Key="RateRed" Color="#F17B74" />
     <SolidColorBrush x:Key="RateYellow" Color="#E2B65E" />
     <SolidColorBrush x:Key="RateGreen" Color="#4CC38A" />

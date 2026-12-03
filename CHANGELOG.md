@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+The remaining items of the December 2026 audit. No new features.
+
+- **Your results.** A battle without a result now says why. With a hidden profile it reads "your profile is hidden,
+  so the Wargaming API gives no totals to measure the battle from"; when the account totals could not be read while
+  the battle ran it says that instead. Before, both looked like a battle type the API keeps no totals for.
+- **Replays.** Opening a replay no longer holds up the pages that read the game's files (Ship Intelligence, the
+  replay facts of your battles) until it is decoded: only the short read of the definitions and of the map does.
+  One replay is decoded at a time, and choosing another replay stops the decoding of the one before.
+- **Battle History and Ship Database in a narrow window.** Column headers are no longer cut off; the table scrolls
+  sideways instead.
+- **Colours.** The selected row in the Dark theme is easier to tell from the others. The team colours that were
+  hard to read as text in three themes are lighter (blue in Combat Information Center and Neon Christmas, red in
+  Steel). The replay list shows its selection in the theme's colours instead of Windows' own.
+- **Questions Foretop asks** (closing during a battle to install an update, opening a file, saving the CSV) appear in
+  a window in Foretop's theme and text size instead of a Windows message box. The message for a start that failed
+  stays a Windows message box: it must work when nothing of Foretop could be loaded.
+- **Readme.** The screenshots show the current pages.
+- **For developers.** Tier and class texts, two value converters, the rating of one battle and two steps of the
+  statistics cache are written once instead of several times (`ShipLabels`, `RatioToWidth`, `AllEqual`,
+  `PersonalRating.OfBattle`). `docs/themes/themes.json` is in step with the generated theme files again: 1.12.0 had
+  put the border colour of input fields and one team colour into the generated files only.
+
 ## 1.12.0 — 2026-12-03
 
 Fixes from the December 2026 audit (its P0, P1 and P2 items). No new features.

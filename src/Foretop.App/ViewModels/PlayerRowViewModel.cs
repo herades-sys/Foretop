@@ -117,17 +117,9 @@ public sealed class PlayerRowViewModel : ObservableObject
     /// <summary>The name in the table, where a TEST tag marks ships in testing instead of the suffix.</summary>
     public string ShipNameShown => Ship?.Name ?? GameShip?.DisplayName ?? $"Unknown ship ({Summary.ShipId})";
     public int Tier => Ship?.Tier ?? GameShip?.Tier ?? 0;
-    public string TierText => Ship?.TierRoman ?? (GameShip is { Tier: > 0 } g ? ShipFacts.TierRoman(g.Tier) : "?");
-    public ShipClass ShipClass => Ship?.Class ?? GameShip?.Species switch
-    {
-        "Destroyer" => ShipClass.Destroyer, "Cruiser" => ShipClass.Cruiser, "Battleship" => ShipClass.Battleship,
-        "AirCarrier" => ShipClass.AirCarrier, "Submarine" => ShipClass.Submarine, _ => ShipClass.Unknown,
-    };
-    public string ClassShort => Ship?.ClassShort ?? ShipClass switch
-    {
-        ShipClass.Destroyer => "DD", ShipClass.Cruiser => "CA", ShipClass.Battleship => "BB",
-        ShipClass.AirCarrier => "CV", ShipClass.Submarine => "SS", _ => "?",
-    };
+    public string TierText => Ship?.TierRoman ?? (GameShip is { Tier: > 0 } g ? ShipLabels.TierMark(g.Tier) : "?");
+    public ShipClass ShipClass => Ship?.Class ?? ShipInfo.ParseClass(GameShip?.Species);
+    public string ClassShort => ShipLabels.ClassShort(ShipClass);
     public int ClassOrder => ShipClass switch
     {
         ShipClass.AirCarrier => 0, ShipClass.Battleship => 1, ShipClass.Cruiser => 2,

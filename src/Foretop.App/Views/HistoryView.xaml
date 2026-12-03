@@ -43,46 +43,46 @@
             <DataGrid x:Name="Grid" ItemsSource="{Binding Battles}" SelectedItem="{Binding Selected}" SelectionMode="Extended"
                       SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnDoubleClick" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Battle history">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="DATE" Binding="{Binding WhenText}" SortMemberPath="When" Width="130" />
-                    <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="120" />
+                    <DataGridTextColumn Header="DATE" Binding="{Binding WhenText}" SortMemberPath="When" Width="130" MinWidth="130" />
+                    <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="120" MinWidth="120" />
                     <DataGridTextColumn Header="MAP" Binding="{Binding Map}" Width="*" MinWidth="110" />
-                    <DataGridTextColumn Header="YOUR SHIP" Binding="{Binding OwnShip}" Width="130" />
-                    <DataGridTemplateColumn Header="YOUR PR" SortMemberPath="YourPr" Width="64">
+                    <DataGridTextColumn Header="YOUR SHIP" Binding="{Binding OwnShip}" Width="130" MinWidth="130" />
+                    <DataGridTemplateColumn Header="YOUR PR" SortMemberPath="YourPr" Width="64" MinWidth="64">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding YourPrText}" Style="{StaticResource Num}" FontWeight="SemiBold" ToolTip="{Binding YourPrTip}"
                                                      Foreground="{Binding YourPr, Converter={StaticResource Rating}, ConverterParameter=pr}" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="FRIENDLY WR" SortMemberPath="FriendlyWr" Width="90">
+                    <DataGridTemplateColumn Header="FRIENDLY WR" SortMemberPath="FriendlyWr" Width="90" MinWidth="90">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding FriendlyWrText}" Style="{StaticResource Num}"
                                                      Foreground="{Binding FriendlyWr, Converter={StaticResource Rating}, ConverterParameter=wr}" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="ENEMY WR" SortMemberPath="EnemyWr" Width="80">
+                    <DataGridTemplateColumn Header="ENEMY WR" SortMemberPath="EnemyWr" Width="80" MinWidth="80">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding EnemyWrText}" Style="{StaticResource Num}"
                                                      Foreground="{Binding EnemyWr, Converter={StaticResource Rating}, ConverterParameter=wr}" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="FRIENDLY PR" SortMemberPath="FriendlyPr" Width="88">
+                    <DataGridTemplateColumn Header="FRIENDLY PR" SortMemberPath="FriendlyPr" Width="88" MinWidth="88">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding FriendlyPrText}" Style="{StaticResource Num}"
                                                      Foreground="{Binding FriendlyPr, Converter={StaticResource Rating}, ConverterParameter=pr}" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="ENEMY PR" SortMemberPath="EnemyPr" Width="78">
+                    <DataGridTemplateColumn Header="ENEMY PR" SortMemberPath="EnemyPr" Width="78" MinWidth="78">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding EnemyPrText}" Style="{StaticResource Num}"
                                                      Foreground="{Binding EnemyPr, Converter={StaticResource Rating}, ConverterParameter=pr}" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="STRENGTH" SortMemberPath="Share" Width="76">
+                    <DataGridTemplateColumn Header="STRENGTH" SortMemberPath="Share" Width="76" MinWidth="76">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate><TextBlock Text="{Binding ShareText}" Style="{StaticResource Num}" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="64" />
+                    <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="64" MinWidth="64" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

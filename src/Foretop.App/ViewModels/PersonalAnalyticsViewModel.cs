@@ -255,9 +255,9 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
             {
                 try { expected ??= await _host.Expected.GetAsync(CancellationToken.None); }
                 catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException) { expected = new Dictionary<long, ExpectedValues>(); }
-                if (expected.TryGetValue(r.ShipId, out var e))
+                if (PersonalRating.OfBattle(r.ShipId, one, expected) is var (rating, against))
                 {
-                    x = x with { Rating = PersonalRating.Compute([(r.ShipId, one)], expected), RatingExpected = [e.AvgDamage, e.AvgFrags, e.WinRate] };
+                    x = x with { Rating = rating, RatingExpected = against };
                     changed = true;
                 }
             }
@@ -478,7 +478,7 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Windows.MessageBox.Show("The file could not be saved (is it open in another program?): " + Services.FriendlyError.Of(ex), "Foretop",
+            Views.MessageDialog.Show("The file could not be saved (is it open in another program?): " + Services.FriendlyError.Of(ex), "Foretop",
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
     }
@@ -621,13 +621,9 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
     private static string Signed(double? v, string f, string unit = "") => v is double d ? (d > 0 ? "+" : "") + d.ToString(f, Inv) + unit : "—";
     private static string Level(double? v) => v is double d && Math.Abs(d) > 1e-9 ? (d > 0 ? "good" : "bad") : "";
     private static string Clock(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds)).ToString(@"m\:ss", CultureInfo.InvariantCulture);
-    private static string TierText(int? t) => t is int x and > 0 ? TierFilter.Roman(x) : "?";
+    private static string TierText(int? t) => t is int x and > 0 ? ShipLabels.Roman(x) : "?";
 
-    private static string ClassLabel(string? c) => c switch
-    {
-        "Destroyer" => "Destroyer", "Cruiser" => "Cruiser", "Battleship" => "Battleship", "AirCarrier" => "Aircraft carrier", "Submarine" => "Submarine",
-        null or "" => "?", _ => c,
-    };
+    private static string ClassLabel(string? c) => string.IsNullOrEmpty(c) ? "?" : ShipLabels.ClassName(c);
 
     private static string TypeLabel(PersonalBattle b) => b.Mode switch
     {

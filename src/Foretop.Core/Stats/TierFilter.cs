@@ -12,18 +12,12 @@ public static class TierFilter
     /// <summary>Minimum tiers offered; 11 means tier XI (superships) only, as there is nothing above it.</summary>
     public static IReadOnlyList<int> Levels { get; } = [5, 6, 7, 8, 9, 10, 11];
 
-    public static string Roman(int tier) => tier switch
-    {
-        1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", 7 => "VII", 8 => "VIII", 9 => "IX", 10 => "X",
-        11 => "XI", _ => tier.ToString(System.Globalization.CultureInfo.InvariantCulture),
-    };
-
     /// <summary>"All tiers", "Tier VI+", "Tier XI only".</summary>
     public static string Label(int minTier) => minTier switch
     {
         <= 0 => "All tiers",
         >= 11 => "Tier XI only",
-        _ => $"Tier {Roman(minTier)}+",
+        _ => $"Tier {ShipLabels.Roman(minTier)}+",
     };
 
     /// <summary>Badge text: "ALL TIERS", "TIER VI+", "TIER XI".</summary>
@@ -31,7 +25,7 @@ public static class TierFilter
     {
         <= 0 => "ALL TIERS",
         >= 11 => "TIER XI",
-        _ => $"TIER {Roman(minTier)}+",
+        _ => $"TIER {ShipLabels.Roman(minTier)}+",
     };
 
     /// <summary>Totals added field by field; averages and rates are then derived from these sums (weighted).</summary>

@@ -210,7 +210,7 @@ public static class AnalyticsGroups
     /// <summary>One group per tier 1–11 that has records (unknown tiers are left out and counted by the caller).</summary>
     public static List<Group> ByTier(IEnumerable<AnalyticsRecord> records) =>
         records.Where(r => r.Ship.Tier is int t && t > 0).GroupBy(r => r.Ship.Tier!.Value).OrderBy(g => g.Key)
-            .Select(g => new Group(g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), "Tier " + ShipRanking.Roman(g.Key), g.Key, null, AggregateStats.Of(g)))
+            .Select(g => new Group(g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), "Tier " + ShipLabels.Roman(g.Key), g.Key, null, AggregateStats.Of(g)))
             .ToList();
 
     public static List<Group> ByClass(IEnumerable<AnalyticsRecord> records) =>
@@ -218,11 +218,9 @@ public static class AnalyticsGroups
             .Select(g => new Group(g.Key, ClassName(g.Key), null, null, AggregateStats.Of(g)))
             .OrderByDescending(g => g.Stats.Battles).ToList();
 
-    public static string ClassName(string? c) => c switch
-    {
-        "Destroyer" => "Destroyers", "Cruiser" => "Cruisers", "Battleship" => "Battleships", "AirCarrier" => "Aircraft carriers",
-        "Submarine" => "Submarines", null or "" => "Unknown class", _ => c,
-    };
+    /// <summary>The class of a group ("Destroyers"); a name Foretop does not know as it is.</summary>
+    public static string ClassName(string? c) =>
+        string.IsNullOrEmpty(c) ? "Unknown class" : ShipLabels.ClassPlural(ShipInfo.ParseClass(c)) ?? c;
 }
 
 /// <summary>What ship rankings and per-ship charts sort by.</summary>

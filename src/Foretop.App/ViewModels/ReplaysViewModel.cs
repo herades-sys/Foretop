@@ -194,6 +194,7 @@ public sealed partial class ReplaysViewModel : ObservableObject
     }
 
     private int _openRequest;
+    private CancellationTokenSource? _opening;
 
     /// <summary>Stands in for reading the replay in the tests, which have no game installation; null in the app.</summary>
     internal Func<string, Task<(ReplayData Data, MapAssets Map)>>? Opener { get; set; }
@@ -206,12 +207,15 @@ public sealed partial class ReplaysViewModel : ObservableObject
         // Opens can overlap (a double-click or Enter on another replay while one is still being read), and a short
         // replay overtakes a long one: only the replay asked for last is shown, whichever finishes first.
         var mine = ++_openRequest;
+        // The replay asked for before is not read to its end for nothing: reading takes seconds and much memory.
+        _opening?.Cancel();
+        var reading = _opening = new CancellationTokenSource();
         Pause();
         IsOpening = true;
         Message = null;
         try
         {
-            var (data, map) = Opener is { } stub ? await stub(row.Entry.Path) : await _host.Replays.OpenAsync(row.Entry.Path);
+            var (data, map) = Opener is { } stub ? await stub(row.Entry.Path) : await _host.Replays.OpenAsync(row.Entry.Path, reading.Token);
             if (mine != _openRequest) return;
             var scene = ReplayScene.Build(data, map, id => _host.ShipData.FindById(id) is { } s ? (s.DisplayName, s.Species, s.IsTestShip) : null);
             Allies.Clear();
@@ -239,7 +243,11 @@ public sealed partial class ReplaysViewModel : ObservableObject
         {
             if (mine == _openRequest) Message = "This replay could not be opened: " + Services.FriendlyError.Of(ex);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            // Given up for the replay asked for after this one: nothing to show and nothing to report.
+        }
+        catch (Exception ex)
         {
             // Anything else from a damaged or unusual file: a message on the page, not the crash dialog.
             _host.Log.LogError(ex, "Replay {Path} could not be opened", row.Entry.Path);
@@ -248,6 +256,8 @@ public sealed partial class ReplaysViewModel : ObservableObject
         finally
         {
             if (mine == _openRequest) IsOpening = false; // else the replay asked for after this one is still being read
+            if (ReferenceEquals(_opening, reading)) _opening = null;
+            reading.Dispose();
         }
     }
 

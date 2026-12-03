@@ -30,7 +30,7 @@
     <SolidColorBrush x:Key="StatusAmber" Color="#FFB627" />
     <SolidColorBrush x:Key="StatusRed" Color="#FF7466" />
     <SolidColorBrush x:Key="NoticeBg" Color="#2A2100" />
-    <SolidColorBrush x:Key="Friendly" Color="#4E88F2" />
+    <SolidColorBrush x:Key="Friendly" Color="#5B91F3" />
     <SolidColorBrush x:Key="ChatOverlay" Color="#E60A0D10" />
     <SolidColorBrush x:Key="Enemy" Color="#FFC060" />
     <SolidColorBrush x:Key="RateRed" Color="#FF7466" />

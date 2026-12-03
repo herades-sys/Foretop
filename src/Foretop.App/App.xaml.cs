@@ -335,6 +335,8 @@ public partial class App : Application
         _startupFailed = true;
         var log = Services.FileLoggerProvider.WriteNow(Services.AppPaths.LogDir, LogLevel.Critical, "Foretop",
             "Startup failed (Foretop " + Services.AppInfo.Version + ")", ex);
+        // The Windows message box, here and in OnUnhandled, not Views.MessageDialog: it needs nothing of the app
+        // (themes, styles, a working UI thread) to be in order, and these two report that something of it is not.
         MessageBox.Show("Foretop could not start.\n\n" + ex.Message + "\n\n"
                         + (log is not null ? "Details are in the log:\n" + log
                             : "The details could not be written to the log folder:\n" + Services.AppPaths.LogDir),

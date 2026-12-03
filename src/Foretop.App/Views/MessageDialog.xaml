@@ -1,0 +1,31 @@
+<Window x:Class="Foretop.App.Views.MessageDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Foretop" Icon="pack://application:,,,/Foretop;component/Assets/foretop.ico" SizeToContent="WidthAndHeight"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}" FontSize="13" FontFamily="{DynamicResource UiFont}"
+        BorderBrush="{DynamicResource Border2}" BorderThickness="1" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        MouseLeftButtonDown="OnMouseDown">
+    <!-- A message in Foretop's own look, at the text size chosen in Settings (as the startup window). -->
+    <DockPanel LayoutTransform="{DynamicResource UiScaleTransform}">
+        <Border DockPanel.Dock="Top" Height="3" Background="{DynamicResource Accent}" />
+        <StackPanel Margin="24,20,24,18">
+            <DockPanel>
+                <!-- What kind of message: ! warning, × error, ? question -->
+                <Border x:Name="Mark" DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="11" Margin="0,0,12,0" VerticalAlignment="Top"
+                        Background="{DynamicResource Accent}">
+                    <TextBlock x:Name="MarkText" FontSize="13" FontWeight="Bold" Foreground="#0B1522" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel>
+                    <TextBlock x:Name="Caption" Style="{StaticResource H2}" />
+                    <TextBlock x:Name="Message" TextWrapping="Wrap" MaxWidth="440" MinWidth="260" Margin="0,8,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button x:Name="YesButton" Content="Yes" MinWidth="76" Padding="14,5" Margin="0,0,8,0" Click="OnYes" />
+                <Button x:Name="NoButton" Content="No" MinWidth="76" Padding="14,5" Click="OnNo" />
+                <Button x:Name="OkButton" Content="OK" MinWidth="76" Padding="14,5" Click="OnOk" Style="{StaticResource AccentButton}" />
+            </StackPanel>
+        </StackPanel>
+    </DockPanel>
+</Window>

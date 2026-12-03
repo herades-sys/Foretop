@@ -25,6 +25,9 @@ public static class ResultModes
         _ => null,
     };
 
+    /// <summary>The API keeps totals for this stored mode, so a battle of it can have a result.</summary>
+    public static bool HasTotals(string? mode) => mode is Random or Ranked or Coop;
+
     public static StatTotals? Pick(AccountStatisticsDto? s, string mode) => mode switch
     {
         Random => StatTotals.From(s?.Pvp),
@@ -146,6 +149,12 @@ public static class ResultMath
     public const string UndecidedNote = "another battle was waiting for its result at the same time, and which of the two this result belongs to could not be told";
 
     /// <summary>Why a ranked battle has no result; see <see cref="BattleResultStore.CloseRankedFromBeforeDivisions"/>.</summary>
+    /// <summary>Why a battle of a type with totals has none: the own profile is hidden.</summary>
+    public const string HiddenProfileNote = "your profile is hidden, so the Wargaming API gives no totals to measure the battle from";
+
+    /// <summary>Why a battle of a type with totals has none: they were not read while it ran.</summary>
+    public const string NoStartTotalsNote = "the account totals could not be read while the battle was running (the Wargaming API was not reachable or too slow)";
+
     public const string BeforeDivisionsNote = "it was waiting for its result when Foretop began to count ranked battles played in a division, and the totals read before that cannot be compared with those read after";
 
     /// <summary>

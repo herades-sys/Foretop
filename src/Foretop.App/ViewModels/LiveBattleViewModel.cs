@@ -713,14 +713,14 @@ public sealed partial class LiveBattleViewModel : ObservableObject
                 : File.ReadAllText(dlg.FileName);
             if (!ArenaInfoParser.TryParse(json, out var info, out var error))
             {
-                MessageBox.Show("This file has no usable roster: " + error, "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Views.MessageDialog.Show("This file has no usable roster: " + error, "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             ShowBattle(info!, live: false);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            MessageBox.Show("Could not read the file: " + FriendlyError.Of(ex), "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Views.MessageDialog.Show("Could not read the file: " + FriendlyError.Of(ex), "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

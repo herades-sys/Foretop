@@ -52,13 +52,16 @@ public sealed class NonZeroToVisible : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-/// <summary>Bar width: ratio (0–1) times the parameter (maximum width in pixels).</summary>
+/// <summary>
+/// Bar width: ratio (0–1) times the parameter (maximum width in pixels). A ratio outside 0–1 is taken as the nearer end,
+/// so a bar never leaves its track.
+/// </summary>
 public sealed class RatioToWidth : IValueConverter
 {
     public static readonly RatioToWidth Instance = new();
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is double r && double.TryParse(parameter as string, NumberStyles.Float, CultureInfo.InvariantCulture, out var max) ? Math.Max(0, r) * max : 0.0;
+        value is double r && double.TryParse(parameter as string, NumberStyles.Float, CultureInfo.InvariantCulture, out var max) ? Math.Clamp(r, 0, 1) * max : 0.0;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

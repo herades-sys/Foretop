@@ -12,15 +12,17 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 423 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+- 443 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup) and 57 of the
+  cleanup, tier and class texts) and 65 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
-  keyboard, theme colours). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
+  keyboard, theme colours, the question window, value converters). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
   every push.
 - With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
   real 24-player replay parsed with all players linked, and the pages rendered at 1080×600 and at 150 % text size
-  with a build that has the development switches.
+  with a build that has the development switches. After the changes that followed 1.12.0: the same replay opened in
+  the Replays page, Live Battle rendered in all six themes, Battle History and the Ship Database at 1080 px, and the
+  question window at 100 % and 150 %.
 
 ## Not yet checked by hand (December 2026 audit, P2)
 
@@ -37,6 +39,10 @@ setting yet:
 | Error box, repeated errors, "Back to current battle", Enter on tables, theme switch colours | By hand in the running app |
 | An update from a signed release, and the refusal of an unsigned one, from an installed copy | Needs two releases after the signing key exists: install the first, publish the second with its `.sig` file and update; then publish a release without the `.sig` and see "The update was not installed: the release carries no signature of Foretop's publisher." In tests this runs up to the point where Foretop would close (`UpdateServiceTests`), with local files in place of GitHub |
 | A ranked battle waiting for its result when this version starts for the first time is closed with "No result" and the reason in its tooltip | Covered by `RankedBaselineGuardTests`; by hand only with a database from 1.11.3 that has such a battle |
+| A battle played with a hidden profile shows "No result: your profile is hidden, …" | Covered by `BattleResultLifecycleTests`; by hand: hide the profile in the game's account settings, play a battle |
+| Choosing another replay while one is still being opened stops the first | Covered by `ReplayTests` for the parser; by hand it needs two replays in the folder (the development PC has one): click one, then the other at once |
+| The questions in Foretop's own window (closing during a battle to install an update, opening a file, saving the CSV) | The window was rendered at 100 % and 150 % and its answers are tested; by hand: answer each with the mouse, Enter and Esc |
+| Battle types Co-op and Operation are named correctly (audit B-08) | Needs a `tempArenaInfo.json` or replay of one real Co-op battle and one Operation; the development PC has only a Random battle |
 
 ## Checked against the live API (2026-12-03, EU)
 

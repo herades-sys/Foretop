@@ -54,6 +54,16 @@ public static class PersonalRating
     }
 
     /// <summary>
+    /// The rating of one battle and the expected values it is measured against (damage, kills, win rate), which are
+    /// kept with the battle: they change from day to day, and the rating must stay explainable. Null when there are no
+    /// expected values for the ship.
+    /// </summary>
+    public static (double? Rating, double[] Expected)? OfBattle(long shipId, StatTotals battle, IReadOnlyDictionary<long, ExpectedValues> expected) =>
+        expected.TryGetValue(shipId, out var e)
+            ? (Compute([(shipId, battle)], expected), [e.AvgDamage, e.AvgFrags, e.WinRate])
+            : null;
+
+    /// <summary>
     /// The wows-numbers formula on summed values: actual damage, kills and wins against the expected ones for the same
     /// battles. The only place the formula is written: per-ship totals, a period of own battles and the analytics sums
     /// all end here, so they cannot drift apart. Null when nothing has expected values.
