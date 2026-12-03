@@ -20,7 +20,8 @@
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Open profile" Style="{StaticResource AccentButton}" Command="{Binding OpenTypedCommand}" Margin="8,0,0,0" />
-                        <TextBox x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" FontSize="14" MinHeight="34">
+                        <TextBox x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" FontSize="14" MinHeight="34"
+                                 AutomationProperties.Name="Player name">
                             <TextBox.InputBindings>
                                 <KeyBinding Key="Enter" Command="{Binding OpenTypedCommand}" />
                             </TextBox.InputBindings>

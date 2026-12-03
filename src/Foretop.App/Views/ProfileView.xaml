@@ -23,7 +23,7 @@
         <Grid Grid.Row="0" Margin="0,0,0,12">
             <StackPanel Orientation="Horizontal">
                 <TextBox x:Name="SearchBox" Width="300" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnSearchKey"
-                         ToolTip="Player name (at least 3 characters for suggestions)" />
+                         ToolTip="Player name (at least 3 characters for suggestions)" AutomationProperties.Name="Player name" />
                 <Button Content="Show profile" Command="{Binding SearchCommand}" Style="{StaticResource AccentButton}" Margin="6,0,0,0" />
                 <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="6,0,0,0" ToolTip="Fetch fresh statistics, ignoring the cache" />
                 <TextBlock Text="Loading…" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="12,0,0,0"
@@ -140,8 +140,10 @@
                                 <WrapPanel Margin="0,0,0,6">
                                     <TextBlock Text="Minimum battles" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0" />
                                     <ComboBox ItemsSource="{Binding MinBattlesOptions}" SelectedItem="{Binding SelectedMinBattles}" Width="120"
+                                              AutomationProperties.Name="Minimum battles"
                                               ToolTip="Only ships with at least this many Random battles are ranked" />
                                     <TextBox Text="{Binding CustomMinBattles, UpdateSourceTrigger=PropertyChanged}" Width="64" Margin="6,0,0,0"
+                                             AutomationProperties.Name="Custom minimum number of battles"
                                              VerticalContentAlignment="Center" ToolTip="Custom minimum number of battles"
                                              Visibility="{Binding IsCustomMin, Converter={StaticResource BoolVis}}" />
                                     <Button Content="Reset filters" Command="{Binding ResetBestFilterCommand}" Margin="10,0,0,0" Padding="10,2"
@@ -192,7 +194,7 @@
                                         Visibility="{Binding IsShipFilterActive, Converter={StaticResource BoolVis}}" />
                             </WrapPanel>
                             <TextBlock Text="{Binding ShipFilterSummary}" Style="{StaticResource Dim}" FontSize="11.5" Margin="14,0,14,8" />
-                            <DataGrid ItemsSource="{Binding Ships}" MaxHeight="520" RowHeight="26">
+                            <DataGrid ItemsSource="{Binding Ships}" MaxHeight="520" RowHeight="26" AutomationProperties.Name="All ships (Random battles)">
                                 <DataGrid.Columns>
                                     <DataGridTemplateColumn Header="SHIP" Width="*" MinWidth="200" SortMemberPath="ShipName">
                                         <DataGridTemplateColumn.CellTemplate>
@@ -256,6 +258,7 @@
                             <TextBlock Text="None yet. Battles Foretop detects or opens are listed here." Style="{StaticResource Dim}" Margin="14,0,14,12"
                                        Visibility="{Binding HasEncounters, Converter={StaticResource InvBoolVis}}" />
                             <DataGrid ItemsSource="{Binding Encounters}" MaxHeight="300" MouseDoubleClick="OnEncounterDoubleClick"
+                                      AutomationProperties.Name="Recorded battles with this player"
                                       Visibility="{Binding HasEncounters, Converter={StaticResource BoolVis}}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="DATE" Binding="{Binding When, StringFormat=g}" SortMemberPath="When" Width="140" />

@@ -25,7 +25,7 @@
             <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" FontSize="14" MinHeight="34"
-                             ToolTip="Clan tag or name (at least two letters)" />
+                             ToolTip="Clan tag or name (at least two letters)" AutomationProperties.Name="Clan tag or name" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,10">
                         <TextBlock Text="{Binding Message}" Style="{StaticResource Dim}" />
                         <TextBlock Text="  · searching…" Style="{StaticResource Dim}" Visibility="{Binding IsSearching, Converter={StaticResource BoolVis}}" />
@@ -35,7 +35,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                                        Margin="0,0,8,8" HorizontalContentAlignment="Left" Padding="12,0" MinWidth="190">
+                                        Margin="0,0,8,8" HorizontalContentAlignment="Left" Padding="12,0" MinWidth="190"
+                                        AutomationProperties.Name="{Binding Name, TargetNullValue=''}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding Tag, StringFormat=[{0}]}" FontWeight="SemiBold" Margin="0,0,6,0" />
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
@@ -62,7 +63,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Command="{Binding DataContext.OpenTrackedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                                            Margin="0,0,8,8" Padding="12,0">
+                                            Margin="0,0,8,8" Padding="12,0" AutomationProperties.Name="{Binding Name, TargetNullValue=''}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Tag, StringFormat=[{0}]}" FontWeight="SemiBold" Margin="0,0,6,0" />
                                             <TextBlock Text="{Binding Name}" />
@@ -140,7 +141,7 @@
                         <TextBlock Text="Random battles and win rate: official account totals. Double-click a member for their profile."
                                    Style="{StaticResource Dim}" FontSize="11.5" Margin="0,0,0,10" />
                         <DataGrid x:Name="MembersGrid" ItemsSource="{Binding Members}" IsReadOnly="True" MouseDoubleClick="OnMemberDoubleClick"
-                                  MaxHeight="700" CanUserSortColumns="True">
+                                  MaxHeight="700" CanUserSortColumns="True" AutomationProperties.Name="Members">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="PLAYER" Binding="{Binding Name}" Width="*" MinWidth="160" />
                                 <DataGridTextColumn Header="ROLE" Binding="{Binding Role}" Width="Auto" SortMemberPath="RoleOrder" />

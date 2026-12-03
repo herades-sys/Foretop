@@ -242,7 +242,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         s.StatsMinTier = tier;
         s.StatsView = view;
         s.StatsMode = mode;
-        try { _host.Settings.Save(s); } catch (System.IO.IOException) { } // the choice still applies for this run
+        _host.Settings.TrySave(s); // the choice still applies for this run when the file cannot be written
     }
 
     // ------------------------------------------------------------------ columns
@@ -295,7 +295,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         if (cur.Count == keys.Count && cur.All(k => keys.Contains(k, StringComparer.OrdinalIgnoreCase))) return;
         var s = _host.Settings.Clone();
         s.HiddenLiveColumns = keys;
-        try { _host.Settings.Save(s); } catch (System.IO.IOException) { } // the choice still applies for this run
+        _host.Settings.TrySave(s); // the choice still applies for this run when the file cannot be written
     }
 
     partial void OnSelectedSortChanged(SortOption value) => ApplySort();
@@ -390,7 +390,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             {
                 var s = _host.Settings.Clone();
                 s.PlayerName = info.PlayerName;
-                try { _host.Settings.Save(s); } catch (System.IO.IOException) { }
+                _host.Settings.TrySave(s);
             }
         }
         else
@@ -402,6 +402,11 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     private Core.Data.BattleRecord? _stored;
 
+    /// <summary>
+    /// Loads the statistics of a battle that was not opened from History (both callers make sure of that). Whether to
+    /// save is decided by the arguments alone: the view may show another battle by the time the load ends or is
+    /// cancelled, and reading the current view's state here lost the live battle when a recorded one was opened meanwhile.
+    /// </summary>
     private async Task LoadAsync(ArenaInfo info, Region region, bool live, bool forceRefresh, CancellationToken ct, bool save = true)
     {
         var key = _sessionKey!;
@@ -413,7 +418,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             if (!_host.Api.HasApplicationId)
             {
                 // Without an application ID there are no statistics, but the battle itself is still recorded.
-                if (live && save && _stored is null) SaveHistory(info, region, null, "live");
+                if (live && save) SaveHistory(info, region, null, "live");
                 return;
             }
 
@@ -423,17 +428,17 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             var result = await _host.Stats.LoadAsync(key, region, requests, RequestPriority.High, ct, forceRefresh);
             if (ct.IsCancellationRequested)
             {
-                if (live && save && _stored is null) SaveHistory(info, region, null, "live"); // roster at least
+                if (live && save) SaveHistory(info, region, null, "live"); // roster at least
                 return;
             }
 
             ProgressText = $"Loaded in {sw.Elapsed.TotalSeconds:0.0} s";
-            if (_stored is null && save) SaveHistory(info, region, result, live ? "live" : "file");
+            if (save) SaveHistory(info, region, result, live ? "live" : "file");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Another battle was opened during the load: keep the live battle's roster (statistics stay unknown).
-            if (live && save && _stored is null) SaveHistory(info, region, null, "live");
+            if (live && save) SaveHistory(info, region, null, "live");
         }
         catch (Exception ex)
         {
@@ -560,7 +565,9 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     private void UpdateNotice()
     {
-        Notice = !_host.Api.HasApplicationId
+        Notice = _host.Settings.LoadNote is not null && !_host.Api.HasApplicationId
+            ? "The settings file could not be read, so Foretop started with default settings (details are in the log). Enter your application ID again in Settings."
+            : !_host.Api.HasApplicationId
             ? "No Wargaming application ID set — statistics cannot load. Add one in Settings (free at developers.wargaming.net)."
             : _host.DatabaseArchivedTo is { } dir
                 ? $"The local database could not be read, so it was moved to {dir} and a new one started. Cached statistics and battle history start fresh."

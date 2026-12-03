@@ -85,8 +85,16 @@ public static class ResultMath
     /// exact result; several at once (you left a battle early and it was counted later) go into that row as a combined
     /// result, and the following open battles are marked as merged into it, as many as the extra battles. Rows still open
     /// get the new totals as their baseline, since their own battle is not counted yet.
+    /// <para>
+    /// One battle counted while several ended battles are open (you left one early and finished the next before the
+    /// first ended on the server) need not be the oldest. <paramref name="shipGain"/> then decides: the battle whose
+    /// ship has one battle more than at its start is the one. When that cannot be told (the same ship in both, or no
+    /// ship totals), the oldest gets the result as before, with a note that it may be the other battle's.
+    /// </para>
     /// </summary>
-    public static List<BattleResult> Apply(IReadOnlyList<BattleResult> openOldestFirst, StatTotals totals, DateTimeOffset now)
+    /// <param name="shipGain">Battles the row's ship has gained since the row's start; null when unknown.</param>
+    public static List<BattleResult> Apply(IReadOnlyList<BattleResult> openOldestFirst, StatTotals totals, DateTimeOffset now,
+        Func<BattleResult, int?>? shipGain = null)
     {
         var changed = new List<BattleResult>();
         var open = openOldestFirst.Where(r => r.IsOpen && r.Baseline is not null).ToList();
@@ -99,7 +107,23 @@ public static class ResultMath
         // A battle that has not ended yet cannot be in the totals.
         if (first.EndedAt is null) return changed;
 
-        var diff = totals.Minus(first.Baseline);
+        if (Overlapping(open, totals) is { } ended)
+        {
+            var counted = CountedAmong(ended, shipGain);
+            if (counted is not null && !ReferenceEquals(counted, first))
+            {
+                // A later battle was counted first. Open rows of one mode share their baseline, so the difference to
+                // its own baseline is its result; every other row waits on, measured from the new totals.
+                changed.Add(counted with { Status = ResultStatus.Ok, Result = totals.Minus(counted.Baseline!), ResolvedAt = now });
+                foreach (var r in open)
+                    if (!ReferenceEquals(r, counted)) changed.Add(r with { Baseline = totals });
+                return changed;
+            }
+            if (counted is null)
+                first = first with { Extras = (first.Extras ?? new Personal.PersonalExtras()) with { ResultNote = UndecidedNote } };
+        }
+
+        var diff = totals.Minus(first.Baseline!);
         var status = delta == 1 ? ResultStatus.Ok : ResultStatus.Combined;
         changed.Add(first with { Status = status, Result = diff, ResolvedAt = now });
 
@@ -112,6 +136,39 @@ public static class ResultMath
         for (; i < open.Count; i++)
             changed.Add(open[i] with { Baseline = totals });
         return changed;
+    }
+
+    public const string UndecidedNote = "another battle was waiting for its result at the same time, and which of the two this result belongs to could not be told";
+
+    /// <summary>
+    /// The ended open battles, when exactly one battle was counted and more than one of them could be it; null otherwise
+    /// (the usual case: one ended battle, one more in the totals).
+    /// </summary>
+    public static IReadOnlyList<BattleResult>? Overlapping(IReadOnlyList<BattleResult> openOldestFirst, StatTotals totals)
+    {
+        var open = openOldestFirst.Where(r => r.IsOpen && r.Baseline is not null).ToList();
+        if (open.Count < 2 || totals.Battles - open[0].Baseline!.Battles != 1) return null;
+        var ended = open.Where(r => r.EndedAt is not null).ToList();
+        return ended.Count > 1 ? ended : null;
+    }
+
+    /// <summary>The one battle whose ship gained exactly one battle while no other ship did; null when that is not clear.</summary>
+    private static BattleResult? CountedAmong(IReadOnlyList<BattleResult> ended, Func<BattleResult, int?>? shipGain)
+    {
+        if (shipGain is null) return null;
+        // The same ship in two of them: its total cannot say which battle it was.
+        if (ended.Select(r => r.ShipId).Distinct().Count() != ended.Count) return null;
+        BattleResult? counted = null;
+        foreach (var r in ended)
+        {
+            switch (shipGain(r))
+            {
+                case 0: break;
+                case 1 when counted is null: counted = r; break;
+                default: return null; // unknown, more than one battle on a ship, or two ships gained
+            }
+        }
+        return counted;
     }
 
     /// <summary>

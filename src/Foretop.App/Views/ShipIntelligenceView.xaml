@@ -72,6 +72,7 @@
                     <Grid Width="300" Height="4">
                         <Border Background="{DynamicResource Border2}" CornerRadius="2" />
                         <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Maximum="1" Background="Transparent" BorderThickness="0"
+                                     AutomationProperties.Name="Reading ship data from the game client"
                                      Foreground="{DynamicResource Accent}" />
                     </Grid>
                 </StackPanel>

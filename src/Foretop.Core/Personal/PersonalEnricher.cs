@@ -1,4 +1,5 @@
 using Foretop.Core.Game;
+using Foretop.Core.GameData;
 using Foretop.Core.Replays;
 using Foretop.Core.Stats;
 using Microsoft.Extensions.Logging;
@@ -26,7 +27,8 @@ public sealed class PersonalEnricher(BattleResultStore store, ReplayLibrary repl
         try
         {
             var todo = store.Since(DateTimeOffset.UtcNow.AddYears(-5), 5000)
-                .Where(r => r.Status is ResultStatus.Ok && r.Extras?.Replay is null && r.Extras?.ReplayNote is null)
+                .Where(r => r.Status is ResultStatus.Ok && r.Extras?.Replay is null
+                            && (r.Extras?.ReplayNote is null || IsGameFilesNote(r.Extras.ReplayNote)))
                 .ToList();
             if (todo.Count == 0) return;
 
@@ -50,6 +52,13 @@ public sealed class PersonalEnricher(BattleResultStore store, ReplayLibrary repl
                 try
                 {
                     data = await replays.ParseAsync(path, ct).ConfigureAwait(false);
+                }
+                catch (GameDataUnavailableException ex)
+                {
+                    // The game's own files, not this replay: it would fail for every battle in the same way. Stop here
+                    // and write nothing; a note would mark each waiting battle as unreadable for good.
+                    log.LogInformation("Replay facts: the game files cannot be read right now ({Error}); trying again later", ex.Message);
+                    return;
                 }
                 catch (InvalidDataException ex)
                 {
@@ -89,6 +98,20 @@ public sealed class PersonalEnricher(BattleResultStore store, ReplayLibrary repl
             if (changed) Changed?.Invoke();
         }
     }
+
+    /// <summary>
+    /// Notes written by versions before 1.12 when the game files were the problem (game updating, index cut short), not
+    /// the replay. Those battles are tried again instead of staying "could not be read" for good.
+    /// </summary>
+    internal static bool IsGameFilesNote(string note) =>
+        note.StartsWith("the replay could not be read:", StringComparison.Ordinal)
+        && GameFilesFailures.Any(f => note.Contains(f, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] GameFilesFailures =
+    [
+        "index file is cut short", "not an ISFP index", "unsupported index version", "no readable index yet",
+        "entity definitions could not be read",
+    ];
 
     /// <summary>Battle key → replay path, for replays written after <paramref name="since"/> (header only, cached per file).</summary>
     private Dictionary<string, string> IndexReplays(string folder, DateTimeOffset since)

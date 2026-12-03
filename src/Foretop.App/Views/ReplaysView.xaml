@@ -85,6 +85,7 @@
             </StackPanel>
             <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
                 <ListBox x:Name="List" ItemsSource="{Binding Replays}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent"
+                         AutomationProperties.Name="Replays"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -130,7 +131,7 @@
                                        Typography.NumeralAlignment="Tabular" ToolTip="Replay time" />
                         </StackPanel>
                         <Slider Minimum="0" Maximum="{Binding Duration}" Value="{Binding Time}" VerticalAlignment="Center" IsMoveToPointEnabled="True"
-                                SmallChange="1" LargeChange="30" ToolTip="Replay time: drag or click to jump" />
+                                SmallChange="1" LargeChange="30" ToolTip="Replay time: drag or click to jump" AutomationProperties.Name="Replay time" />
                     </DockPanel>
                     <WrapPanel Margin="0,6,0,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
@@ -154,6 +155,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <RadioButton Style="{StaticResource Chip}" GroupName="replaySpeed" Margin="0,0,3,0" Content="{Binding}" ContentStringFormat="{}{0}×"
+                                                 AutomationProperties.Name="{Binding StringFormat='Playback speed {0}×'}"
                                                  Command="{Binding DataContext.SetSpeedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                  CommandParameter="{Binding}">
                                         <RadioButton.IsChecked>
@@ -176,10 +178,10 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2"
                                     ToolTip="Mouse wheel on the map: zoom at the pointer · drag: move · double-click: whole map">
                             <TextBlock Text="Zoom" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <Button Content="−" Click="OnZoomOut" Padding="9,1" ToolTip="Zoom out (−)" />
+                            <Button Content="−" Click="OnZoomOut" Padding="9,1" ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out" />
                             <TextBlock Text="{Binding CurrentZoom, ElementName=Minimap, StringFormat={}{0:0.0}×}" FontSize="11.5" MinWidth="34"
                                        TextAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
-                            <Button Content="+" Click="OnZoomIn" Padding="8,1" ToolTip="Zoom in (+)" />
+                            <Button Content="+" Click="OnZoomIn" Padding="8,1" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in" />
                             <Button Content="Whole map" Click="OnZoomReset" Padding="8,1" Margin="4,0,0,0" ToolTip="Show the whole map (0 or double-click)" />
                         </StackPanel>
                     </WrapPanel>

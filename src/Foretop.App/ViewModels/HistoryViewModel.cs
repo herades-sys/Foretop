@@ -43,7 +43,7 @@ public sealed class HistoryRow
     public BattleResult? Own { get; set; }
 
     /// <summary>Your PR in this battle: the wows-numbers formula on this one battle (Foretop's battle rating).</summary>
-    public double? YourPr => Own?.Status == ResultStatus.Ok ? Own.Extras?.Rating : null;
+    public double? YourPr => Own is { Status: ResultStatus.Ok } own && PersonalRating.AppliesTo(own.Mode) ? own.Extras?.Rating : null;
 
     public string YourPrText => YourPr is double p ? p.ToString("0", CultureInfo.CurrentCulture)
         : Own?.Status == ResultStatus.Pending ? "…" : "—";
@@ -55,6 +55,8 @@ public sealed class HistoryRow
         { Status: ResultStatus.Ok } when YourPr is double p =>
             $"Your PR in this battle: {p:0} ({PersonalRating.BandLabel(PersonalRating.Band(p))}). The wows-numbers formula on this one "
             + "battle's damage, kills and result, with the expected values of that day (calculated by Foretop; one battle varies a lot).",
+        { Status: ResultStatus.Ok } own when !PersonalRating.AppliesTo(own.Mode) =>
+            "No PR: the rating is for Random battles only (the values it compares with are averages of Random battles).",
         { Status: ResultStatus.Ok } => "No PR: no expected values for this ship.",
         { Status: ResultStatus.Combined or ResultStatus.Merged } =>
             "No PR for this battle alone: Wargaming counted several battles at once (a battle left early), so they cannot be told apart.",

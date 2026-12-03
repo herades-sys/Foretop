@@ -53,6 +53,60 @@ public class PrivacyCleanupTests
     ]);
 
     [Fact]
+    public void A_clock_far_ahead_deletes_nothing_until_it_has_stayed_there()
+    {
+        var db = NewDb();
+        var history = new BattleHistoryStore(db);
+        var start = DateTimeOffset.UtcNow;
+        history.Upsert("recent", Region.Eu, DateTime.Now.AddDays(-5), "pvp", "Map", "Me", Arena, Summary());
+
+        // The usual daily runs: nothing is old enough, nothing waits.
+        Assert.NotNull(PrivacyCleanup.RunIfClockPlausible(db, out var skipped, start));
+        Assert.Null(skipped);
+        Assert.Equal(0, PrivacyCleanup.RunIfClockPlausible(db, out skipped, start.AddDays(1))!.BattlesCleared);
+        Assert.Null(skipped);
+
+        // The clock shows a date 200 days ahead (wrong year, empty clock battery): the battle would count as old.
+        var wrong = start.AddDays(200);
+        Assert.Null(PrivacyCleanup.RunIfClockPlausible(db, out skipped, wrong));
+        Assert.Contains("nothing is deleted", skipped);
+        Assert.Null(PrivacyCleanup.RunIfClockPlausible(db, out skipped, wrong.AddHours(1))); // a restart right away changes nothing
+        Assert.NotNull(skipped);
+        Assert.False(history.GetByKey("recent")!.OthersRemoved);
+
+        // Windows corrects the clock: the cleanup carries on as before and the battle is still complete.
+        Assert.Equal(0, PrivacyCleanup.RunIfClockPlausible(db, out skipped, start.AddDays(2))!.BattlesCleared);
+        Assert.Null(skipped);
+        Assert.Contains("Enemy", history.GetByKey("recent")!.ArenaJson);
+    }
+
+    [Fact]
+    public void After_a_long_break_the_cleanup_runs_once_the_date_is_confirmed()
+    {
+        var db = NewDb();
+        var history = new BattleHistoryStore(db);
+        var start = DateTimeOffset.UtcNow;
+        history.Upsert("old", Region.Eu, DateTime.Now.AddDays(-5), "pvp", "Map", "Me", Arena, Summary());
+        Assert.NotNull(PrivacyCleanup.RunIfClockPlausible(db, out _, start));
+
+        // Foretop was not used for 200 days. The first run only notes the date ...
+        var back = start.AddDays(200);
+        Assert.Null(PrivacyCleanup.RunIfClockPlausible(db, out var skipped, back));
+        Assert.NotNull(skipped);
+        Assert.False(history.GetByKey("old")!.OthersRemoved);
+
+        // ... and the next day's run (or the next start) removes what is past the 90 days.
+        var r = PrivacyCleanup.RunIfClockPlausible(db, out skipped, back.AddDays(1));
+        Assert.Null(skipped);
+        Assert.Equal(1, r!.BattlesCleared);
+        Assert.True(history.GetByKey("old")!.OthersRemoved);
+
+        // From then on the daily runs are ordinary again.
+        Assert.NotNull(PrivacyCleanup.RunIfClockPlausible(db, out skipped, back.AddDays(2)));
+        Assert.Null(skipped);
+    }
+
+    [Fact]
     public void An_old_battle_keeps_only_your_own_entry_and_a_recent_one_is_untouched()
     {
         var db = NewDb();

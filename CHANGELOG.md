@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+Fixes from the December 2026 audit (its P0 and P1 items). No new features.
+
+- **Starting.** A start that fails (settings file or database in use, no write access) now says why, writes the reason
+  to the log and ends. Before, Foretop could stay running without a window and block every later start. A settings
+  file that cannot be read as JSON is set aside as `settings.json.broken-<time>` and Foretop starts with default
+  settings; a settings file that is only in use stops the start instead, so your settings are never overwritten with
+  defaults. Values outside their range (edited by hand) are brought back into it.
+- **Database.** Before a new version changes the database's format it saves a copy to
+  `archive\before-format-<n>\` (removed by the cleanup after 90 days). A database written by a newer Foretop is no
+  longer opened by an older one (it says so and keeps the file as it is).
+- **Privacy cleanup and the PC's clock.** When the clock is suddenly more than 30 days ahead of the last cleanup, the
+  cleanup waits until the date is confirmed 12 hours later, so a wrong clock cannot delete 90 days of data at once.
+- **Replays.** A replay with damaged position data no longer freezes Foretop. While the game is updating, replays and
+  the replay facts of your battles wait instead of being marked "could not be read" for good; battles marked that way
+  by earlier versions are tried again.
+- **Ship data.** Data read while the game was updating is no longer saved as the new build's, which hid new ships
+  until the cache was deleted by hand. A cache that holds another build than its name says is read again.
+- **Your results.** Two battles waiting for their result at the same time (you left one early) are told apart by the
+  ship that gained the battle; when that is not possible the result carries a note. The battle rating is shown and
+  summed for Random battles only: the values it compares with are averages of Random battles. Ratings stored for
+  Ranked and Co-op battles stay in the database but are no longer shown.
+- **Battle History.** Battles watched live are saved again in the cases where they were skipped.
+- **Analytics → My performance.** The battle table no longer goes empty after a reload.
+- **Game started as administrator.** Foretop now sees that the game is running and uses the folder from Settings or
+  the known install folders. Before, it said "Game is not running" whatever folder was set.
+- **Updates.** A check that fails (no network after sleep, GitHub's rate limit) keeps an update found earlier and is
+  tried again an hour later instead of a day later. The download can be cancelled and gives up when the server sends
+  nothing for 30 seconds. When the installer did not install the update, the next start says so and names the
+  installer's log. During a battle Foretop asks before it closes to install.
+- **Answers in an unexpected form** from the Wargaming API, wows-numbers, WoWS Karma and GitHub are treated as "not
+  available" instead of an error message.
+- **Keyboard and screen readers.** Every control shows where the keyboard focus is, controls without a text have a
+  name for screen readers, and in Replays Space presses the focused button instead of always playing or pausing.
+- **For developers.** A second test project for the app layer (`tests\Foretop.App.Tests`) and a GitHub Actions
+  workflow that builds and tests every push.
+
 ## 1.11.3 — 2026-12-02
 
 - **Old update installers are removed.** The updater kept every downloaded installer (about 57 MB each) with its

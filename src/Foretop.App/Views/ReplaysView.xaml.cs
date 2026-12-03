@@ -58,11 +58,15 @@ public partial class ReplaysView : UserControl
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         // Keys work unless a text box has the focus: Space plays and pauses, + / - / 0 zoom, F full view, Esc leaves it.
-        if (Keyboard.FocusedElement is not TextBox && Vm is { HasScene: true } vm)
+        // A drop-down keeps all its keys (letters search its list), and Space stays with a focused button, chip or
+        // check box: it presses that control, as everywhere else in Windows.
+        var focus = Keyboard.FocusedElement;
+        if (focus is not (TextBox or ComboBox or ComboBoxItem) && Vm is { HasScene: true } vm)
         {
             var handled = true;
             switch (e.Key)
             {
+                case Key.Space when focus is System.Windows.Controls.Primitives.ButtonBase: handled = false; break;
                 case Key.Space: vm.PlayPauseCommand.Execute(null); break;
                 case Key.Add or Key.OemPlus: Minimap.ZoomIn(); break;
                 case Key.Subtract or Key.OemMinus: Minimap.ZoomOut(); break;

@@ -105,21 +105,104 @@ public sealed class SettingsStore
         Changed?.Invoke(s);
     }
 
+    /// <summary>
+    /// Saves a choice made outside the Settings page (window size, sidebar, columns, filters). When the file cannot be
+    /// written the choice still applies for this run, the failure is reported through <see cref="SaveFailed"/> and
+    /// false is returned; the Settings page itself uses <see cref="Save"/> and shows the error.
+    /// </summary>
+    public bool TrySave(AppSettings s)
+    {
+        try
+        {
+            Save(s);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Current = s;
+            SaveFailed?.Invoke(ex);
+            Changed?.Invoke(s);
+            return false;
+        }
+    }
+
+    /// <summary>Raised when <see cref="TrySave"/> could not write the file (for the log).</summary>
+    public event Action<Exception>? SaveFailed;
+
+    /// <summary>Set when settings.json could not be understood and defaults are used instead: what happened, for the log.</summary>
+    public string? LoadNote { get; private set; }
+
     public AppSettings Clone() =>
         JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(Current, Json), Json)!;
 
     private AppSettings Load()
     {
+        if (!File.Exists(_path)) return new AppSettings();
+        var text = ReadWithRetry();
         try
         {
-            if (File.Exists(_path))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Json) ?? new AppSettings();
+            return Normalize(JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new AppSettings());
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
             // Unreadable settings: keep the file for inspection, start with defaults.
-            File.Copy(_path, _path + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), overwrite: true);
+            var copy = _path + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            try
+            {
+                File.Copy(_path, copy, overwrite: true);
+                LoadNote = $"The settings file could not be understood ({ex.Message}); it was kept as {copy} and Foretop started with default settings.";
+            }
+            catch (Exception io) when (io is IOException or UnauthorizedAccessException)
+            {
+                LoadNote = $"The settings file could not be understood ({ex.Message}) and no copy could be kept ({io.Message}); Foretop started with default settings.";
+            }
         }
         return new AppSettings();
+    }
+
+    /// <summary>
+    /// Another program (a virus scanner, a sync tool) can hold the file for a moment: try a few times. A file that stays
+    /// unreadable stops the start with a clear message. Starting with defaults instead would overwrite the user's
+    /// settings, the application ID included, at the next save.
+    /// </summary>
+    private string ReadWithRetry()
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(_path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= 3)
+                    throw new IOException($"Foretop's settings file is in use or cannot be read ({_path}). Close programs that may have it open and start Foretop again.", ex);
+                Thread.Sleep(150 * (attempt + 1));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Brings values of a hand-edited or damaged file back into the ranges the Settings page allows, so that one bad
+    /// number cannot stop the app from starting (an infinite window width, a cache age too large for a time span).
+    /// </summary>
+    internal static AppSettings Normalize(AppSettings s)
+    {
+        var d = new AppSettings();
+        if (!Enum.IsDefined(s.Region)) s.Region = d.Region;
+        s.ApiRatePerSecond = double.IsFinite(s.ApiRatePerSecond) ? Math.Clamp(s.ApiRatePerSecond, 1, 10) : d.ApiRatePerSecond;
+        s.PlayerCacheMinutes = Math.Clamp(s.PlayerCacheMinutes, 0, 7 * 24 * 60);
+        s.ClanCacheHours = Math.Clamp(s.ClanCacheHours, 0, 24 * 30);
+        s.AccountIdCacheDays = Math.Clamp(s.AccountIdCacheDays, 0, 3650);
+        s.StatsMinTier = Math.Clamp(s.StatsMinTier, 0, 11);
+        if (!double.IsFinite(s.TextScale)) s.TextScale = d.TextScale;
+        s.WindowWidth = double.IsFinite(s.WindowWidth) ? Math.Clamp(s.WindowWidth, 0, 20_000) : d.WindowWidth;
+        s.WindowHeight = double.IsFinite(s.WindowHeight) ? Math.Clamp(s.WindowHeight, 0, 20_000) : d.WindowHeight;
+        s.StatsView ??= d.StatsView;
+        s.StatsMode ??= d.StatsMode;
+        s.Theme ??= d.Theme;
+        s.HiddenLiveColumns ??= [];
+        s.HiddenLiveColumns.RemoveAll(c => c is null);
+        return s;
     }
 }

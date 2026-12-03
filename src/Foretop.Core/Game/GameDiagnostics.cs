@@ -30,7 +30,11 @@ public static class GameDiagnostics
         // 1. Game process
         var count = countProcesses();
         var game = findGame();
-        if (game is not null)
+        if (game is { PathKnown: false })
+            checks.Add(new("Game running", CheckLevel.Ok,
+                $"Running since {game.StartTime:t}, as administrator: Foretop cannot read where it is installed, so the game folder " +
+                "comes from the setting below or the known install folders."));
+        else if (game is not null)
             checks.Add(new("Game running", CheckLevel.Ok, $"{game.ExePath} (started {game.StartTime:t})"));
         else if (count > 0)
             checks.Add(new("Game running", CheckLevel.Warning,

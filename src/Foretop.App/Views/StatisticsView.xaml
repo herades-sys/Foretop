@@ -92,7 +92,8 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <DataGrid ItemsSource="{Binding TopPlayers}" MaxHeight="340" MouseDoubleClick="OnPlayerDoubleClick">
+                            <DataGrid ItemsSource="{Binding TopPlayers}" MaxHeight="340" MouseDoubleClick="OnPlayerDoubleClick"
+                                      AutomationProperties.Name="Players you met most often">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="PLAYER" Binding="{Binding Name}" Width="*" />
                                     <DataGridTextColumn Header="MET" Binding="{Binding Times}" Width="50" />

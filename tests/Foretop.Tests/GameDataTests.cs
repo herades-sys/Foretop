@@ -6,6 +6,79 @@ namespace Foretop.Tests;
 
 public class GameDataTests
 {
+    private static ShipDataSet SetOf(string build) => new() { Build = build, ExtractedAt = DateTimeOffset.UtcNow, Ships = [], Upgrades = [] };
+
+    /// <summary>A ship-data store over a game folder whose newest build is 200.</summary>
+    private static (ShipDataStore Store, string CacheDir) StoreFor200()
+    {
+        var root = ReplayTests.FakeGame(("100", true), ("200", true));
+        var data = Path.Combine(root, "data");
+        return (new ShipDataStore(data, () => root), Path.Combine(data, "shipdata"));
+    }
+
+    [Fact]
+    public async Task A_cache_named_after_the_new_build_but_holding_the_old_one_is_read_again()
+    {
+        // Versions before 1.12 could write this while the game was updating; it then hid new ships for good.
+        var (store, dir) = StoreFor200();
+        ShipDataStore.Save(SetOf("100"), ShipDataStore.CacheFile(dir, "200"));
+        var extracted = 0;
+
+        await store.EnsureAsync((_, file, _, _) =>
+        {
+            extracted++;
+            ShipDataStore.Save(SetOf("200"), file);
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+        Assert.Equal(1, extracted);
+        Assert.Equal(ShipDataState.Ready, store.State);
+        Assert.Equal("200", store.Data!.Build);
+        Assert.False(store.ShowingOlderBuild);
+    }
+
+    [Fact]
+    public async Task A_cache_of_the_installed_build_is_used_without_reading_the_game()
+    {
+        var (store, dir) = StoreFor200();
+        ShipDataStore.Save(SetOf("200"), ShipDataStore.CacheFile(dir, "200"));
+
+        await store.EnsureAsync((_, _, _, _) => throw new InvalidOperationException("must not read the game files"), CancellationToken.None);
+
+        Assert.Equal(ShipDataState.Ready, store.State);
+        Assert.Equal("200", store.Data!.Build);
+    }
+
+    [Fact]
+    public async Task Data_read_for_another_build_than_the_installed_one_is_not_taken_for_it()
+    {
+        var (store, dir) = StoreFor200();
+        ShipDataStore.Save(SetOf("100"), ShipDataStore.CacheFile(dir, "100")); // the older build's data, shown meanwhile
+
+        await store.EnsureAsync((_, file, _, _) =>
+        {
+            ShipDataStore.Save(SetOf("100"), file);
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+        Assert.Equal(ShipDataState.Failed, store.State);
+        Assert.Contains("build 100", store.Message);
+        Assert.Equal("100", store.Data!.Build);  // the older data stays in use
+        Assert.True(store.ShowingOlderBuild);
+    }
+
+    [Fact]
+    public void While_the_game_updates_nothing_is_saved_under_the_new_builds_name()
+    {
+        var root = ReplayTests.FakeGame(("100", true), ("200", false));
+        var file = ShipDataStore.CacheFile(Path.Combine(root, "data", "shipdata"), "200");
+
+        var ex = Assert.Throws<GameDataUnavailableException>(() => ShipDataStore.ExtractToFile(root, file, null));
+
+        Assert.Contains("being updated", ex.Message);
+        Assert.False(File.Exists(file));
+    }
+
     /// <summary>A minimal .geometry file: one armour model with one node of one triangle.</summary>
     private static byte[] Geometry(int key, params Vector3[] vertices)
     {

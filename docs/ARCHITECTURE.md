@@ -152,6 +152,11 @@ Ship-level PR uses the same formula for one ship. Colour bands: < 750 bad,
 750 below average, 1100 average, 1350 good, 1550 very good, 1750 great,
 2100 unicum, 2450 super unicum.
 
+The **battle rating** of one own battle is the same formula on that battle. It exists for Random battles only
+(`PersonalRating.AppliesTo`): the expected values are averages of Random battles, so a Co-op or Ranked battle measured
+against them says nothing. Ratings stored for other modes by versions up to 1.11.3 stay in `battle_results` but are
+not shown or summed.
+
 ### Recent performance
 
 The API has **no recent-stats endpoint**: `account/statsbydate` was removed
@@ -182,6 +187,12 @@ baseline; several battles counted at once become one combined row plus merged ro
 so session totals stay exact. Verified 2026-11-15: the API counted a Random battle
 30 s after it ended (one battle, one win, 120,348 damage).
 
+Two ended battles can be open when the totals grow by one (a battle left early, the next one finished before the first
+ended on the server). The counted battle then need not be the older one: the tracker fetches the ship totals of the
+open battles' ships (only in this case) and gives the result to the battle whose ship gained exactly one battle. When
+that cannot be told (the same ship in both, no ship totals) the older battle gets it as before, with
+`PersonalExtras.ResultNote` saying that it may be the other battle's.
+
 - **WTR** (warships.today): the formula and its expected values are not public
   and the site is gone. Not implemented; PR is the community standard.
 - **Per-battle history of other players**: the API exposes totals only.
@@ -199,7 +210,8 @@ so session totals stay exact. Verified 2026-11-15: the API counted a Random batt
 | System.Text.Json | Built in, source-generated contexts |
 | DPAPI (`ProtectedData`, current user) | Stores the application ID encrypted at rest |
 | Microsoft.Extensions.Logging + small JSON-lines file sink | Structured logs, no heavy logging framework |
-| xUnit | Tests for parser, PR, rate limiter, cache |
+| xUnit | `Foretop.Tests` for the core (parser, PR, scheduler, cache, stores, replays, game data); `Foretop.App.Tests` for view models and services, on one UI thread with the app's resources and no window |
+| GitHub Actions (`.github/workflows/ci.yml`) | Builds the solution and runs both test projects on every push and pull request (Windows runner) |
 
 ## 5. Solution layout
 
@@ -215,12 +227,15 @@ foretop/
     GameData/  GameFileSystem (idx/pkg), Unpickler, GameParamsReader, GameTexts, ShipExtractor,
                ShipDataStore (per-build cache, helper process), ArmourGeometry, Ballistics, ArmourMaterials
     Replays/   ReplayFile (decrypt), EntityDefs + BigWorldReader (entity definitions), ReplayParser, ReplayLibrary
+    Updates/   UpdateChecker (GitHub release, download rules), UpdateInstall (stall timeout, note of a started
+               installation), UpdateFolderCleanup
   src/Foretop.App/           net10.0-windows, WPF
     ViewModels/  Shell, LiveBattle, PlayerRow, Settings, …
     Views/       XAML per screen (Ship Intelligence: ShipIntelligenceView hosts ShipDatabase/Profile,
                  ShipArmour (+ ArmourCanvas), ShipStatistics, ShipComparison, ShipEquipment); Themes/
-    Services/    DpapiSecretProtector, file logger
-  tests/Foretop.Tests/
+    Services/    DpapiSecretProtector, file logger, UpdateService
+  tests/Foretop.Tests/       core
+  tests/Foretop.App.Tests/   app layer (AppFixture: UI thread, App.xaml resources, AppHost on a temporary data folder)
 ```
 
 ### Data flow for one battle
@@ -267,14 +282,61 @@ tempArenaInfo.json ──► BattleWatcher ──► ArenaInfo (roster, ship IDs
 
 All expiries are user-configurable.
 
+The format number is `PRAGMA user_version` (`Database.SchemaVersion`). Before `Migrate` changes an existing database it
+writes a consistent copy with `VACUUM INTO` to `archive\before-format-<new>\foretop-format-<old>.db`; a failed copy is
+logged and does not stop the start. The privacy cleanup deletes these copies after 90 days, like the other data about
+other players they contain. A database with a higher format number than this version knows is not opened
+(`DatabaseTooNewException`): running an older Foretop on it would write rows the newer one misreads.
+
+### Starting, settings and the daily cleanup
+
+- **A start that fails ends the app.** `App.OnStartup` runs everything up to the first window inside one handler
+  (`FailStartup`): the reason is written to the log synchronously (`FileLoggerProvider.WriteNow`, because the background
+  writer may not exist yet), shown in a message box, and the process exits with code 1, releasing the single-instance
+  mutex. The global handler does the same for errors before a window is visible.
+- **Settings** (`SettingsStore`): no file → defaults. Unreadable JSON → the file is copied to
+  `settings.json.broken-<time>`, defaults are used and `LoadNote` says so (Live Battle shows it while the application ID
+  is missing). A file that is in use after four attempts stops the start: defaults would overwrite the real settings,
+  application ID included, at the next save. `Normalize` clamps every number to its range. `TrySave` is for saves the
+  user did not ask for (window size, column choice): on failure the choice applies for this run and `SaveFailed` logs it.
+- **Privacy cleanup and the clock** (`PrivacyCleanup.RunIfClockPlausible`): the cleanup deletes by age, so a clock set
+  far ahead would delete everything. When "now" is more than 30 days after the last cleanup, the first run only records
+  the date; it deletes once the clock still says so at least 12 hours later. The cost: after a real break of more than
+  30 days the first cleanup is half a day late.
+
 ## 6. Security and policy
 
 - No game files are written; the game process is only queried for its path.
 - No memory access, injection, packet capture or automation.
 - No credentials in the source or the repository. The application ID is
   entered by the user and stored with DPAPI.
-- Network traffic: only the Wargaming API and the wows-numbers expected-values
-  file, both cached.
+- Network traffic: the Wargaming API, the wows-numbers expected-values file, WoWS Karma (the account IDs of the
+  players in a battle; can be turned off in Settings) and GitHub (the update check and download). All answers are
+  treated as untrusted input: a wrong type or shape means "not available", never an exception to the user.
+
+### Updates: what is trusted
+
+The updater installs an MSI with the user's rights, so it is the most sensitive network path in the app.
+
+- The release description comes from `api.github.com` over https for the repository `herades-sys/Foretop`
+  (`UpdateChecker.DefaultRepository`); drafts and pre-releases are ignored.
+- The file is downloaded only from `github.com` or `*.githubusercontent.com` over https, and only when the release
+  description carries GitHub's SHA-256 digest of the upload. The downloaded file must match that digest before it is
+  run (`UpdateChecker.CheckDownload`, `UpdateService.DownloadAsync`). A local file is accepted only with the
+  development switch `--update-feed`.
+- What this protects against: a damaged or cut-off download, and a download server or proxy that serves another file
+  than the one uploaded to the release.
+- What it does not protect against: someone who can publish releases in that GitHub repository (a taken-over account or
+  access token). The digest and the file then come from the same source and match. **The MSI is not code-signed**, so
+  neither Foretop nor Windows can check who built it; Windows SmartScreen warns about it for the same reason. Closing
+  this gap needs a code-signing certificate and a signature check before the installer is run; that is an open decision
+  (cost and renewal), not implemented.
+- The installer runs after Foretop has closed. Foretop notes the version it is installing (`PendingInstall`, in `kv`);
+  the next start compares its own version with the note and reports an installation that did not happen, with the
+  path of the installer's log.
+- A failed check (`UpdateCheckResult.Answered` false) changes nothing: an update found earlier stays offered and the
+  hourly timer asks again. The download can be cancelled and ends when the server sends nothing for 30 seconds
+  (`UpdateDownload.IdleLimit`).
 
 ## 7. Phase plan
 
@@ -344,7 +406,10 @@ Read-only, from the installed client; details and verified values in [GAME_DATA.
    priority (GameParams needs about 950 MB for a few seconds; a separate process gives that memory back). The helper
    reports `progress d t` lines; the UI shows the design's "Reading ship data" state. The result is
    `%LOCALAPPDATA%\Foretop\shipdata\<build>.json.br` plus `<build>-images\preview|icon\<index>.png`. During an update
-   the previous build's data stays in use with a banner.
+   the previous build's data stays in use with a banner. While the game installs a build, its file index is not
+   complete and `GameFileSystem.Open` falls back to the previous build; nothing read that way is saved under the new
+   build's name (`GameDataUnavailableException`), and a cache file is used only when the build recorded inside it is
+   the build in its name.
 2. **Ship records** (`ShipExtractor`): stock and fully upgraded configuration from the module tree, shells, AA,
    torpedoes, consumables, applicable upgrades, armour plates and the hull model path.
 3. **Armour model on demand** (`ShipDataStore.LoadArmourAsync` → `ArmourGeometry.LoadHull`): opens the file index once
@@ -378,6 +443,12 @@ back on the map. Read-only; format details in [GAME_DATA.md](GAME_DATA.md#replay
 5. **Player** (`ReplaysViewModel`, `ReplayScene`, `ReplayCanvas`): interpolates positions between packets (not across
    gaps over 6 s), draws ships the client could not see hollow at their last known position and sunk ships as a
    cross; 1–40× speed, team lists with health, kill feed by battle clock, chat log and the latest lines over the map.
+
+Failures of the game's own files (index cut short during a game update, definitions missing) are reported as
+`GameDataUnavailableException`, apart from failures of the replay. `PersonalEnricher` stops its run on one and writes
+nothing, so waiting battles are not marked "the replay could not be read"; notes of that kind written by versions up
+to 1.11.3 are tried again. Track points whose time, position or heading is not a finite number are dropped by the
+parser, and the player interpolates headings with one remainder operation instead of a loop.
 
 Not decoded yet: shells, torpedoes, planes, capture progress and ribbons. The large packet at the end of the
 stream (type 0x22) is the battle-results JSON with the recording player's own credits and XP; it is not used yet.

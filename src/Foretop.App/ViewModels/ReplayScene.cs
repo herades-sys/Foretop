@@ -61,11 +61,19 @@ public sealed class SceneShip
         var f = span <= 0 ? 0 : (t - a.T) / span;
         x = a.X + (b.X - a.X) * f;
         z = a.Z + (b.Z - a.Z) * f;
-        var dy = b.Yaw - a.Yaw;
-        while (dy > MathF.PI) dy -= 2 * MathF.PI;
-        while (dy < -MathF.PI) dy += 2 * MathF.PI;
-        yaw = a.Yaw + dy * f;
+        yaw = a.Yaw + ShortestTurn(a.Yaw, b.Yaw) * f;
         return true;
+    }
+
+    /// <summary>
+    /// The turn from one heading to another the short way round, in radians (−π…π). One step, not a loop: subtracting
+    /// a full turn at a time never ended for a damaged heading (infinite, or so large that 2π no longer changes it).
+    /// A heading that is not a number gives no turn.
+    /// </summary>
+    internal static float ShortestTurn(float from, float to)
+    {
+        var turn = MathF.IEEERemainder(to - from, 2 * MathF.PI);
+        return float.IsFinite(turn) ? turn : 0;
     }
 
     public float HealthAt(float t)

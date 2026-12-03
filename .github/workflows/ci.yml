@@ -1,0 +1,34 @@
+# Builds the solution and runs both test projects on every push and pull request.
+# The installer and the release package are not built here (build\build.ps1 does that on the release PC).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build Foretop.slnx -c Release --nologo
+
+      - name: Core tests
+        run: dotnet test tests/Foretop.Tests -c Release --no-build --nologo
+
+      - name: App tests
+        run: dotnet test tests/Foretop.App.Tests -c Release --no-build --nologo

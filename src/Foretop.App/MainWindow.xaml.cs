@@ -32,6 +32,6 @@ public partial class MainWindow : Window
         if (Math.Abs(s.WindowWidth - Width) < 1 && Math.Abs(s.WindowHeight - Height) < 1) return;
         s.WindowWidth = Width;
         s.WindowHeight = Height;
-        try { _host.Settings.Save(s); } catch (System.IO.IOException) { }
+        _host.Settings.TrySave(s);
     }
 }

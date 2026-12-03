@@ -193,9 +193,12 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
                 ? "No results recorded yet. Foretop records the result of each Random, Ranked and Co-op battle you play while it runs "
                   + "(from your account totals before and after the battle, plus the replay). Wargaming offers no battle history, so analytics start with your first recorded battle."
                 : "";
+            // Clearing the list makes the bound ComboBox write null into TableShip; keep the choice across a reload.
+            var keep = TableShip;
             ShipNames.Clear();
             ShipNames.Add("All ships");
             foreach (var s in _all.Select(b => b.ShipName ?? "").Where(s => s.Length > 0).Distinct().OrderBy(s => s)) ShipNames.Add(s);
+            TableShip = keep is not null && ShipNames.Contains(keep) ? keep : "All ships";
             BuildRecorded();
             Rebuild();
             _ = LoadAccountAsync(name, region);
@@ -236,7 +239,7 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
                 x = x with { ShipName = s.Name, ShipTier = s.Tier, ShipClass = s.Class };
                 changed = true;
             }
-            if (x.Rating is null && x.RatingExpected is null)
+            if (PersonalRating.AppliesTo(r.Mode) && x.Rating is null && x.RatingExpected is null)
             {
                 try { expected ??= await _host.Expected.GetAsync(CancellationToken.None); }
                 catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException) { expected = new Dictionary<long, ExpectedValues>(); }
@@ -318,8 +321,11 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         Add("Team position", b.TeamPosition is int p ? $"{p} of {b.TeamSize} by damage" : "—", "replay",
             tip: b.TeamPosition is null ? x.ReplayNote ?? "No replay facts yet" : "Your place in your team by damage dealt, from the replay's result data.");
         Add("Battle rating", b.Rating is double r ? r.ToString("0", Inv) : "—", "calculated", RatingBrushConverter.For(b.Rating, "pr"),
-            "The wows-numbers PR formula applied to this one battle (damage, kills, result against the ship's expected values). Calculated by Foretop, not an official rating.");
+            PersonalRating.AppliesTo(b.Mode)
+                ? "The wows-numbers PR formula applied to this one battle (damage, kills, result against the ship's expected values). Calculated by Foretop, not an official rating."
+                : "For Random battles only: the values the rating compares with are averages of Random battles.");
         var notes = new List<string>();
+        if (x.ResultNote is { } doubt) notes.Add("Result: " + doubt + ".");
         if (x.ReplayNote is { } rn) notes.Add("Replay: " + rn + ".");
         if (x.ShipDelta is null) notes.Add("Ship details: " + (x.ShipDeltaNote ?? Before16) + ".");
         LastNotes = notes.Count == 0 ? null : string.Join(" ", notes);
@@ -415,9 +421,10 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
     private void BuildTable()
     {
         Rows.Clear();
+        // A ComboBox whose list is rebuilt writes null for a moment: null means no filter, not "no ship matches".
         var q = _selected.Where(b =>
-            (TableShip == "All ships" || b.ShipName == TableShip)
-            && (TableResult == "All results" || b.ResultText == TableResult)
+            (TableShip is null or "All ships" || b.ShipName == TableShip)
+            && (TableResult is null or "All results" || b.ResultText == TableResult)
             && (Search.Length == 0 || (b.ShipName ?? "").Contains(Search, StringComparison.CurrentCultureIgnoreCase)
                 || (b.Map ?? "").Contains(Search, StringComparison.CurrentCultureIgnoreCase)));
         foreach (var b in q)

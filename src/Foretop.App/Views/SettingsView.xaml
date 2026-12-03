@@ -30,10 +30,10 @@
                         <Grid.RowDefinitions>
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Server region" Style="{StaticResource Label}" />
+                        <TextBlock x:Name="RegionLabel" Text="Server region" Style="{StaticResource Label}" />
                         <ComboBox Grid.Column="1" ItemsSource="{Binding RegionOptions}" SelectedValuePath="Value" SelectedValue="{Binding Region}" Width="160"
-                                  HorizontalAlignment="Left" />
-                        <TextBlock Grid.Row="1" Text="Application ID" Style="{StaticResource Label}" />
+                                  HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=RegionLabel}" />
+                        <TextBlock x:Name="ApplicationIdLabel" Grid.Row="1" Text="Application ID" Style="{StaticResource Label}" />
                         <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,6" Orientation="Horizontal"
                                     Visibility="{Binding IsEditingApplicationId, Converter={StaticResource InvBoolVis}}">
                             <TextBlock Text="Saved · encrypted for your Windows account" VerticalAlignment="Center" />
@@ -47,8 +47,10 @@
                                           VerticalAlignment="Center" ToolTip="Show or hide the application ID" />
                             <Grid>
                                 <PasswordBox x:Name="IdBox" FontFamily="{StaticResource NumFont}" PasswordChanged="OnIdChanged"
+                                             AutomationProperties.LabeledBy="{Binding ElementName=ApplicationIdLabel}"
                                              Visibility="{Binding IsChecked, ElementName=ShowId, Converter={StaticResource InvBoolVis}}" />
                                 <TextBox Text="{Binding ApplicationId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource NumFont}"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=ApplicationIdLabel}"
                                          Visibility="{Binding IsChecked, ElementName=ShowId, Converter={StaticResource BoolVis}}"
                                          LostFocus="OnIdTextLostFocus" />
                             </Grid>
@@ -62,10 +64,10 @@
                                 <Hyperlink Command="{Binding OpenDeveloperPortalCommand}" Foreground="{StaticResource Accent}">Open the developer portal</Hyperlink>
                             </TextBlock>
                         </StackPanel>
-                        <TextBlock Grid.Row="3" Text="Requests per second" Style="{StaticResource Label}" />
+                        <TextBlock x:Name="RateLabel" Grid.Row="3" Text="Requests per second" Style="{StaticResource Label}" />
                         <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,6">
                             <Slider Minimum="1" Maximum="10" Width="200" Value="{Binding ApiRatePerSecond}" TickFrequency="1"
-                                    IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                                    IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=RateLabel}" />
                             <TextBlock Text="{Binding ApiRatePerSecond}" Margin="10,0,0,0" VerticalAlignment="Center" />
                             <TextBlock Text="  (Wargaming allows about 10)" Style="{StaticResource Dim}" VerticalAlignment="Center" />
                         </StackPanel>
@@ -85,15 +87,16 @@
                         <Grid.RowDefinitions>
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Game folder" Style="{StaticResource Label}" />
+                        <TextBlock x:Name="GameRootLabel" Text="Game folder" Style="{StaticResource Label}" />
                         <DockPanel Grid.Column="1" Margin="0,6">
                             <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseGameRootCommand}" Margin="6,0,0,0" />
-                            <TextBox Text="{Binding GameRoot, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox Text="{Binding GameRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=GameRootLabel}" />
                         </DockPanel>
                         <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Hint}"
                                    Text="{Binding DetectedRoot, StringFormat='Leave empty to detect automatically. Detected now: {0}'}" />
-                        <TextBlock Grid.Row="2" Text="Your account" Style="{StaticResource Label}" />
-                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,6" Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock x:Name="PlayerNameLabel" Grid.Row="2" Text="Your account" Style="{StaticResource Label}" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,6" Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=PlayerNameLabel}" />
                         <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Hint}"
                                    Text="Your in-game name. Filled in from the first battle Foretop sees; used for Ship Statistics and the sidebar." />
                     </Grid>
@@ -109,15 +112,15 @@
                 <StackPanel>
                     <TextBlock Text="Interface and startup" Style="{StaticResource H2}" Margin="0,0,0,8" />
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="Theme" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
-                        <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Theme}" Width="230" />
+                        <TextBlock x:Name="ThemeLabel" Text="Theme" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
+                        <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Theme}" Width="230" AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}" />
                         <TextBlock Text="System follows the Windows app theme" Style="{StaticResource Dim}" FontSize="11"
                                    VerticalAlignment="Center" Margin="10,0,0,0" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="Font" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
+                        <TextBlock x:Name="FontLabel" Text="Font" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
                         <ComboBox ItemsSource="{Binding FontOptions}" SelectedItem="{Binding Font}" Width="240" MaxDropDownHeight="360"
-                                  VirtualizingPanel.IsVirtualizing="True">
+                                  VirtualizingPanel.IsVirtualizing="True" AutomationProperties.LabeledBy="{Binding ElementName=FontLabel}">
                             <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
@@ -129,8 +132,8 @@
                                    VerticalAlignment="Center" Margin="10,0,0,0" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock Text="Text size" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
-                        <ComboBox ItemsSource="{Binding TextScaleOptions}" SelectedItem="{Binding TextScale}" Width="140" />
+                        <TextBlock x:Name="TextScaleLabel" Text="Text size" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
+                        <ComboBox ItemsSource="{Binding TextScaleOptions}" SelectedItem="{Binding TextScale}" Width="140" AutomationProperties.LabeledBy="{Binding ElementName=TextScaleLabel}" />
                         <TextBlock Text="Scales the whole interface, so tables and charts keep their proportions" Style="{StaticResource Dim}"
                                    FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0" />
                     </StackPanel>
@@ -155,11 +158,13 @@
                         <Grid.RowDefinitions>
                             <RowDefinition /><RowDefinition />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Player statistics" Style="{StaticResource Label}" />
-                        <TextBox Grid.Column="1" Text="{Binding PlayerCacheMinutes}" Margin="0,4" />
+                        <TextBlock x:Name="PlayerCacheLabel" Text="Player statistics" Style="{StaticResource Label}" />
+                        <TextBox Grid.Column="1" Text="{Binding PlayerCacheMinutes}" Margin="0,4"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=PlayerCacheLabel}" AutomationProperties.HelpText="minutes" />
                         <TextBlock Grid.Column="2" Text="minutes" Style="{StaticResource Label}" Margin="8,0" />
-                        <TextBlock Grid.Row="1" Text="Clan tags" Style="{StaticResource Label}" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ClanCacheHours}" Margin="0,4" />
+                        <TextBlock x:Name="ClanCacheLabel" Grid.Row="1" Text="Clan tags" Style="{StaticResource Label}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ClanCacheHours}" Margin="0,4"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=ClanCacheLabel}" AutomationProperties.HelpText="hours" />
                         <TextBlock Grid.Row="1" Grid.Column="2" Text="hours" Style="{StaticResource Label}" Margin="8,0" />
                     </Grid>
                     <TextBlock Text="{Binding CacheInfo}" Style="{StaticResource Hint}" Margin="0,8,0,6" />
@@ -276,6 +281,8 @@
                             <TextBlock Text="{Binding Updates.LastCheckedText}" Style="{StaticResource Dim}" FontSize="11" />
                         </StackPanel>
                     </StackPanel>
+                    <TextBlock Text="{Binding Updates.InstallNote}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Visibility="{Binding Updates.InstallNote, Converter={StaticResource NullVis}}" />
                 </StackPanel>
             </Border>
         </StackPanel>

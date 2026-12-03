@@ -23,8 +23,12 @@ public sealed class AppHost : IDisposable
         Log = Loggers.CreateLogger("Foretop");
 
         Settings = new SettingsStore(AppPaths.Settings, new DpapiSecretProtector());
+        if (Settings.LoadNote is { } settingsNote) Log.LogWarning("{Note}", settingsNote);
+        Settings.SaveFailed += ex => Log.LogWarning("Settings could not be saved (the choice applies for this run only): {Error}", ex.Message);
         Database = OpenDatabase(out var recoveredTo);
         DatabaseArchivedTo = recoveredTo;
+        if (Database.MigrationBackup is { } copy) Log.LogInformation("Database brought to a newer format; the copy from before is {File}", copy);
+        if (Database.MigrationBackupError is { } noCopy) Log.LogWarning("Database brought to a newer format without a copy from before: {Error}", noCopy);
         Cache = new ApiCache(Database);
         Accounts = new AccountStore(Database);
         Snapshots = new SnapshotStore(Database);

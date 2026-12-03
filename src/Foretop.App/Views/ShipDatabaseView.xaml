@@ -33,7 +33,7 @@
                         <WrapPanel>
                             <TextBox Width="260" Style="{StaticResource FilterBox}" Tag="Search by name, nation, class or tier"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,6" />
-                            <ComboBox ItemsSource="{Binding NationOptions}" SelectedItem="{Binding Nation}" Width="150" Margin="0,0,8,6" />
+                            <ComboBox ItemsSource="{Binding NationOptions}" SelectedItem="{Binding Nation}" Width="150" Margin="0,0,8,6" AutomationProperties.Name="Nation" />
                             <Border Style="{StaticResource SegmentedHost}" Margin="0,0,8,6">
                                 <StackPanel Orientation="Horizontal">
                                     <ToggleButton Style="{StaticResource Chip}" Content="Destroyers" IsChecked="{Binding ShowDD}" />
@@ -43,17 +43,19 @@
                                     <ToggleButton Style="{StaticResource Chip}" Content="Submarines" IsChecked="{Binding ShowSS}" />
                                 </StackPanel>
                             </Border>
-                            <ComboBox ItemsSource="{Binding TierOptions}" SelectedItem="{Binding Tier}" Width="100" MinWidth="90" Margin="0,0,8,6" />
-                            <ComboBox ItemsSource="{Binding AvailabilityOptions}" SelectedItem="{Binding Availability}" Width="160" Margin="0,0,8,6" />
+                            <ComboBox ItemsSource="{Binding TierOptions}" SelectedItem="{Binding Tier}" Width="100" MinWidth="90" Margin="0,0,8,6" AutomationProperties.Name="Tier" />
+                            <ComboBox ItemsSource="{Binding AvailabilityOptions}" SelectedItem="{Binding Availability}" Width="160" Margin="0,0,8,6" AutomationProperties.Name="Availability" />
                         </WrapPanel>
                         <TextBlock Text="{Binding CountText}" Style="{StaticResource Dim}" FontSize="12" />
                     </StackPanel>
-                    <DataGrid x:Name="Grid" ItemsSource="{Binding View}" MouseDoubleClick="OnRowOpen" RowHeight="30" SelectionMode="Single">
+                    <DataGrid x:Name="Grid" ItemsSource="{Binding View}" MouseDoubleClick="OnRowOpen" RowHeight="30" SelectionMode="Single"
+                              AutomationProperties.Name="Ships">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="34" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Margin="0" HorizontalAlignment="Center" />
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Margin="0" HorizontalAlignment="Center"
+                                                  AutomationProperties.Name="Select to compare" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

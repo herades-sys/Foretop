@@ -12,7 +12,15 @@ public sealed record ReleaseInfo(Version Version, string Tag, string Title, stri
 
 public enum UpdateCheckOutcome { UpToDate, Available, NotReachable, Failed }
 
-public sealed record UpdateCheckResult(UpdateCheckOutcome Outcome, ReleaseInfo? Release, string Message);
+public sealed record UpdateCheckResult(UpdateCheckOutcome Outcome, ReleaseInfo? Release, string Message)
+{
+    /// <summary>
+    /// True when GitHub told which release is the latest. Only then does the check say anything about an update:
+    /// a check that failed (no network, rate limit, unreadable answer) must leave an update found earlier in place
+    /// and does not count as "checked".
+    /// </summary>
+    public bool Answered => Outcome is UpdateCheckOutcome.UpToDate or UpdateCheckOutcome.Available;
+}
 
 /// <summary>
 /// Asks GitHub for the latest published release of Foretop (drafts and pre-releases are never "latest").
@@ -91,6 +99,7 @@ public sealed class UpdateChecker(HttpClient http, string repository = UpdateChe
         {
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object) return null; // valid JSON, but not a release (an array, a text)
             string S(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
             if (r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True) return null;
             if (r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True) return null;
@@ -101,9 +110,10 @@ public sealed class UpdateChecker(HttpClient http, string repository = UpdateChe
             if (r.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
                 foreach (var a in list.EnumerateArray())
                 {
+                    if (a.ValueKind != JsonValueKind.Object) continue;
                     var digest = S(a, "digest");
                     assets.Add(new ReleaseAsset(S(a, "name"), S(a, "browser_download_url"),
-                        a.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var size) ? size : 0,
+                        a.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number && sz.TryGetInt64(out var size) ? size : 0,
                         digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null));
                 }
             DateTimeOffset? published = DateTimeOffset.TryParse(S(r, "published_at"), System.Globalization.CultureInfo.InvariantCulture,

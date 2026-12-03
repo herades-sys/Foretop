@@ -58,6 +58,25 @@ public class DiagnosticsTests
     }
 
     [Fact]
+    public void A_game_running_as_administrator_counts_as_running_and_uses_the_folder_from_settings()
+    {
+        // Its path cannot be read (empty), but that it runs and since when can: the battle file is then the current battle.
+        var root = FakeInstall(withReplay: true, withArena: true);
+        var game = new GameProcessInfo("", null, DateTime.Now.AddMinutes(-5));
+        Assert.False(game.PathKnown);
+
+        var checks = GameDiagnostics.Run(root, () => game, () => 1);
+
+        var running = checks.Single(c => c.Name == "Game running");
+        Assert.Equal(CheckLevel.Ok, running.Level);
+        Assert.Contains("administrator", running.Detail);
+        Assert.Contains("set manually", checks.Single(c => c.Name == "Game folder").Detail);
+        var arena = checks.Single(c => c.Name == "Battle file");
+        Assert.Equal(CheckLevel.Ok, arena.Level);
+        Assert.Contains("Ranked Battle on Zigzag", arena.Detail);
+    }
+
+    [Fact]
     public void Wrong_folder_is_a_problem()
     {
         var notGame = Path.Combine(Path.GetTempPath(), "foretop-tests", "not-a-game-" + Guid.NewGuid().ToString("N")[..8]);

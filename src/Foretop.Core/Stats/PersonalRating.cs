@@ -27,6 +27,13 @@ public enum PrBand
 /// </summary>
 public static class PersonalRating
 {
+    /// <summary>
+    /// The rating is for Random battles only: the expected values it compares with are averages of Random battles, so
+    /// a Co-op battle (nearly always won, against bots) or a Ranked battle measured against them says nothing. Ratings
+    /// stored for other battle types by earlier versions stay in the database but are not shown or summed.
+    /// </summary>
+    public static bool AppliesTo(string? mode) => mode == ResultModes.Random;
+
     public static double? Compute(IEnumerable<(long ShipId, StatTotals Totals)> ships, IReadOnlyDictionary<long, ExpectedValues> expected)
     {
         double dmg = 0, wins = 0, frags = 0, expDmg = 0, expWins = 0, expFrags = 0;
@@ -159,7 +166,10 @@ public sealed class ExpectedValuesProvider(HttpClient http, KvStore kv, ILogger<
         try
         {
             using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("time", out var t) && t.TryGetInt64(out var unix))
+            // Valid JSON of another shape (an error page as a string, an array) is a failed download, not a crash.
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
+            if (doc.RootElement.TryGetProperty("time", out var t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt64(out var unix)
+                && unix is >= 0 and < 32_503_680_000) // up to the year 3000: FromUnixTimeSeconds throws beyond its range
                 DataTime = DateTimeOffset.FromUnixTimeSeconds(unix);
             if (!doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object) return false;
             foreach (var p in data.EnumerateObject())

@@ -95,9 +95,15 @@ public sealed class ShipDataStore
             var file = CacheFile(_dir, build);
             if (File.Exists(file) && TryLoad(file) is { } cached)
             {
-                Use(cached);
-                Set(ShipDataState.Ready, null);
-                return;
+                // The file is named after the build; what it holds must be that build too. Versions before 1.12 could
+                // save the previous build's data under the new name while the game was updating; such a file is read again.
+                if (cached.Build == build)
+                {
+                    Use(cached);
+                    Set(ShipDataState.Ready, null);
+                    return;
+                }
+                _log.LogWarning("Ship data cache {File} holds build {Held}, not {Build}; reading the game files again", file, cached.Build, build);
             }
 
             Data ??= LoadNewestCache(); // older build, shown meanwhile
@@ -112,6 +118,8 @@ public sealed class ShipDataStore
             });
             await extract(root, file, progress, ct).ConfigureAwait(false);
             if (TryLoad(file) is not { } fresh) throw new InvalidDataException("The extracted ship data could not be read.");
+            if (fresh.Build != build)
+                throw new InvalidDataException($"The ship data read is for build {fresh.Build}, not the installed build {build}.");
             Use(fresh);
             Set(ShipDataState.Ready, null);
             _log.LogInformation("Ship data ready: {Count} ships, build {Build}", fresh.Ships.Count, fresh.Build);
@@ -193,6 +201,12 @@ public sealed class ShipDataStore
     public static ShipDataSet ExtractToFile(string gameRoot, string file, IProgress<(int Done, int Total)>? progress, Action<string>? warn = null)
     {
         var fs = GameFileSystem.Open(gameRoot);
+        // While the game updates, its newest build is not complete and Open falls back to the previous one. That data
+        // must not be saved under the new build's name: it would be taken for the new build's from then on, and new
+        // ships and balance changes would stay missing. The data of the older build already in use stays shown.
+        if (fs.IsFallback)
+            throw new GameDataUnavailableException(
+                $"The game is being updated: build {fs.NewestOnDisk} is not complete yet. The ship data is read once the update has finished.");
         var gp = GameParamsReader.Load(fs);
         var texts = GameTexts.Load(gameRoot, fs.Build);
         var set = ShipExtractor.Extract(fs.Build, gp, texts, progress, warn);
@@ -265,7 +279,15 @@ public sealed class ShipDataStore
                 if (root is null || GameFileSystem.NewestBuild(root) is null) return default;
                 if (_fs is null || _fs.IsOutdated(root))
                 {
-                    _fs = GameFileSystem.Open(root);
+                    try
+                    {
+                        _fs = GameFileSystem.Open(root);
+                    }
+                    catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+                    {
+                        // The caller's own file is not at fault: say so, so that nothing is concluded about it.
+                        throw new GameDataUnavailableException("The game files could not be read: " + ex.Message, ex);
+                    }
                     _meshes.Clear();
                 }
                 return work(_fs);

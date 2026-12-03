@@ -281,6 +281,35 @@ public class ReplayTests
     }
 
     [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void Track_points_that_are_not_numbers_are_left_out(float bad)
+    {
+        // A damaged file: the heading or a coordinate of a position is NaN or infinite. Such a point froze the minimap
+        // player, which turned the heading a full circle at a time until it was in range.
+        const int ship = 1001;
+        static void Position(BinaryWriter w, float x, float z, float yaw)
+        {
+            w.Write(ship); w.Write(0); Vec(w, x, 0, z); Vec(w, 0, 0, 0); w.Write(yaw); w.Write(0f); w.Write(0f); w.Write((byte)0);
+        }
+        var p = new Packets()
+            .Add(0x00, 0, w => { w.Write(900001); w.Write((short)0); })
+            .Add(0x0A, 1, w => Position(w, 10, 20, 0.5f))
+            .Add(0x0A, 2, w => Position(w, 11, 21, bad))
+            .Add(0x0A, 3, w => Position(w, bad, 22, 0.5f))
+            .Add(0x0A, 4, w => Position(w, 12, bad, 0.5f))
+            .Add(0x2C, 5, w => { w.Write(ship); w.Write(0); Vec(w, 13, 0, 23); w.Write(bad); w.Write(0f); w.Write(0f); })
+            .Add(0x0A, bad, w => Position(w, 14, 24, 0.5f))
+            .Add(0x0A, 6, w => Position(w, 15, 25, 0.6f));
+
+        var data = ReplayParser.Parse(ReplayFile.Parse(BuildReplay("{\"mapName\":\"spaces/x\"}", p.Bytes)), Defs());
+
+        Assert.Equal([1f, 6f], data.Tracks[ship].Select(x => x.T));
+        Assert.Equal(6, data.Duration);
+    }
+
+    [Theory]
     [InlineData("123")]
     [InlineData("{\"x\":1}")]
     [InlineData("null")]
@@ -314,6 +343,94 @@ public class ReplayTests
         a.Write(42L); a.Write((byte)0); a.Write((byte)0); a.Write((byte)garbage.Length); a.Write(garbage);
         w.Write(avatarId); w.Write(avatar.MethodIndex("onArenaStateReceived")); w.Write((int)args.Length); w.Write(args.ToArray());
     }
+
+    /// <summary>A smallest valid game index (ISFP): one file "a.txt" in package "p.pkg".</summary>
+    internal static byte[] MinimalIndex()
+    {
+        var b = new byte[0xE0];
+        void U32(int at, uint v) => BitConverter.TryWriteBytes(b.AsSpan(at), v);
+        void U64(int at, ulong v) => BitConverter.TryWriteBytes(b.AsSpan(at), v);
+        U32(0, 0x50465349); U32(4, 0x02000000);
+        U32(0x10, 1); U32(0x14, 1); U32(0x18, 1);          // one resource, one file, one volume
+        U64(0x20, 0x38 - 0x10); U64(0x28, 0x58 - 0x10); U64(0x30, 0x88 - 0x10);
+        U64(0x38 + 8, 0xC0 - 0x38); U64(0x38 + 16, 11); U64(0x38 + 24, 0xDBB1A1D1B108B927); // resource: name, id, root parent
+        U64(0x58, 11); U64(0x58 + 8, 22);                  // file: resource id, volume id
+        U64(0x88 + 8, 0xD0 - 0x88); U64(0x88 + 16, 22);    // volume: name, id
+        Encoding.ASCII.GetBytes("a.txt").CopyTo(b, 0xC0);
+        Encoding.ASCII.GetBytes("p.pkg").CopyTo(b, 0xD0);
+        return b;
+    }
+
+    /// <summary>A game folder with the given builds; "cut" builds have an index the updater has not finished writing.</summary>
+    internal static string FakeGame(params (string Build, bool Complete)[] builds)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "foretop-tests", "game-" + Guid.NewGuid().ToString("N")[..8]);
+        foreach (var (build, complete) in builds)
+        {
+            var idx = Path.Combine(root, "bin", build, "idx");
+            Directory.CreateDirectory(idx);
+            File.WriteAllBytes(Path.Combine(idx, "x.idx"), complete ? MinimalIndex() : MinimalIndex()[..0x30]);
+        }
+        Directory.CreateDirectory(Path.Combine(root, "replays"));
+        return root;
+    }
+
+    [Fact]
+    public void A_build_still_being_installed_falls_back_to_the_previous_one_and_says_so()
+    {
+        var fs = GameFileSystem.Open(FakeGame(("100", true), ("200", false)));
+        Assert.Equal("100", fs.Build);
+        Assert.Equal("200", fs.NewestOnDisk);
+        Assert.True(fs.IsFallback);
+        Assert.True(fs.Exists("a.txt"));
+        Assert.False(GameFileSystem.Open(FakeGame(("100", true))).IsFallback);
+    }
+
+    [Theory]
+    [InlineData(false)] // the index of the only build is cut short (the game is updating)
+    [InlineData(true)]  // the index reads, but the message definitions are not in it
+    public async Task Unreadable_game_files_stop_the_replay_facts_run_without_marking_the_battle(bool indexReads)
+    {
+        // Before, the battle was marked "the replay could not be read" for good, and so was every other waiting battle.
+        var root = FakeGame(("200", indexReads));
+        const string arena = """
+            {"matchGroup":"pvp","mapDisplayName":"45_Zigzag","playerName":"Me","dateTime":"15.11.2026 00:52:51",
+             "vehicles":[{"shipId":1,"relation":0,"id":1,"name":"Me"}]}
+            """;
+        var packets = new Packets().Add(0x00, 0, w => { w.Write(900001); w.Write((short)0); });
+        File.WriteAllBytes(Path.Combine(root, "replays", "20261115_005251_a.wowsreplay"), BuildReplay(arena, packets.Bytes));
+        Assert.True(Core.Game.ArenaInfoParser.TryParse(arena, out var info, out _));
+
+        var db = new Core.Data.Database(Path.Combine(Path.GetTempPath(), "foretop-tests", Guid.NewGuid() + ".db"));
+        var store = new Core.Stats.BattleResultStore(db);
+        var now = DateTimeOffset.UtcNow;
+        store.Upsert(new Core.Stats.BattleResult(info!.BattleKey, Core.Api.Region.Eu, 549692505, "pvp", 1, now.AddMinutes(-30), now.AddMinutes(-10),
+            Core.Stats.ResultStatus.Ok, null, new Core.Stats.StatTotals(1, 1, 0, 0, 1000, 100, 0, 1, 0), now));
+        var library = new ReplayLibrary(() => root, new ShipDataStore(Path.Combine(root, "data"), () => root));
+        var enricher = new Core.Personal.PersonalEnricher(store, library, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var changed = false;
+        enricher.Changed += () => changed = true;
+
+        await enricher.RunAsync();
+
+        var row = store.Get(info.BattleKey)!;
+        Assert.Null(row.Extras?.ReplayNote);
+        Assert.Null(row.Extras?.Replay);
+        Assert.False(changed);
+        // The Replays page gets the same reason as a readable error, not a claim about the replay.
+        var ex = await Assert.ThrowsAsync<GameDataUnavailableException>(() => library.ParseAsync(Path.Combine(root, "replays", "20261115_005251_a.wowsreplay")));
+        Assert.DoesNotContain("replay could not be decoded", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("the replay could not be read: The replay could not be decoded: Game index file is cut short.", true)]
+    [InlineData("the replay could not be read: The game's entity definitions could not be read.", true)]
+    [InlineData("the replay could not be read: idx_0.idx: unsupported index version 0x03000000", true)]
+    [InlineData("the replay could not be read: The replay ends in a cut-off packet.", false)]
+    [InlineData("no replay of this battle was found (replays off, or deleted)", false)]
+    [InlineData("the replay belongs to another account", false)]
+    public void Only_notes_about_the_game_files_are_tried_again(string note, bool again) =>
+        Assert.Equal(again, Core.Personal.PersonalEnricher.IsGameFilesNote(note));
 
     [Fact]
     public void Opening_a_build_that_is_not_installed_fails_cleanly()

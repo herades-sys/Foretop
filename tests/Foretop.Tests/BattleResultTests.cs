@@ -62,6 +62,82 @@ public class BattleResultTests
         Assert.Equal(101, changed[1].Baseline!.Battles); // b's own result is measured from here
     }
 
+    /// <summary>You left a (ship 7) early, played b (ship 8) to the end, and b ended on the server before a did.</summary>
+    private static BattleResult[] Overlap(StatTotals baseline, long shipB = 8) =>
+        [Open("a", baseline, 0), Open("b", baseline, 5) with { ShipId = shipB }];
+
+    [Fact]
+    public void A_later_battle_counted_first_gets_its_own_result_when_the_ships_tell_them_apart()
+    {
+        var b0 = Totals(100);
+        var open = Overlap(b0);
+        var now = T0.AddMinutes(25);
+
+        // Ship 8 has one battle more than at b's start, ship 7 none: the counted battle is b.
+        var changed = ResultMath.Apply(open, Totals(101, wins: 1, damage: 90_000), now, r => r.ShipId == 8 ? 1 : 0);
+
+        var b = changed.Single(r => r.BattleKey == "b");
+        Assert.Equal(ResultStatus.Ok, b.Status);
+        Assert.Equal((1, 1, 90_000L), (b.Result!.Battles, b.Result.Wins, b.Result.Damage));
+        Assert.Null(b.Extras?.ResultNote);
+        var a = changed.Single(r => r.BattleKey == "a");
+        Assert.Equal(ResultStatus.Pending, a.Status);
+        Assert.Equal(101, a.Baseline!.Battles); // a's own result is measured from here
+
+        // Then a ends on the server: one battle more, and only a is left.
+        var later = ResultMath.Apply([a], Totals(102, wins: 1, damage: 100_000), now.AddMinutes(10), r => 1);
+        var done = Assert.Single(later);
+        Assert.Equal(("a", ResultStatus.Ok, 10_000L, 0), (done.BattleKey, done.Status, done.Result!.Damage, done.Result.Wins));
+    }
+
+    [Fact]
+    public void The_older_battle_counted_first_is_unchanged_behaviour_without_a_note()
+    {
+        var changed = ResultMath.Apply(Overlap(Totals(100)), Totals(101, damage: 40_000), T0.AddMinutes(25), r => r.ShipId == 7 ? 1 : 0);
+
+        Assert.Equal(("a", ResultStatus.Ok), (changed[0].BattleKey, changed[0].Status));
+        Assert.Null(changed[0].Extras?.ResultNote);
+        Assert.Equal(("b", ResultStatus.Pending, 101), (changed[1].BattleKey, changed[1].Status, changed[1].Baseline!.Battles));
+    }
+
+    [Theory]
+    [InlineData("same ship")]       // both battles in the same ship: its total cannot say which one was counted
+    [InlineData("no ship totals")]  // the ship totals could not be fetched
+    [InlineData("no ship gained")]  // the ship totals lag behind the account totals
+    [InlineData("both gained")]     // contradicts one counted battle
+    public void Overlapping_battles_that_cannot_be_told_apart_keep_the_old_rule_with_a_note(string why)
+    {
+        var open = Overlap(Totals(100), shipB: why == "same ship" ? 7 : 8);
+        Func<BattleResult, int?>? gain = why switch
+        {
+            "no ship totals" => null,
+            "no ship gained" => _ => 0,
+            _ => _ => 1,
+        };
+
+        var changed = ResultMath.Apply(open, Totals(101, damage: 40_000), T0.AddMinutes(25), gain);
+
+        Assert.Equal(("a", ResultStatus.Ok, 40_000L), (changed[0].BattleKey, changed[0].Status, changed[0].Result!.Damage));
+        Assert.Equal(ResultMath.UndecidedNote, changed[0].Extras!.ResultNote);
+        Assert.Equal(("b", ResultStatus.Pending, 101), (changed[1].BattleKey, changed[1].Status, changed[1].Baseline!.Battles));
+        // Totals over both rows stay exact either way.
+        Assert.Equal((1, 40_000L), (ResultTotals.Of(changed).Battles, ResultTotals.Of(changed).Damage));
+    }
+
+    [Fact]
+    public void A_battle_still_running_is_never_the_counted_one()
+    {
+        // b is still being played: only a can be in the totals, whatever the ship totals say; no note either.
+        var b0 = Totals(100);
+        var open = new[] { Open("a", b0, 0), Open("b", b0, 5, ended: false) with { ShipId = 8 } };
+        Assert.Null(ResultMath.Overlapping(open, Totals(101)));
+
+        var changed = ResultMath.Apply(open, Totals(101), T0.AddMinutes(18), r => r.ShipId == 8 ? 1 : 0);
+
+        Assert.Equal(("a", ResultStatus.Ok), (changed[0].BattleKey, changed[0].Status));
+        Assert.Null(changed[0].Extras?.ResultNote);
+    }
+
     [Fact]
     public void Two_battles_counted_at_once_are_combined_not_split()
     {

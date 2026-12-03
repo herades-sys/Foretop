@@ -141,6 +141,40 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     public ILogger CreateLogger(string categoryName) => new FileLogger(this, categoryName);
 
+    /// <summary>
+    /// Writes one entry to today's log file before returning. For errors after which the app ends at once: the
+    /// background writer may never get to them, or was never created. Returns the file written, or null when the log
+    /// folder cannot be written.
+    /// </summary>
+    public static string? WriteNow(string dir, LogLevel level, string category, string message, Exception? exception)
+    {
+        var entry = new Dictionary<string, object?>
+        {
+            ["t"] = DateTimeOffset.Now.ToString("O"),
+            ["level"] = level.ToString(),
+            ["cat"] = category,
+            ["msg"] = message,
+        };
+        if (exception is not null) entry["error"] = exception.ToString();
+        var line = System.Text.Json.JsonSerializer.Serialize(entry) + Environment.NewLine;
+        // The background writer of a running logger may have the file open for a moment: try again briefly.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, $"foretop-{DateTime.Now:yyyyMMdd}.log");
+                File.AppendAllText(path, line);
+                return path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(50);
+            }
+        }
+        return null;
+    }
+
     private async Task WriteLoopAsync()
     {
         await foreach (var line in _channel.Reader.ReadAllAsync())

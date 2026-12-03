@@ -63,6 +63,7 @@
 
             <!-- 12 rows: no row virtualisation, so the column fitter sees every name -->
             <DataGrid x:Name="Grid" ItemsSource="{Binding Rows, ElementName=Root}" MouseDoubleClick="OnRowDoubleClick"
+                      AutomationProperties.Name="{Binding Header, ElementName=Root, TargetNullValue=''}"
                       EnableRowVirtualization="False" LoadingRow="OnLoadingRow" UnloadingRow="OnUnloadingRow" ContextMenu="{StaticResource ColumnMenu}"
                       ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="30000">
                 <DataGrid.RowStyle>

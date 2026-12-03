@@ -25,7 +25,8 @@ public sealed record PersonalBattle(
     public double? LifeTime => Extras.Replay?.LifeTime;
     public int? TeamPosition => Extras.Replay?.TeamPosition;
     public int? TeamSize => Extras.Replay?.TeamSize;
-    public double? Rating => Extras.Rating;
+    /// <summary>The battle rating; Random battles only (<see cref="PersonalRating.AppliesTo"/>).</summary>
+    public double? Rating => PersonalRating.AppliesTo(Mode) ? Extras.Rating : null;
 
     /// <summary>Main battery hits ÷ shots of this battle; null without the ship difference or without shots.</summary>
     public double? MbAccuracy => Extras.ShipDelta is { MbShots: > 0 } d ? 100.0 * d.MbHits / d.MbShots : null;
@@ -88,7 +89,7 @@ public sealed record PeriodStats(
         {
             if (b.Result == 'W') wins++; else if (b.Result == 'D') draws++; else losses++;
             kills += b.Kills; deaths += b.Deaths; damage += b.Damage; xp += b.Xp;
-            if (b.Extras.RatingExpected is [var ed, var ef, var ew])
+            if (PersonalRating.AppliesTo(b.Mode) && b.Extras.RatingExpected is [var ed, var ef, var ew])
             {
                 prBattles++;
                 prDmg += b.Damage; prFrags += b.Kills; prWins += b.Result == 'W' ? 1 : 0;

@@ -8,7 +8,10 @@ namespace Foretop.Core.Data;
 public sealed record PrivacyCleanupResult(
     DateTimeOffset At, int BattlesCleared, int Snapshots, int Accounts, int ClanMembers, int Clans, int LogArchives)
 {
-    public int Total => BattlesCleared + Snapshots + Accounts + ClanMembers + Clans + LogArchives;
+    /// <summary>Copies of the database from before a format change (<see cref="Database.MigrationBackup"/>).</summary>
+    public int DatabaseCopies { get; init; }
+
+    public int Total => BattlesCleared + Snapshots + Accounts + ClanMembers + Clans + LogArchives + DatabaseCopies;
 }
 
 /// <summary>
@@ -25,6 +28,52 @@ public static class PrivacyCleanup
     /// <summary>Accounts with at least one own battle result: these are you (on each server you play).</summary>
     private const string IsOwn =
         "EXISTS (SELECT 1 FROM battle_results r WHERE r.region = {0}.region AND r.account_id = {0}.account_id)";
+
+    /// <summary>A step of the clock larger than this since the last cleanup is checked again before anything is deleted.</summary>
+    public static readonly TimeSpan MaxClockStep = TimeSpan.FromDays(30);
+
+    /// <summary>How long a large step of the clock must have lasted before the cleanup trusts it.</summary>
+    public static readonly TimeSpan ClockConfirmation = TimeSpan.FromHours(12);
+
+    private const string LastRunKey = "privacy.lastRun";
+    private const string ClockStepKey = "privacy.clockStepSeen";
+
+    /// <summary>
+    /// <see cref="Run"/>, unless the clock cannot be trusted yet. The cleanup deletes for good by the PC's clock, and a
+    /// clock that is wrong for a while (an empty clock battery, a wrong year until Windows has set the time) would
+    /// remove data that is not old at all. So when the clock is more than <see cref="MaxClockStep"/> past the last
+    /// cleanup, nothing is deleted the first time: the step is noted, and the cleanup runs once the clock still says
+    /// so <see cref="ClockConfirmation"/> later (after a long break from Foretop that is the next day or the next
+    /// start). Returns null with the reason in <paramref name="skipped"/> when it waited.
+    /// </summary>
+    public static PrivacyCleanupResult? RunIfClockPlausible(Database db, out string? skipped, DateTimeOffset? now = null, string? logArchiveDir = null)
+    {
+        skipped = null;
+        var at = now ?? DateTimeOffset.UtcNow;
+        var t = at.ToUnixTimeSeconds();
+        var kv = new KvStore(db);
+        long? Read(string key) => kv.Get(key) is { } v && long.TryParse(v.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+        if (Read(LastRunKey) is long last && t - last > (long)MaxClockStep.TotalSeconds)
+        {
+            var seen = Read(ClockStepKey);
+            var confirmed = seen is long s && t - s >= (long)ClockConfirmation.TotalSeconds && t - s <= (long)MaxClockStep.TotalSeconds;
+            if (!confirmed)
+            {
+                // First sight of the step, or the clock moved again since: start the wait from here.
+                if (seen is not long first || t < first || t - first > (long)MaxClockStep.TotalSeconds)
+                    kv.Set(ClockStepKey, t.ToString(CultureInfo.InvariantCulture));
+                skipped = $"the clock is {(t - last) / 86400} days past the last cleanup ({DateTimeOffset.FromUnixTimeSeconds(last):yyyy-MM-dd}); "
+                          + $"nothing is deleted until the clock has said so for {ClockConfirmation.TotalHours:0} hours";
+                return null;
+            }
+        }
+
+        var result = Run(db, at, logArchiveDir);
+        kv.Set(LastRunKey, t.ToString(CultureInfo.InvariantCulture));
+        kv.Set(ClockStepKey, "");
+        return result;
+    }
 
     /// <param name="logArchiveDir">Folder of the monthly log zips (logs-yyyy-MM.zip); they can hold player names.</param>
     public static PrivacyCleanupResult Run(Database db, DateTimeOffset? now = null, string? logArchiveDir = null)
@@ -51,7 +100,10 @@ public static class PrivacyCleanup
         var clans = Delete("DELETE FROM clans WHERE tracked = 0 AND last_checked < $cut");
 
         var logs = logArchiveDir is null ? 0 : DeleteOldLogArchives(logArchiveDir, at - Retention);
-        return new PrivacyCleanupResult(at, battles, snapshots, accounts, members, clans, logs);
+        return new PrivacyCleanupResult(at, battles, snapshots, accounts, members, clans, logs)
+        {
+            DatabaseCopies = db.DeleteMigrationBackups(at - Retention),
+        };
     }
 
     /// <summary>

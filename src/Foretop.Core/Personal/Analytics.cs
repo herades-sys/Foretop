@@ -52,7 +52,7 @@ public sealed record AnalyticsRecord(ShipMeta Ship, StatTotals Totals, DateTimeO
 {
     public static AnalyticsRecord FromBattle(PersonalBattle b, ShipMeta ship)
     {
-        var pr = b.Extras.RatingExpected is [var ed, var ef, var ew]
+        var pr = PersonalRating.AppliesTo(b.Mode) && b.Extras.RatingExpected is [var ed, var ef, var ew]
             ? new PrParts(b.Damage, b.Kills, b.Result == 'W' ? 1 : 0, ed, ef, ew / 100.0, 1)
             : PrParts.None;
         return new AnalyticsRecord(ship, b.Totals, b.When, b.Mode, pr, b.BaseXp, b);

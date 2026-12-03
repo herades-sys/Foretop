@@ -2,10 +2,27 @@ using Microsoft.Data.Sqlite;
 
 namespace Foretop.Core.Data;
 
+/// <summary>
+/// The database was written by a newer Foretop than this one. It is not opened: this version does not know what the
+/// newer tables and columns mean, and writing to them could spoil data the newer version relies on. The file is not
+/// damaged and is left as it is.
+/// </summary>
+public sealed class DatabaseTooNewException(string path, int found, int supported) : IOException(
+    $"Foretop's database was written by a newer version of Foretop (data format {found}; this version knows up to {supported}). "
+    + $"Install the newer Foretop again, or move the file away to start with an empty database: {path}")
+{
+    public int Found { get; } = found;
+    public int Supported { get; } = supported;
+}
+
 /// <summary>Owns the SQLite file and its schema. Connections are pooled by Microsoft.Data.Sqlite.</summary>
 public sealed class Database
 {
-    private const int SchemaVersion = 8;
+    internal const int SchemaVersion = 8;
+
+    /// <summary>Folder (beside the database) for the copy taken before the database is brought to a newer format.</summary>
+    public const string BackupFolder = "archive";
+    private const string BackupPrefix = "before-format-";
     private readonly string _connectionString;
 
     public Database(string path)
@@ -25,6 +42,13 @@ public sealed class Database
 
     public string Path { get; }
 
+    /// <summary>The copy of the database taken before it was brought to this version's format; null when there was
+    /// nothing to bring up to date (the usual start, or a new database).</summary>
+    public string? MigrationBackup { get; private set; }
+
+    /// <summary>Why no copy could be taken before the format change (the change itself still ran); null otherwise.</summary>
+    public string? MigrationBackupError { get; private set; }
+
     public SqliteConnection Open()
     {
         var c = new SqliteConnection(_connectionString);
@@ -39,8 +63,10 @@ public sealed class Database
     {
         using var c = Open();
         Exec(c, "PRAGMA journal_mode = WAL;");
-        var version = Convert.ToInt32(Scalar(c, "PRAGMA user_version;"));
-        if (version >= SchemaVersion) return;
+        var version = Convert.ToInt32(Scalar(c, "PRAGMA user_version;"), System.Globalization.CultureInfo.InvariantCulture);
+        if (version > SchemaVersion) throw new DatabaseTooNewException(Path, version, SchemaVersion);
+        if (version == SchemaVersion) return;
+        if (version > 0) BackupBeforeMigration(c, version);
 
         using var tx = c.BeginTransaction();
         if (version < 1)
@@ -188,6 +214,51 @@ public sealed class Database
         }
         Exec(c, $"PRAGMA user_version = {SchemaVersion};");
         tx.Commit();
+    }
+
+    /// <summary>
+    /// A complete copy of the existing database (VACUUM INTO: consistent, includes what is still in the -wal file),
+    /// kept as archive\before-format-&lt;new&gt;\, so the older Foretop can be used again with its own data. One copy
+    /// per format; it holds other players' data, so <see cref="PrivacyCleanup"/> removes it after the retention time.
+    /// A failure here (disk full, folder not writable) does not stop the start; it is reported for the log.
+    /// </summary>
+    private void BackupBeforeMigration(SqliteConnection c, int from)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!, BackupFolder,
+                BackupPrefix + SchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(dir);
+            var file = System.IO.Path.Combine(dir, System.IO.Path.GetFileNameWithoutExtension(Path)
+                + "-format-" + from.ToString(System.Globalization.CultureInfo.InvariantCulture) + System.IO.Path.GetExtension(Path));
+            if (File.Exists(file)) File.Delete(file); // left by an earlier attempt of the same change; VACUUM INTO needs a free name
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "VACUUM INTO $file;";
+            cmd.Parameters.AddWithValue("$file", file);
+            cmd.ExecuteNonQuery();
+            MigrationBackup = file;
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            MigrationBackupError = ex.Message;
+        }
+    }
+
+    /// <summary>Copies taken before a format change whose file is older than <paramref name="before"/>; returns how many were deleted.</summary>
+    internal int DeleteMigrationBackups(DateTimeOffset before)
+    {
+        var root = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!, BackupFolder);
+        if (!Directory.Exists(root)) return 0;
+        var removed = 0;
+        foreach (var dir in Directory.EnumerateDirectories(root, BackupPrefix + "*"))
+            foreach (var file in Directory.EnumerateFiles(dir))
+            {
+                if (File.GetLastWriteTimeUtc(file) >= before.UtcDateTime) continue;
+                try { File.Delete(file); removed++; }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        return removed;
     }
 
     internal static void Exec(SqliteConnection c, string sql)

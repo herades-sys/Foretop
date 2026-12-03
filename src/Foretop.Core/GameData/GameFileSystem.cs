@@ -3,6 +3,13 @@ using System.Text;
 
 namespace Foretop.Core.GameData;
 
+/// <summary>
+/// The game's own files cannot be read right now (the game is updating, the index is cut short or of an unknown
+/// version, the definitions are missing). Not the fault of the replay or ship being worked on: nothing about that
+/// item may be concluded or stored from it, and the same work can succeed later.
+/// </summary>
+public sealed class GameDataUnavailableException(string message, Exception? inner = null) : IOException(message, inner);
+
 /// <summary>One file inside the client's packages.</summary>
 public sealed record PackedFile(string Path, string Package, long Offset, uint PackedSize, uint UnpackedSize, ulong Compression, uint Crc32);
 

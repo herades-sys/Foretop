@@ -82,7 +82,7 @@
                         <ItemsControl ItemsSource="{Binding Zones}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsVisible}" Margin="0,3">
+                                    <CheckBox IsChecked="{Binding IsVisible}" Margin="0,3" AutomationProperties.Name="{Binding Label, TargetNullValue=''}">
                                         <StackPanel>
                                             <TextBlock Text="{Binding Label}" />
                                             <TextBlock Text="{Binding Range}" Style="{StaticResource Dim}" FontSize="11" />
@@ -156,7 +156,7 @@
                     <Border Style="{StaticResource Card}" Padding="0">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="ARMOUR TABLE" Style="{StaticResource SectionLabel}" Margin="12,12,12,4" />
-                            <DataGrid ItemsSource="{Binding ArmourRows}" RowHeight="26" HeadersVisibility="None">
+                            <DataGrid ItemsSource="{Binding ArmourRows}" RowHeight="26" HeadersVisibility="None" AutomationProperties.Name="Armour table">
                                 <DataGrid.Columns>
                                     <DataGridTemplateColumn Width="26">
                                         <DataGridTemplateColumn.CellTemplate>

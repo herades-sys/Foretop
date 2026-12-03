@@ -31,7 +31,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,0,14,0">
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="✕" ToolTip="Remove from the comparison"
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="✕" ToolTip="Remove from the comparison" AutomationProperties.Name="Remove from the comparison"
                                                     Command="{Binding DataContext.RemoveComparedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding}" VerticalAlignment="Top" />
                                             <StackPanel>

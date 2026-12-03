@@ -66,6 +66,67 @@ public class OfflineTests
         Assert.True(handler.ApiCalls >= 4); // it did retry before giving up
     }
 
+    private sealed class FixedAnswer(string body) : HttpMessageHandler
+    {
+        public int Calls;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Calls);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
+    [Fact]
+    public async Task An_api_answer_that_is_json_but_not_an_object_is_an_unreadable_answer()
+    {
+        // A proxy or captive portal can answer 200 with JSON of another shape; this used to escape as InvalidOperationException.
+        var handler = new FixedAnswer("[1,2]");
+        using var http = new HttpClient(handler);
+        using var scheduler = new RequestScheduler(new RateLimiter(100));
+        var api = new WgApiClient(http, scheduler, () => "test-app-id");
+
+        var ex = await Assert.ThrowsAsync<WgApiException>(() =>
+            api.GetAsync(Region.Eu, "account/list", new() { ["search"] = "x" }, RequestPriority.High, CancellationToken.None));
+
+        Assert.Equal(WgErrorKind.Transient, ex.Kind);
+        Assert.Contains("Unreadable response", ex.Message);
+        Assert.True(handler.Calls >= 4); // retried like any other unreadable answer
+    }
+
+    [Fact]
+    public async Task An_api_error_with_fields_of_the_wrong_type_is_still_an_api_error()
+    {
+        using var http = new HttpClient(new FixedAnswer("""{"status":7,"error":{"code":"x","message":9,"field":[]}}"""));
+        using var scheduler = new RequestScheduler(new RateLimiter(100));
+        var api = new WgApiClient(http, scheduler, () => "test-app-id");
+
+        var ex = await Assert.ThrowsAsync<WgApiException>(() =>
+            api.GetAsync(Region.Eu, "account/list", new() { ["search"] = "x" }, RequestPriority.High, CancellationToken.None));
+
+        Assert.Equal(WgErrorKind.Request, ex.Kind);
+        Assert.Contains("UNKNOWN_ERROR", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("[]", false)]
+    [InlineData("\"down for maintenance\"", false)]
+    [InlineData("7", false)]
+    [InlineData("null", false)]
+    [InlineData("{\"data\":[]}", false)]
+    [InlineData("{\"time\":\"soon\",\"data\":{\"100\":{\"average_damage_dealt\":1,\"average_frags\":1,\"win_rate\":50}}}", true)]
+    [InlineData("{\"time\":99999999999999999,\"data\":{\"100\":{\"average_damage_dealt\":1,\"average_frags\":1,\"win_rate\":50}}}", true)]
+    public void Expected_values_of_an_unexpected_form_are_a_failed_download_not_a_crash(string json, bool usable)
+    {
+        var db = new Database(Path.Combine(Path.GetTempPath(), "foretop-tests", Guid.NewGuid() + ".db"));
+        using var http = new HttpClient(new FixedAnswer(json));
+        var provider = new ExpectedValuesProvider(http, new KvStore(db));
+
+        Assert.Equal(usable, provider.TryParse(json, out var values));
+        Assert.Equal(usable ? 1 : 0, values.Count);
+        Assert.Null(provider.DataTime); // a time that is not a plausible number is left out
+    }
+
     [Fact]
     public void Compressed_cache_round_trips_and_prunes()
     {

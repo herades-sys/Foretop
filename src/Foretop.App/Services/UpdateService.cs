@@ -17,6 +17,12 @@ namespace Foretop.App.Services;
 /// Looks for a newer Foretop on GitHub shortly after start and then once a day, and installs it on request:
 /// downloads the MSI, checks GitHub's SHA-256, closes Foretop, runs the installer and starts the new version.
 /// The portable version only offers the download page (an MSI would install a second copy).
+/// <para>
+/// A check that fails says nothing about releases: an update found earlier stays offered and the next hourly tick
+/// tries again. The download can be cancelled and gives up when the server stays silent. The installer runs after
+/// Foretop has closed, so the next start checks whether the version changed and says so when it did not
+/// (<see cref="InstallNote"/>).
+/// </para>
 /// </summary>
 public sealed partial class UpdateService : ObservableObject
 {
@@ -53,7 +59,11 @@ public sealed partial class UpdateService : ObservableObject
     [ObservableProperty] private bool _isChecking;
     [ObservableProperty] private bool _isPanelOpen;
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(InstallCommand))] private bool _isInstalling;
+    /// <summary>True while the update file is being downloaded and checked: the part that can be cancelled.</summary>
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(CancelDownloadCommand))] private bool _isDownloading;
     [ObservableProperty] private string? _progressText;
+    /// <summary>Why the update started in the previous run is not installed; null when there is nothing to tell.</summary>
+    [ObservableProperty] private string? _installNote;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowNotice))] private string? _skipped;
 
     /// <summary>True when Foretop runs from the folder its installer put it in (only then can it update itself).</summary>
@@ -91,12 +101,31 @@ public sealed partial class UpdateService : ObservableObject
     {
         _checker.FeedFile = feedFile;
         Skipped = _host.Kv.Get(SkipKey)?.Value;
+        ReportLastInstall();
         if (!enabled && feedFile is null) return;
         _timer.Start();
         // First check a little after start, so it never competes with a battle that is loading.
         var once = new DispatcherTimer { Interval = TimeSpan.FromSeconds(feedFile is null ? 20 : 1) };
         once.Tick += async (_, _) => { once.Stop(); await CheckIfDueAsync(force: feedFile is not null); };
         once.Start();
+    }
+
+    /// <summary>
+    /// The previous run closed to install an update. Whether the installer did its work shows only now: when this is
+    /// still the old version, say so and point at the installer's log, instead of offering the update again unexplained.
+    /// </summary>
+    private void ReportLastInstall()
+    {
+        if (PendingInstall.Parse(_host.Kv.Get(PendingInstall.Key)?.Value) is not { } pending) return;
+        _host.Kv.Set(PendingInstall.Key, "");
+        if (pending.Succeeded(AppInfo.Version))
+        {
+            _host.Log.LogInformation("Update to {Version} installed", pending.Version.ToString(3));
+            return;
+        }
+        InstallNote = pending.FailureText(AppInfo.Version);
+        _host.Log.LogWarning("Update to {Version} was not installed: this is still {Running}. Installer log: {Log}",
+            pending.Version.ToString(3), AppInfo.Version, pending.LogFile);
     }
 
     public void SetEnabled(bool enabled)
@@ -110,7 +139,8 @@ public sealed partial class UpdateService : ObservableObject
     private async Task CheckIfDueAsync(bool force = false)
     {
         // The first check of each run always asks GitHub: a release found before a restart is not kept, so skipping
-        // it for the rest of the 24 h would hide the update notice.
+        // it for the rest of the 24 h would hide the update notice. LastChecked moves only when GitHub answered, so
+        // after a failed check (no network after sleep, rate limit) the next hourly tick asks again.
         if (!force && _checkedThisRun && LastChecked is { } last && DateTimeOffset.Now - last < Interval && Available is null) return;
         _checkedThisRun = true;
         await CheckAsync();
@@ -127,10 +157,22 @@ public sealed partial class UpdateService : ObservableObject
             var result = await _checker.CheckAsync(AppInfo.Version);
             _checkedThisRun = true; // the startup screen's check counts as this run's first
             LastOutcome = result.Outcome;
-            Available = result.Outcome == UpdateCheckOutcome.Available ? result.Release : null;
-            StatusText = result.Message;
-            LastChecked = DateTimeOffset.Now;
-            if (_checker.FeedFile is null) _host.Kv.Set(LastCheckKey, result.Message);
+            if (result.Answered)
+            {
+                Available = result.Outcome == UpdateCheckOutcome.Available ? result.Release : null;
+                StatusText = result.Message;
+                LastChecked = DateTimeOffset.Now;
+                if (_checker.FeedFile is null) _host.Kv.Set(LastCheckKey, result.Message);
+                // The update the user tried to install is offered again: open the panel, which says why.
+                if (Available is not null && InstallNote is not null) IsPanelOpen = true;
+            }
+            else
+            {
+                // A failed check says nothing about releases: an update found earlier stays offered.
+                StatusText = Available is { } known
+                    ? $"{result.Message} Foretop {known.Version.ToString(3)}, found earlier, is still offered."
+                    : result.Message;
+            }
             _host.Log.LogInformation("Update check: {Outcome} ({Message})", result.Outcome, result.Message);
         }
         finally
@@ -162,6 +204,10 @@ public sealed partial class UpdateService : ObservableObject
     private void Later() => IsPanelOpen = false;
 
     private bool CanInstall() => !IsInstalling;
+    private bool CanCancelDownload() => IsDownloading;
+
+    [RelayCommand(CanExecute = nameof(CanCancelDownload))]
+    private void CancelDownload() => _download?.Cancel();
 
     [RelayCommand(CanExecute = nameof(CanInstall))]
     private async Task InstallAsync()
@@ -174,10 +220,18 @@ public sealed partial class UpdateService : ObservableObject
         }
 
         IsInstalling = true;
-        _download = new CancellationTokenSource();
+        InstallNote = null; // a new attempt: the note about the last one has been read
+        using var download = _download = new CancellationTokenSource();
         try
         {
-            var msi = await DownloadAsync(release.Msi, _download.Token);
+            IsDownloading = true;
+            var msi = await DownloadAsync(release.Msi, download.Token);
+            IsDownloading = false;
+            if (!ConfirmClosing(release))
+            {
+                ProgressText = "The update is downloaded and checked. Choose “Install and restart” again after the battle.";
+                return;
+            }
             ProgressText = "Closing Foretop and installing…";
             RunInstallerAndExit(msi, release);
         }
@@ -190,10 +244,36 @@ public sealed partial class UpdateService : ObservableObject
             _host.Log.LogWarning(ex, "Update download failed");
             ProgressText = "The update could not be downloaded: " + ex.Message;
         }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // PowerShell could not be started (blocked by policy, not installed): Foretop stays open.
+            _host.Log.LogWarning(ex, "Update installer could not be started");
+            ProgressText = "The installer could not be started: " + ex.Message + " Download the installer from the release page instead.";
+        }
         finally
         {
+            IsDownloading = false;
             IsInstalling = false;
+            _download = null;
         }
+    }
+
+    /// <summary>
+    /// Installing closes Foretop at once. During a battle that takes the team lists away for about a minute, so the
+    /// user decides; the checked download is kept, and choosing Install again later does not download it again.
+    /// </summary>
+    private bool ConfirmClosing(ReleaseInfo release)
+    {
+        if (_host.Watcher.Status.State != Core.Game.WatcherState.InBattle) return true;
+        return MessageBox.Show(
+            $"A battle is running. Installing Foretop {release.Version.ToString(3)} closes Foretop now and starts it again when the installer has finished (about a minute).\n\nInstall now?",
+            "Foretop", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    private static async Task<bool> MatchesAsync(string file, string? sha256, CancellationToken ct)
+    {
+        await using var check = File.OpenRead(file);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(check, ct)) == sha256;
     }
 
     private async Task<string> DownloadAsync(ReleaseAsset asset, CancellationToken ct)
@@ -204,6 +284,12 @@ public sealed partial class UpdateService : ObservableObject
         var partial = target + ".part";
 
         var source = UpdateChecker.CheckDownload(asset, allowLocalFile: _checker.FeedFile is not null); // throws when not allowed
+        // Already here and matching GitHub's checksum (the installation was put off during a battle): no second download.
+        if (File.Exists(target))
+        {
+            ProgressText = "Checking the download…";
+            if (await MatchesAsync(target, asset.Sha256, ct)) return target;
+        }
         if (source.IsFile)
         {
             File.Copy(source.LocalPath, partial, overwrite: true); // development feed (--update-feed)
@@ -211,36 +297,39 @@ public sealed partial class UpdateService : ObservableObject
         else
         {
             using var http = HttpFactory.Create();
-            http.Timeout = Timeout.InfiniteTimeSpan; // a 56 MB file; ct cancels
-            using var resp = await http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, ct);
+            // A 56 MB file on any connection: no limit on the whole download. ct cancels it, and a server that stays
+            // silent for UpdateDownload.IdleLimit ends it (before, the Install button then stayed disabled until restart).
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            ProgressText = "Connecting…";
+            using var connect = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            connect.CancelAfter(UpdateDownload.IdleLimit);
+            HttpResponseMessage answer;
+            try
+            {
+                answer = await http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, connect.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new IOException($"GitHub did not answer for {UpdateDownload.IdleLimit.TotalSeconds:0} seconds.");
+            }
+            connect.CancelAfter(Timeout.InfiniteTimeSpan);
+            using var resp = answer;
             resp.EnsureSuccessStatusCode();
             var total = resp.Content.Headers.ContentLength ?? asset.Size;
             await using var input = await resp.Content.ReadAsStreamAsync(ct);
             await using var output = File.Create(partial);
-            var buffer = new byte[81920];
-            long done = 0;
-            int n;
             var shown = DateTime.MinValue;
-            while ((n = await input.ReadAsync(buffer, ct)) > 0)
+            await UpdateDownload.CopyAsync(input, output, UpdateDownload.IdleLimit, done =>
             {
-                await output.WriteAsync(buffer.AsMemory(0, n), ct);
-                done += n;
-                if (DateTime.UtcNow - shown > TimeSpan.FromMilliseconds(200))
-                {
-                    shown = DateTime.UtcNow;
-                    ProgressText = total > 0 ? $"Downloading… {100.0 * done / total:0} % of {total / 1048576.0:0} MB" : $"Downloading… {done / 1048576.0:0} MB";
-                }
-            }
+                if (DateTime.UtcNow - shown <= TimeSpan.FromMilliseconds(200)) return;
+                shown = DateTime.UtcNow;
+                ProgressText = total > 0 ? $"Downloading… {100.0 * done / total:0} % of {total / 1048576.0:0} MB" : $"Downloading… {done / 1048576.0:0} MB";
+            }, ct);
         }
 
         ProgressText = "Checking the download…";
-        {
-            var expected = asset.Sha256;
-            await using var check = File.OpenRead(partial);
-            var actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(check, ct));
-            if (actual != expected)
-                throw new InvalidDataException("the file does not match GitHub's checksum, so it was not installed.");
-        }
+        if (!await MatchesAsync(partial, asset.Sha256, ct))
+            throw new InvalidDataException("the file does not match GitHub's checksum, so it was not installed.");
         File.Move(partial, target, overwrite: true);
         _host.Log.LogInformation("Update {File} downloaded and verified", asset.Name);
         return target;
@@ -270,6 +359,8 @@ public sealed partial class UpdateService : ObservableObject
             UseShellExecute = false,
             CreateNoWindow = true,
         });
+        // For the next start: it compares its version with this one (ReportLastInstall).
+        _host.Kv.Set(PendingInstall.Key, new PendingInstall(release.Version, log).Serialize());
         _host.Log.LogInformation("Installing update {Version}; Foretop closes now", release.Version);
         Application.Current.Shutdown();
     }

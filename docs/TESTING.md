@@ -12,7 +12,10 @@ has no game). Run this once on the PC you play on. It takes about three battles.
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 58 unit tests (parser, PR, scheduler, cache, offline fallback, history, diagnostics).
+- 341 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+  diagnostics, results, replays, game data, settings, database, updates) and 19 of the app layer in
+  `tests\Foretop.App.Tests` (update service, the Analytics battle table, replay headings, the start-failure log
+  entry). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on every push.
 
 ## On the gaming PC
 
@@ -46,6 +49,7 @@ Note the step, then send:
 Things most likely to differ on a real client, and what Foretop does about them:
 
 - **File in a version subfolder** (`replays\<version>\`): searched as well.
-- **Game started as administrator**: the path cannot be read; set the folder manually.
+- **Game started as administrator**: Foretop sees that it runs but cannot read its path; the folder then comes from
+  Settings or the known install folders, and the check says so.
 - **A client that never writes the file**: the check shows "No tempArenaInfo.json"
   during a battle; replays are then probably off.

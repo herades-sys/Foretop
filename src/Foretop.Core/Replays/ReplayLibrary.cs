@@ -70,6 +70,26 @@ public sealed class ReplayLibrary(Func<string?> gameRoot, ShipDataStore shipData
         catch (Exception ex) when (IsDecodingFailure(ex)) { throw new InvalidDataException("The replay could not be decoded: " + ex.Message, ex); }
     }
 
+    /// <summary>
+    /// The definitions for a replay, with failures of the game's own files told apart from failures of the replay:
+    /// <see cref="GameDataUnavailableException"/> means "try again later", never "this replay is bad".
+    /// </summary>
+    private (EntityDefs Defs, string? Note) GameDefsFor(GameFileSystem fs, ReplayFile file)
+    {
+        (EntityDefs Defs, string? Note) result;
+        try
+        {
+            result = DefsFor(fs, file);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException or GameDataUnavailableException))
+        {
+            throw new GameDataUnavailableException("The game's message definitions could not be read: " + ex.Message, ex);
+        }
+        if (result.Defs.Entity("Vehicle") is null || result.Defs.Entity("Avatar") is null)
+            throw new GameDataUnavailableException("The game's message definitions could not be read (ships or players are not defined in them).");
+        return result;
+    }
+
     /// <summary>Failures of a damaged, unsupported or foreign-version file (not I/O, not cancellation).</summary>
     private static bool IsDecodingFailure(Exception ex) =>
         ex is not (IOException or UnauthorizedAccessException or OperationCanceledException or InvalidDataException or OutOfMemoryException);
@@ -79,7 +99,7 @@ public sealed class ReplayLibrary(Func<string?> gameRoot, ShipDataStore shipData
         var file = await Task.Run(() => ReplayFile.Read(path), ct).ConfigureAwait(false);
         var result = await shipData.WithFileSystemAsync(fs =>
         {
-            var (defs, note) = DefsFor(fs, file);
+            var (defs, note) = GameDefsFor(fs, file);
             var data = ReplayParser.Parse(file, defs, note);
             return (data, Map(fs, data.MapSpace));
         }, ct).ConfigureAwait(false);
@@ -99,7 +119,7 @@ public sealed class ReplayLibrary(Func<string?> gameRoot, ShipDataStore shipData
         var file = await Task.Run(() => ReplayFile.Read(path), ct).ConfigureAwait(false);
         return await shipData.WithFileSystemAsync(fs =>
         {
-            var (defs, note) = DefsFor(fs, file);
+            var (defs, note) = GameDefsFor(fs, file);
             return ReplayParser.Parse(file, defs, note);
         }, ct).ConfigureAwait(false);
     }
@@ -127,7 +147,13 @@ public sealed class ReplayLibrary(Func<string?> gameRoot, ShipDataStore shipData
         if (GameFileSystem.Builds(fs.Root).Contains(build))
         {
             try { return (Cached(build, () => EntityDefs.Load(GameFileSystem.OpenBuild(fs.Root, build))), null); }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                // The replay's build is the one the game is installing right now: its definitions will be readable
+                // shortly. Reading the replay with the previous build's instead would give wrong facts for good.
+                if (fs.IsFallback && build == fs.NewestOnDisk)
+                    throw new GameDataUnavailableException($"The game is being updated: build {build} is not complete yet.", ex);
+            }
         }
         return (current, $"This replay was recorded with another game version (build {build}); its files are no longer installed, "
             + $"so it is read with the current version's (build {fs.Build}). Player names, events or positions may be missing.");

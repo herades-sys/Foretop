@@ -113,7 +113,8 @@
                         <ContentControl Content="{Binding SessionResults}" ContentTemplate="{StaticResource ResultBlock}" />
                         <ContentControl Grid.Column="2" Content="{Binding TodayResults}" ContentTemplate="{StaticResource ResultBlock}" />
                     </Grid>
-                    <DataGrid ItemsSource="{Binding OwnBattles}" Margin="-16,14,-16,-16" MouseDoubleClick="OnOwnBattleDoubleClick" x:Name="Own">
+                    <DataGrid ItemsSource="{Binding OwnBattles}" Margin="-16,14,-16,-16" MouseDoubleClick="OnOwnBattleDoubleClick" x:Name="Own"
+                              AutomationProperties.Name="Your results">
                         <DataGrid.RowStyle>
                             <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                 <Setter Property="ToolTip" Value="{Binding Tooltip}" />
@@ -213,7 +214,8 @@
                 <Border Style="{StaticResource Card}" Padding="0">
                     <StackPanel>
                         <TextBlock Text="RECENT BATTLES" Style="{StaticResource SectionLabel}" Margin="16,14,16,8" />
-                        <DataGrid ItemsSource="{Binding RecentBattles}" MouseDoubleClick="OnBattleDoubleClick" x:Name="Recent">
+                        <DataGrid ItemsSource="{Binding RecentBattles}" MouseDoubleClick="OnBattleDoubleClick" x:Name="Recent"
+                                  AutomationProperties.Name="Recent battles">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="DATE" Binding="{Binding WhenText}" SortMemberPath="When" Width="130" />
                                 <DataGridTextColumn Header="BATTLE" Binding="{Binding Type}" Width="120" />
@@ -235,7 +237,7 @@
                         <ItemsControl ItemsSource="{Binding FrequentPlayers}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource ListRowButton}"
+                                    <Button Style="{StaticResource ListRowButton}" AutomationProperties.Name="{Binding Name, TargetNullValue=''}"
                                             Command="{Binding DataContext.OpenPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}">
                                         <DockPanel LastChildFill="True">

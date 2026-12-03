@@ -4,6 +4,7 @@
     <Project Path="src/Foretop.Core/Foretop.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Foretop.App.Tests/Foretop.App.Tests.csproj" />
     <Project Path="tests/Foretop.Tests/Foretop.Tests.csproj" />
   </Folder>
 </Solution>

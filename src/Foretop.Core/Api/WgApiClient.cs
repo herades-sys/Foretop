@@ -307,13 +307,16 @@ public sealed class WgApiClient
 
             using var doc = ParseOrThrow(body, resp.StatusCode);
             var root = doc.RootElement;
-            var status = root.TryGetProperty("status", out var s) ? s.GetString() : null;
+            // Valid JSON of another shape (a proxy's error text, an array) is an unreadable answer, like broken JSON.
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new WgApiException(WgErrorKind.Transient, $"Unreadable response (HTTP {(int)resp.StatusCode})", (int)resp.StatusCode);
+            var status = root.TryGetProperty("status", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
             if (status != "ok")
             {
                 var err = root.TryGetProperty("error", out var e) ? e : default;
-                var code = err.ValueKind == JsonValueKind.Object && err.TryGetProperty("code", out var c) && c.TryGetInt32(out var ci) ? ci : 0;
-                var msg = err.ValueKind == JsonValueKind.Object && err.TryGetProperty("message", out var m) ? m.GetString() : null;
-                var field = err.ValueKind == JsonValueKind.Object && err.TryGetProperty("field", out var f) ? f.GetString() : null;
+                var code = err.ValueKind == JsonValueKind.Object && err.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var ci) ? ci : 0;
+                var msg = err.ValueKind == JsonValueKind.Object && err.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                var field = err.ValueKind == JsonValueKind.Object && err.TryGetProperty("field", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
                 _log.LogWarning("API error {Code} {Message} for {Url} ({Ms} ms)", code, msg, safeUrl, ms);
                 var error = WgApiException.FromApiError(code, msg, field);
                 if (error.Kind == WgErrorKind.Configuration) SetHealth(ApiHealth.Rejected);

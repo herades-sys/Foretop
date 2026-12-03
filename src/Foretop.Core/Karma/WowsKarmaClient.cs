@@ -88,7 +88,8 @@ public sealed class WowsKarmaClient(HttpClient http, ApiCache cache, ILogger<Wow
                 resp.EnsureSuccessStatusCode();
                 var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 var rows = JsonSerializer.Deserialize<List<KarmaDto>>(json, Json) ?? [];
-                var byId = rows.Where(r => r.Id > 0).GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First());
+                // "[null]" is valid JSON for this list: entries that are null are skipped.
+                var byId = rows.Where(r => r is not null && r.Id > 0).GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First());
                 foreach (var id in batch)
                 {
                     var key = id.ToString(System.Globalization.CultureInfo.InvariantCulture);

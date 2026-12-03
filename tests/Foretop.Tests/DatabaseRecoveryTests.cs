@@ -50,4 +50,86 @@ public class DatabaseRecoveryTests : IDisposable
         Assert.Equal("wal", File.ReadAllText(Path.Combine(archive, "x.db-wal")));
         Assert.Equal("main", File.ReadAllText(Path.Combine(archive, "x.db")));
     }
+
+    private static void Sql(string path, string sql)
+    {
+        using var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static long Number(string path, string sql)
+    {
+        using var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        return Convert.ToInt64(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    [Fact]
+    public void A_database_of_a_newer_Foretop_is_not_opened_and_not_touched()
+    {
+        var path = Path.Combine(_dir, "newer.db");
+        _ = new Database(path);
+        SqliteConnection.ClearAllPools();
+        Sql(path, $"PRAGMA user_version = {Database.SchemaVersion + 1};");
+
+        var ex = Assert.Throws<DatabaseTooNewException>(() => new Database(path));
+        SqliteConnection.ClearAllPools();
+
+        Assert.Equal(Database.SchemaVersion + 1, ex.Found);
+        Assert.Equal(Database.SchemaVersion, ex.Supported);
+        Assert.Contains("newer version", ex.Message);
+        Assert.Contains(path, ex.Message);
+        Assert.Equal(Database.SchemaVersion + 1, Number(path, "PRAGMA user_version;"));
+        Assert.Null(DatabaseRecovery.CheckFile(path)); // not damage: it must never be set aside as a broken file
+        Assert.False(Directory.Exists(Path.Combine(_dir, Database.BackupFolder)));
+    }
+
+    [Fact]
+    public void A_database_of_an_older_Foretop_is_copied_before_it_is_brought_up_to_date()
+    {
+        var path = Path.Combine(_dir, "older.db");
+        _ = new Database(path);
+        SqliteConnection.ClearAllPools();
+        // Back to the format before the newest step, with a row to recognise the copy by.
+        Sql(path, "INSERT INTO kv(key, value, updated_at) VALUES ('mine', 'kept', 1);");
+        Sql(path, $"ALTER TABLE battles DROP COLUMN others_removed; PRAGMA user_version = {Database.SchemaVersion - 1};");
+
+        var db = new Database(path);
+        SqliteConnection.ClearAllPools();
+
+        Assert.Null(db.MigrationBackupError);
+        Assert.NotNull(db.MigrationBackup);
+        Assert.StartsWith(Path.Combine(_dir, Database.BackupFolder), db.MigrationBackup);
+        Assert.Equal(Database.SchemaVersion - 1, Number(db.MigrationBackup!, "PRAGMA user_version;"));
+        Assert.Equal(1, Number(db.MigrationBackup!, "SELECT COUNT(*) FROM kv WHERE key = 'mine' AND value = 'kept';"));
+        Assert.Equal(Database.SchemaVersion, Number(path, "PRAGMA user_version;"));
+        Assert.Equal(1, Number(path, "SELECT COUNT(*) FROM kv WHERE key = 'mine';"));
+        Assert.Equal(0, Number(path, "SELECT COUNT(*) FROM battles WHERE others_removed <> 0;")); // the new column is there
+
+        // An ordinary start afterwards takes no further copy.
+        var again = new Database(path);
+        SqliteConnection.ClearAllPools();
+        Assert.Null(again.MigrationBackup);
+
+        // The copy holds other players' data: the privacy cleanup removes it after the retention time, not before.
+        Assert.Equal(0, PrivacyCleanup.Run(again, DateTimeOffset.UtcNow.AddDays(PrivacyCleanup.RetentionDays - 1)).DatabaseCopies);
+        Assert.True(File.Exists(db.MigrationBackup));
+        Assert.Equal(1, PrivacyCleanup.Run(again, DateTimeOffset.UtcNow.AddDays(PrivacyCleanup.RetentionDays + 1)).DatabaseCopies);
+        Assert.False(File.Exists(db.MigrationBackup));
+        SqliteConnection.ClearAllPools();
+    }
+
+    [Fact]
+    public void A_new_database_needs_no_copy()
+    {
+        var db = new Database(Path.Combine(_dir, "new.db"));
+        Assert.Null(db.MigrationBackup);
+        Assert.Null(db.MigrationBackupError);
+        Assert.False(Directory.Exists(Path.Combine(_dir, Database.BackupFolder)));
+    }
 }

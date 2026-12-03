@@ -6,7 +6,12 @@ using Microsoft.Win32;
 
 namespace Foretop.Core.Game;
 
-public sealed record GameProcessInfo(string ExePath, string? Root, DateTime StartTime);
+/// <param name="ExePath">Empty when the path cannot be read: the game runs as administrator and Foretop does not.</param>
+/// <param name="Root">The install folder the path leads to; null when it is unknown (see <paramref name="ExePath"/>).</param>
+public sealed record GameProcessInfo(string ExePath, string? Root, DateTime StartTime)
+{
+    public bool PathKnown => ExePath.Length > 0;
+}
 
 /// <summary>Finds the World of Warships install folder. Reads paths only; never touches the game process.</summary>
 [SupportedOSPlatform("windows")]
@@ -47,7 +52,18 @@ public static partial class GameLocator
                         continue;
                     }
                 }
-                catch (Win32Exception) { /* access denied: game elevated, app not */ }
+                catch (Win32Exception)
+                {
+                    // Access denied: the game runs as administrator and Foretop does not. Its path cannot be read, but
+                    // that it runs, and since when, can. The folder then comes from Settings or the known install
+                    // locations; without this the watcher said "Game is not running" whatever folder was set.
+                    try
+                    {
+                        result = (new GameProcessInfo("", null, p.StartTime), p);
+                        continue;
+                    }
+                    catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException) { }
+                }
                 catch (InvalidOperationException) { /* exited meanwhile */ }
             }
             p.Dispose();

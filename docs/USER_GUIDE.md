@@ -169,8 +169,9 @@ statistics at that moment.
   rosters again. Select two (Ctrl+click) to compare them. **YOUR PR** is your Personal Rating in that one battle:
   the wows-numbers formula on the battle's damage, kills and result, with the expected values of that day
   (calculated by Foretop, the same battle rating as in Analytics; a single battle varies a lot). It appears about
-  30 s after the battle, once Wargaming counts it ("…" until then). "—" when there is no own result (replays) or when
-  Wargaming counted several battles at once (a battle left early); hover the value for the reason.
+  30 s after the battle, once Wargaming counts it ("…" until then). "—" when there is no own result (replays), when
+  Wargaming counted several battles at once (a battle left early) or when the battle was not a Random battle (the
+  rating compares with averages of Random battles); hover the value for the reason.
 - **Statistics** summarises your recorded battles: ships, maps, battle types, enemy
   classes, team strength per battle and the players you meet most often.
 
@@ -324,8 +325,16 @@ bar. It opens the release notes with:
 
 - **Install and restart** (installed version): downloads the installer, checks it against GitHub's SHA-256,
   closes Foretop, installs the update with a progress bar and starts Foretop again. Settings and history stay.
+  **Cancel download** stops the download; it also stops by itself when GitHub sends nothing for 30 seconds. During a
+  battle Foretop asks before it closes; if you say no, the checked download is kept and **Install and restart** later
+  starts the installer without downloading again.
 - **Open download page** (portable version): download the new zip and replace `Foretop.exe`.
 - **Skip this version** hides the button until a newer one comes out; **Later** just closes the panel.
+
+If the installer did not install the update (cancelled, or stopped by Windows), Foretop says so at the next start: the
+update panel opens with the reason and the path of the installer's log. A check that fails (no connection, GitHub
+limiting requests) leaves an update that was already found in place, and Foretop asks again an hour later. The
+installer is checked against GitHub's checksum but is not code-signed, so Windows may show a SmartScreen warning.
 
 Downloaded installers are kept in `%LOCALAPPDATA%\Foretop\updates`, only the newest one: shortly after start and
 once a day Foretop removes the installers, install logs and unfinished downloads of older versions. The check only
@@ -372,7 +381,10 @@ Run **Settings → Run check** first; it names the problem in most cases.
 | Symptom | What to do |
 |---|---|
 | No battle appears | Replays enabled in the game? Game folder found? The check shows both. |
-| "Game is running, but Foretop may not read its path" | The game runs as administrator. Set the game folder manually, or run Foretop the same way. |
+| Check says the game runs "as administrator" | Foretop cannot read where the game is installed and uses the game folder from Settings or the usual install folders. If no battle appears, set the game folder in Settings. |
+| "Foretop could not start" | The message names the reason (most often the settings file or the database is in use by another program or another Foretop). Close that program and start again; details are in the newest `foretop-*.log`. |
+| "The settings file could not be read" on Live Battle | The file was damaged; Foretop kept it as `settings.json.broken-<time>` and started with default settings. Enter the application ID again in Settings. |
+| "written by a newer version of Foretop" | An older Foretop was started on newer data. Install the newer version again; a copy from before the change is in `archive\before-format-<n>\`. |
 | "No Wargaming application ID" / "rejected the application ID" | Enter or re-check the ID in Settings, then Test. |
 | Everyone shows "Not found" | The server region does not match where you play. |
 | "offline data" on rows | Wargaming's API was unreachable; you see the last cached statistics. |
@@ -400,12 +412,15 @@ your data. Everything it keeps stays on your PC in `%LOCALAPPDATA%\Foretop`:
 | Other players: names, statistics snapshots, battle rosters and their statistics, clan members and departures | **90 days** |
 | Logs | 30 days as files, then in monthly zips, deleted once the whole month is older than 90 days |
 | Ship data read from the game (`shipdata\`), ship icons (`icons\`), downloaded updates (`updates\`) | no personal data; only the newest installer is kept |
+| A copy of the database from before an update changed its format (`archive\before-format-<n>\`) | **90 days** |
 
 Other players' data is deleted automatically after 90 days (shortly after start and then once a day), so a player who
 deletes their Wargaming account also disappears from Foretop: the GDPR right to erasure. A recorded battle older than
 90 days keeps the battle (time, map, mode, your ship, your statistics) and shows *other players removed after 90 days
 (privacy)*; Battle History, a player's past encounters and *Players you meet most* then count only the last 90 days.
-Settings → **Privacy and stored data** says the same and shows what the last cleanup removed. One exception: a
+Settings → **Privacy and stored data** says the same and shows what the last cleanup removed. If the PC's clock is
+suddenly more than 30 days ahead of the last cleanup, the cleanup waits until the date is still the same 12 hours later,
+so a wrong clock cannot delete everything at once. One exception: a
 database Foretop could not read is moved to `archive\` and kept there so it can be recovered; delete it yourself if you
 don't need it.
 

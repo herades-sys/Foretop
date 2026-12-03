@@ -69,6 +69,20 @@ public class WowsKarmaTests
         Assert.Empty(result);
     }
 
+    [Theory]
+    [InlineData("[null]")]
+    [InlineData("null")]
+    [InlineData("{\"error\":\"maintenance\"}")]
+    [InlineData("\"maintenance\"")]
+    [InlineData("[{\"id\":\"x\"}]")]
+    public async Task An_answer_of_an_unexpected_form_gives_no_karma_and_no_error(string json)
+    {
+        var api = new FakeKarmaApi(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+        var client = new WowsKarmaClient(new HttpClient(api), new ApiCache(NewDb()));
+        var result = await client.GetAsync(Region.Eu, [500000001], CancellationToken.None);
+        Assert.Empty(result);
+    }
+
     [Fact]
     public async Task Site_down_falls_back_to_older_cached_karma()
     {

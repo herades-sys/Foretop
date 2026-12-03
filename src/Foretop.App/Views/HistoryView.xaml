@@ -32,7 +32,7 @@
 
         <Border Grid.Row="1" Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
             <DataGrid x:Name="Grid" ItemsSource="{Binding Battles}" SelectedItem="{Binding Selected}" SelectionMode="Extended"
-                      SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnDoubleClick">
+                      SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnDoubleClick" AutomationProperties.Name="Battle history">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="DATE" Binding="{Binding WhenText}" SortMemberPath="When" Width="130" />
                     <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="120" />

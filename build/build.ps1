@@ -36,6 +36,7 @@ New-Item -ItemType Directory -Force $dist, "$out\publish" | Out-Null
 
 if (-not $SkipTests) {
     Step 'Tests' { dotnet test "$repo\tests\Foretop.Tests" -c Release --nologo -v q }
+    Step 'App tests' { dotnet test "$repo\tests\Foretop.App.Tests" -c Release --nologo -v q }
 }
 
 Step 'Publish (self-contained, single file)' {

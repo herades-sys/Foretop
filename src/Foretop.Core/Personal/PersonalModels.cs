@@ -75,6 +75,9 @@ public sealed record PersonalExtras
     /// <summary>Why <see cref="ShipDelta"/> is missing for good ("several battles counted at once", …).</summary>
     public string? ShipDeltaNote { get; init; }
 
+    /// <summary>A doubt about the result itself: set when it could belong to another battle that was open at the same time.</summary>
+    public string? ResultNote { get; init; }
+
     public ReplayBattleFacts? Replay { get; init; }
     /// <summary>Why <see cref="Replay"/> is missing for good ("no replay found", "replay data did not match", …).</summary>
     public string? ReplayNote { get; init; }

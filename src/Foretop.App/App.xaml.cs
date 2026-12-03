@@ -10,6 +10,11 @@ public partial class App : Application
     private AppHost? _host;
     private Services.SingleInstance? _single;
 
+    /// <summary>True once the main window has been shown. Until then an error ends the app instead of leaving it
+    /// running without a window.</summary>
+    private bool _windowShown;
+    private bool _startupFailed;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -21,6 +26,14 @@ public partial class App : Application
             return;
         }
         DispatcherUnhandledException += OnUnhandled;
+        try { Start(e); }
+        catch (Exception ex) when (!_windowShown) { FailStartup(ex); }
+    }
+
+    /// <summary>Everything from the command line to the first window. An error in here ends the app
+    /// (<see cref="FailStartup"/>): there is no window yet to carry on with.</summary>
+    private void Start(StartupEventArgs e)
+    {
         // --anonymize: hide player names and clan tags (for published screenshots)
         Services.Anonymizer.Enabled = e.Args.Contains("--anonymize");
         var dataAt = Array.IndexOf(e.Args, "--data-dir");
@@ -87,7 +100,8 @@ public partial class App : Application
             {
                 if (started) return;
                 started = true;
-                ContinueStartup(e.Args, splash, startupShot);
+                try { ContinueStartup(e.Args, splash, startupShot); }
+                catch (Exception ex) when (!_windowShown) { FailStartup(ex); }
             };
             splash.Show();
         }
@@ -111,7 +125,11 @@ public partial class App : Application
             var started = System.Diagnostics.Process.GetCurrentProcess().StartTime;
             _host.Log.LogInformation("Window rendered {Ms} ms after process start", (int)(DateTime.Now - started).TotalMilliseconds);
         };
-        if (splash is null) window.Show();
+        if (splash is null)
+        {
+            window.Show();
+            _windowShown = true;
+        }
 
         // Own battle results; not in development snapshot runs, which may run beside the real instance.
         if (!args.Contains("--snapshot"))
@@ -170,11 +188,16 @@ public partial class App : Application
                 catch (Exception ex) { host.Log.LogWarning(ex, "Cache maintenance failed"); }
                 try
                 {
-                    var p = Core.Data.PrivacyCleanup.Run(host.Database, logArchiveDir: System.IO.Path.Combine(Services.AppPaths.ArchiveDir, "logs"));
-                    host.LastPrivacyCleanup = p;
-                    host.Log.LogInformation(
-                        "Privacy cleanup: other players removed from {Battles} battles; {Snapshots} snapshots, {Accounts} accounts, {Members} clan members, {Clans} clans, {Logs} log archives deleted",
-                        p.BattlesCleared, p.Snapshots, p.Accounts, p.ClanMembers, p.Clans, p.LogArchives);
+                    var p = Core.Data.PrivacyCleanup.RunIfClockPlausible(host.Database, out var waiting,
+                        logArchiveDir: System.IO.Path.Combine(Services.AppPaths.ArchiveDir, "logs"));
+                    if (p is null) host.Log.LogWarning("Privacy cleanup waits: {Reason}", waiting);
+                    else
+                    {
+                        host.LastPrivacyCleanup = p;
+                        host.Log.LogInformation(
+                            "Privacy cleanup: other players removed from {Battles} battles; {Snapshots} snapshots, {Accounts} accounts, {Members} clan members, {Clans} clans, {Logs} log archives, {Copies} database copies deleted",
+                            p.BattlesCleared, p.Snapshots, p.Accounts, p.ClanMembers, p.Clans, p.LogArchives, p.DatabaseCopies);
+                    }
                 }
                 catch (Exception ex) { host.Log.LogWarning(ex, "Privacy cleanup failed"); }
                 try
@@ -194,7 +217,16 @@ public partial class App : Application
         if (splash is null) HandleDevArgs(args, shell, window);
         else splash.Run(() =>
         {
-            window.Show();
+            try
+            {
+                window.Show();
+                _windowShown = true;
+            }
+            catch (Exception ex)
+            {
+                FailStartup(ex);
+                return;
+            }
             window.Activate();
             HandleDevArgs(args, shell, window);
         }, startupShot);
@@ -552,8 +584,39 @@ public partial class App : Application
         w.Activate();
     }
 
+    /// <summary>
+    /// Startup could not finish. The reason is written to the log before anything else (the logger may not exist yet,
+    /// and its background writer would not get to it), shown with the place of the log, and the app ends with exit
+    /// code 1, which also frees the single-instance lock. Without this the process stayed alive without a window and
+    /// every later start only signalled it and exited.
+    /// </summary>
+    private void FailStartup(Exception ex)
+    {
+        if (_startupFailed) return;
+        _startupFailed = true;
+        var log = Services.FileLoggerProvider.WriteNow(Services.AppPaths.LogDir, LogLevel.Critical, "Foretop",
+            "Startup failed (Foretop " + Services.AppInfo.Version + ")", ex);
+        MessageBox.Show("Foretop could not start.\n\n" + ex.Message + "\n\n"
+                        + (log is not null ? "Details are in the log:\n" + log
+                            : "The details could not be written to the log folder:\n" + Services.AppPaths.LogDir),
+            "Foretop", MessageBoxButton.OK, MessageBoxImage.Error);
+        Shutdown(1);
+    }
+
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        if (_startupFailed)
+        {
+            e.Handled = true;
+            return;
+        }
+        // Before the first window, with nothing on screen (no startup screen either), there is nothing to carry on with.
+        if (!_windowShown && !Windows.OfType<Window>().Any(w => w.IsVisible))
+        {
+            e.Handled = true;
+            FailStartup(e.Exception);
+            return;
+        }
         _host?.Log.LogError(e.Exception, "Unhandled UI exception");
         MessageBox.Show("Something went wrong: " + e.Exception.Message + "\n\nDetails are in the log.", "Foretop",
             MessageBoxButton.OK, MessageBoxImage.Error);

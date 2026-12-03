@@ -176,7 +176,7 @@ public sealed partial class ShellViewModel : ObservableObject
         IsSidebarCollapsed = !IsSidebarCollapsed;
         var s = _host.Settings.Clone();
         s.SidebarCollapsed = IsSidebarCollapsed;
-        try { _host.Settings.Save(s); } catch (System.IO.IOException) { } // keeps working for this run
+        _host.Settings.TrySave(s); // keeps working for this run when the file cannot be written
     }
 
     [ObservableProperty]

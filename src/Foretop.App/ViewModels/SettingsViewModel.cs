@@ -149,6 +149,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             p.ClanMembers > 0 ? $"{p.ClanMembers:N0} clan members" : null,
             p.Clans > 0 ? $"{p.Clans:N0} clans" : null,
             p.LogArchives > 0 ? $"{p.LogArchives:N0} old log archives" : null,
+            p.DatabaseCopies > 0 ? $"{p.DatabaseCopies:N0} old database cop{(p.DatabaseCopies == 1 ? "y" : "ies")}" : null,
         }.Where(s => s is not null).ToList();
         return parts.Count == 0 ? null : "deleted " + string.Join(", ", parts);
     }

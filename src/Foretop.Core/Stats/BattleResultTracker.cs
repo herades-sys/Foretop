@@ -4,6 +4,7 @@ using Foretop.Core.Data;
 using Foretop.Core.Game;
 using Foretop.Core.Settings;
 using Microsoft.Extensions.Logging;
+using ShipTotals = System.Collections.Generic.Dictionary<(string Mode, long ShipId), Foretop.Core.Personal.ShipCombatTotals>;
 
 namespace Foretop.Core.Stats;
 
@@ -148,7 +149,8 @@ public sealed class BattleResultTracker
         }
 
         var stats = await FetchAsync(region, accountId.Value, retries: 3).ConfigureAwait(false);
-        if (stats is not null) ApplyTotals(region, accountId.Value, stats, later);
+        if (stats is not null)
+            ApplyTotals(region, accountId.Value, stats, later, await FetchOverlapShipsAsync(region, accountId.Value, stats).ConfigureAwait(false));
         var baseline = ResultModes.Pick(stats, mode);
         var ship = ShipLookup?.Invoke(self.ShipId);
         var extras = new Personal.PersonalExtras
@@ -233,9 +235,10 @@ public sealed class BattleResultTracker
         // covers reading the open rows again and applying the totals; counted battles are completed afterwards.
         var waiting = _store.AllOpen().Where(r => r.EndedAt is not null).Select(r => (r.Region, r.AccountId)).Distinct().ToList();
         if (waiting.Count == 0) return false;
-        var fetched = new List<(Region Region, long AccountId, AccountStatisticsDto Stats)>();
+        var fetched = new List<(Region Region, long AccountId, AccountStatisticsDto Stats, ShipTotals Ships)>();
         foreach (var (region, account) in waiting)
-            if (await FetchAsync(region, account, retries: 0).ConfigureAwait(false) is { } stats) fetched.Add((region, account, stats));
+            if (await FetchAsync(region, account, retries: 0).ConfigureAwait(false) is { } stats)
+                fetched.Add((region, account, stats, await FetchOverlapShipsAsync(region, account, stats).ConfigureAwait(false)));
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         var changed = false;
@@ -243,8 +246,8 @@ public sealed class BattleResultTracker
         bool stillOpen;
         try
         {
-            foreach (var (region, account, stats) in fetched)
-                changed |= ApplyTotals(region, account, stats, later);
+            foreach (var (region, account, stats, ships) in fetched)
+                changed |= ApplyTotals(region, account, stats, later, ships);
             stillOpen = _store.AllOpen().Any(r => r.EndedAt is not null);
         }
         finally
@@ -259,8 +262,9 @@ public sealed class BattleResultTracker
 
     /// <summary>Runs <see cref="ResultMath.Apply"/> for each mode with open battles of this account. Call under the lock.</summary>
     /// <param name="later">Receives the battles counted now that still need the API (ship difference, battle rating).</param>
+    /// <param name="ships">Current ship totals for telling overlapping battles apart (<see cref="FetchOverlapShipsAsync"/>).</param>
     /// <returns>True when a battle's status changed (counted, combined, merged…).</returns>
-    private bool ApplyTotals(Region region, long accountId, AccountStatisticsDto stats, List<BattleResult> later)
+    private bool ApplyTotals(Region region, long accountId, AccountStatisticsDto stats, List<BattleResult> later, ShipTotals ships)
     {
         if (StatTotals.From(stats.Pvp) is { } pvp) _snapshots.AddIfChanged(region, accountId, pvp);
         var now = DateTimeOffset.UtcNow;
@@ -270,7 +274,10 @@ public sealed class BattleResultTracker
         {
             if (ResultModes.Pick(stats, mode.Key) is not { } totals) continue;
             var before = mode.GroupBy(x => x.BattleKey).ToDictionary(g => g.Key, g => g.First().Status);
-            foreach (var applied in ResultMath.Apply(mode.ToList(), totals, now))
+            int? ShipGain(BattleResult row) =>
+                row.Extras?.ShipBaseline is { } atStart && ships.TryGetValue((row.Mode, row.ShipId), out var current)
+                    ? current.Battles - atStart.Battles : null;
+            foreach (var applied in ResultMath.Apply(mode.ToList(), totals, now, ShipGain))
             {
                 if (!before.TryGetValue(applied.BattleKey, out var was) || was != applied.Status) changed = true;
                 var r = applied;
@@ -294,7 +301,28 @@ public sealed class BattleResultTracker
     }
 
     private bool NeedsCompletion(BattleResult r) =>
-        r.Extras is { ShipBaseline: not null, ShipDelta: null } || (r.Result is { Battles: 1 } && Expected is not null);
+        r.Extras is { ShipBaseline: not null, ShipDelta: null }
+        || (r.Result is { Battles: 1 } && Expected is not null && PersonalRating.AppliesTo(r.Mode));
+
+    /// <summary>
+    /// Ship totals by (mode, ship). Only fetched when one battle was counted while several ended battles of that mode
+    /// are open: then the ship that gained a battle tells which of them it was (<see cref="ResultMath.Apply"/>). Empty
+    /// otherwise, which is nearly always. Calls the API.
+    /// </summary>
+    private async Task<ShipTotals> FetchOverlapShipsAsync(Region region, long accountId, AccountStatisticsDto stats)
+    {
+        var ships = new ShipTotals();
+        foreach (var mode in _store.Open(region, accountId).GroupBy(r => r.Mode))
+        {
+            if (ResultModes.Pick(stats, mode.Key) is not { } totals) continue;
+            if (ResultMath.Overlapping(mode.ToList(), totals) is not { } ended) continue;
+            _log.LogInformation("Battle result: one battle counted with {Count} open ({Mode}); asking which ship gained it", ended.Count, mode.Key);
+            foreach (var shipId in ended.Select(r => r.ShipId).Distinct())
+                if (await FetchShipAsync(region, accountId, shipId, mode.Key).ConfigureAwait(false) is { } t)
+                    ships[(mode.Key, shipId)] = t;
+        }
+        return ships;
+    }
 
     /// <summary>
     /// Completes battles counted under the lock with what needs the API, without holding the lock: the calls can be
@@ -343,7 +371,7 @@ public sealed class BattleResultTracker
                 _ => x with { ShipDeltaNote = $"the ship's totals changed by {delta.Battles} battles" },
             };
         }
-        if (r.Result is { Battles: 1 } one && Expected is not null)
+        if (r.Result is { Battles: 1 } one && Expected is not null && PersonalRating.AppliesTo(r.Mode))
         {
             try
             {

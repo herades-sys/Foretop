@@ -68,10 +68,10 @@
                 <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" Margin="0,0,0,6" />
                 <WrapPanel Margin="0,0,0,4">
                     <TextBlock Text="Sort by" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,4" />
-                    <ComboBox ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" Width="170" Margin="0,0,10,4" />
+                    <ComboBox ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" Width="170" Margin="0,0,10,4" AutomationProperties.Name="Sort by" />
                     <TextBlock Text="Ranked from" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,4"
                                ToolTip="Ships with fewer battles are not ranked (the toolbar's minimum applies too, the higher one counts)" />
-                    <ComboBox ItemsSource="{Binding RankMins}" SelectedItem="{Binding RankMin}" Width="100" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding RankMins}" SelectedItem="{Binding RankMin}" Width="100" Margin="0,0,0,4" AutomationProperties.Name="Ranked from" />
                 </WrapPanel>
                 <ContentControl Content="{Binding Local}" ContentTemplate="{StaticResource ChartFilterBar}" />
                 <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" />
@@ -85,10 +85,10 @@
                 <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" Margin="0,0,0,6" />
                 <WrapPanel Margin="0,0,0,4">
                     <TextBlock Text="Per" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,4" />
-                    <ComboBox ItemsSource="{Binding GroupOptions}" SelectedItem="{Binding GroupBy}" Width="80" Margin="0,0,8,4" />
-                    <ComboBox ItemsSource="{Binding Orders}" SelectedItem="{Binding Order}" Width="120" Margin="0,0,8,4" />
+                    <ComboBox ItemsSource="{Binding GroupOptions}" SelectedItem="{Binding GroupBy}" Width="80" Margin="0,0,8,4" AutomationProperties.Name="Per" />
+                    <ComboBox ItemsSource="{Binding Orders}" SelectedItem="{Binding Order}" Width="120" Margin="0,0,8,4" AutomationProperties.Name="Order" />
                     <TextBlock Text="Min." Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,4" />
-                    <ComboBox ItemsSource="{Binding Mins}" SelectedItem="{Binding Min}" Width="100" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding Mins}" SelectedItem="{Binding Min}" Width="100" Margin="0,0,0,4" AutomationProperties.Name="Min. battles" />
                 </WrapPanel>
                 <ContentControl Content="{Binding Local}" ContentTemplate="{StaticResource ChartFilterBar}" />
                 <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" />
@@ -193,23 +193,25 @@
                     <WrapPanel Margin="0,2,0,0">
                         <TextBlock Text="Min. battles" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4"
                                    ToolTip="Per ship: ships with fewer battles in the selection are left out everywhere" />
-                        <ComboBox ItemsSource="{Binding MinBattlesOptions}" SelectedItem="{Binding MinBattles}" Width="96" Margin="0,0,4,4" />
+                        <ComboBox ItemsSource="{Binding MinBattlesOptions}" SelectedItem="{Binding MinBattles}" Width="96" Margin="0,0,4,4" AutomationProperties.Name="Min. battles" />
                         <TextBox Text="{Binding CustomMinBattles, UpdateSourceTrigger=PropertyChanged}" Width="52" Margin="0,0,4,4"
+                                 AutomationProperties.Name="Custom minimum number of battles"
                                  Visibility="{Binding IsCustomMin, Converter={StaticResource BoolVis}}" />
                         <TextBlock Text="Period" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,6,4" />
                         <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding Period}" Width="130" Margin="0,0,4,4" IsEnabled="{Binding IsRecorded}"
+                                  AutomationProperties.Name="Period"
                                   ToolTip="Recorded battles only: the account totals have no dates" ToolTipService.ShowOnDisabled="True" />
                         <StackPanel Orientation="Horizontal" Margin="0,0,4,4" Visibility="{Binding IsCustomPeriod, Converter={StaticResource BoolVis}}" IsEnabled="{Binding IsRecorded}">
-                            <TextBox Text="{Binding CustomFromText, UpdateSourceTrigger=LostFocus}" Width="86" />
+                            <TextBox Text="{Binding CustomFromText, UpdateSourceTrigger=LostFocus}" Width="86" AutomationProperties.Name="Period from" />
                             <TextBlock Text="–" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0" />
-                            <TextBox Text="{Binding CustomToText, UpdateSourceTrigger=LostFocus}" Width="86" />
+                            <TextBox Text="{Binding CustomToText, UpdateSourceTrigger=LostFocus}" Width="86" AutomationProperties.Name="Period to" />
                         </StackPanel>
                         <TextBlock Text="Class" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,6,4" />
                         <ItemsControl ItemsSource="{Binding ClassChips}" ItemTemplate="{StaticResource ChipTemplate}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         </ItemsControl>
                         <TextBlock Text="Nation" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,6,4" />
-                        <ComboBox ItemsSource="{Binding Nations}" SelectedItem="{Binding Nation}" Width="130" Margin="0,0,4,4" />
+                        <ComboBox ItemsSource="{Binding Nations}" SelectedItem="{Binding Nation}" Width="130" Margin="0,0,4,4" AutomationProperties.Name="Nation" />
                         <TextBlock Text="Ships" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,6,4" />
                         <Grid Margin="0,0,4,4">
                             <ToggleButton x:Name="ShipPickerButton" Style="{StaticResource Chip}" Content="{Binding ShipButtonText}" IsChecked="{Binding IsShipPickerOpen}" MinWidth="90"
@@ -220,7 +222,7 @@
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearShipsCommand}" Padding="8,1" Margin="6,0,0,0" />
-                                            <TextBox Text="{Binding ShipSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search" />
+                                            <TextBox Text="{Binding ShipSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search" AutomationProperties.Name="Search" />
                                         </DockPanel>
                                         <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
                                             <ItemsControl ItemsSource="{Binding ShipPicks}">
@@ -239,6 +241,7 @@
                         </Grid>
                         <TextBlock Text="Type" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,6,4" />
                         <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Width="130" Margin="0,0,10,4" IsEnabled="{Binding IsRecorded}"
+                                  AutomationProperties.Name="Type"
                                   ToolTip="Recorded battles only: the account totals are Random battles" ToolTipService.ShowOnDisabled="True" />
                         <Button Content="Clear filters" Command="{Binding ClearAllCommand}" Padding="10,2" Margin="0,0,0,4" />
                     </WrapPanel>
@@ -252,7 +255,7 @@
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Text}" FontSize="11.5" VerticalAlignment="Center" />
                                             <Button Content="✕" Command="{Binding Remove}" Padding="4,0" Margin="4,0,0,0" FontSize="10" Background="Transparent"
-                                                    BorderThickness="0" ToolTip="Remove this filter" />
+                                                    BorderThickness="0" ToolTip="Remove this filter" AutomationProperties.Name="Remove this filter" />
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -369,13 +372,15 @@
                     <StackPanel>
                         <WrapPanel Margin="0,0,0,8">
                             <TextBlock Text="Search" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="180" Margin="0,0,8,0" ToolTip="Part of a ship or map name" />
-                            <ComboBox ItemsSource="{Binding ShipNames}" SelectedItem="{Binding TableShip}" Width="170" Margin="0,0,8,0" />
-                            <ComboBox ItemsSource="{Binding ResultOptions}" SelectedItem="{Binding TableResult}" Width="120" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="180" Margin="0,0,8,0" ToolTip="Part of a ship or map name"
+                                     AutomationProperties.Name="Search" />
+                            <ComboBox ItemsSource="{Binding ShipNames}" SelectedItem="{Binding TableShip}" Width="170" Margin="0,0,8,0" AutomationProperties.Name="Ship" />
+                            <ComboBox ItemsSource="{Binding ResultOptions}" SelectedItem="{Binding TableResult}" Width="120" Margin="0,0,8,0" AutomationProperties.Name="Result" />
                             <Button Content="Export CSV" Command="{Binding ExportCsvCommand}" ToolTip="Save the battles in the table as a CSV file" />
                             <TextBlock Text="{Binding TableText}" Style="{StaticResource Dim}" FontSize="11" VerticalAlignment="Center" Margin="12,0,0,0" />
                         </WrapPanel>
                         <DataGrid x:Name="History" ItemsSource="{Binding Rows}" MaxHeight="420" MouseDoubleClick="OnHistoryDoubleClick"
+                                  AutomationProperties.Name="Battle history"
                                   ToolTip="Double-click a battle to open it">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="DATE" Binding="{Binding WhenText}" SortMemberPath="When" Width="120" />
@@ -414,9 +419,9 @@
                 <Expander Style="{StaticResource Section}" Header="Compare periods" Visibility="{Binding IsRecordedSource, Converter={StaticResource BoolVis}}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <ComboBox ItemsSource="{Binding CompareOptions}" SelectedItem="{Binding CompareA}" Width="150" />
+                            <ComboBox ItemsSource="{Binding CompareOptions}" SelectedItem="{Binding CompareA}" Width="150" AutomationProperties.Name="First period" />
                             <TextBlock Text="vs" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="10,0" />
-                            <ComboBox ItemsSource="{Binding CompareOptions}" SelectedItem="{Binding CompareB}" Width="150" />
+                            <ComboBox ItemsSource="{Binding CompareOptions}" SelectedItem="{Binding CompareB}" Width="150" AutomationProperties.Name="Second period" />
                         </StackPanel>
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>
@@ -461,7 +466,8 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel DataContext="{Binding DamagePerShip}">
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MetricPanelHead}" />
-                            <DataGrid ItemsSource="{Binding Rows}" MaxHeight="280" Margin="0,8,0,0" Visibility="{Binding Rows.Count, Converter={x:Static views:NonZeroToVisible.Instance}}">
+                            <DataGrid ItemsSource="{Binding Rows}" MaxHeight="280" Margin="0,8,0,0" Visibility="{Binding Rows.Count, Converter={x:Static views:NonZeroToVisible.Instance}}"
+                                      AutomationProperties.Name="Average damage per ship">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="SHIP / GROUP" Binding="{Binding Label}" Width="*" MinWidth="120" />
                                     <DataGridTextColumn Header="TIER" Binding="{Binding TierText}" SortMemberPath="Tier" Width="46" />
@@ -479,7 +485,8 @@
                         </StackPanel>
                         <StackPanel Grid.Column="2" DataContext="{Binding WinRatePerShip}">
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource MetricPanelHead}" />
-                            <DataGrid ItemsSource="{Binding Rows}" MaxHeight="280" Margin="0,8,0,0" Visibility="{Binding Rows.Count, Converter={x:Static views:NonZeroToVisible.Instance}}">
+                            <DataGrid ItemsSource="{Binding Rows}" MaxHeight="280" Margin="0,8,0,0" Visibility="{Binding Rows.Count, Converter={x:Static views:NonZeroToVisible.Instance}}"
+                                      AutomationProperties.Name="Win rate per ship">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="SHIP / GROUP" Binding="{Binding Label}" Width="*" MinWidth="120" />
                                     <DataGridTextColumn Header="TIER" Binding="{Binding TierText}" SortMemberPath="Tier" Width="46" />
@@ -538,14 +545,14 @@
                             <StackPanel Grid.Column="2">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                     <TextBlock Text="Chart" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <ComboBox ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" Width="150" />
+                                    <ComboBox ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" Width="150" AutomationProperties.Name="Chart" />
                                 </StackPanel>
                                 <charts:BarChart Items="{Binding Bars}" LabelWidth="170" />
                             </StackPanel>
                         </Grid>
                         <DataGrid ItemsSource="{Binding Rows}" MaxHeight="320" Margin="0,10,0,0" RowStyle="{StaticResource HighlightRow}"
                                   Visibility="{Binding Rows.Count, Converter={x:Static views:NonZeroToVisible.Instance}}"
-                                  >
+                                  AutomationProperties.Name="Ship comparison">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="SHIP" Binding="{Binding Label}" Width="*" MinWidth="140" />
                                 <DataGridTextColumn Header="TIER" Binding="{Binding TierText}" SortMemberPath="Tier" Width="44" />
@@ -570,6 +577,7 @@
                         <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6" />
                         <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Dim}" Visibility="{Binding EmptyText, Converter={StaticResource NullVis}}" />
                         <DataGrid x:Name="TierGrid" ItemsSource="{Binding Rows}" MaxHeight="400" RowStyle="{StaticResource HighlightRow}" Cursor="Hand"
+                                  AutomationProperties.Name="Tier performance"
                                   PreviewMouseLeftButtonUp="OnTierRowClick" ToolTip="Click a tier to filter everything by it"
                                   Visibility="{Binding EmptyText, Converter={StaticResource InvNullVis}}">
                             <DataGrid.Columns>
@@ -587,7 +595,7 @@
                         </DataGrid>
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,6" Visibility="{Binding EmptyText, Converter={StaticResource InvNullVis}}">
                             <TextBlock Text="Across tiers" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <ComboBox ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" Width="150" />
+                            <ComboBox ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric}" Width="150" AutomationProperties.Name="Across tiers" />
                         </StackPanel>
                         <charts:BarChart Items="{Binding Bars}" LabelWidth="90" Visibility="{Binding EmptyText, Converter={StaticResource InvNullVis}}" />
                     </StackPanel>
@@ -611,7 +619,7 @@
                         <ContentControl Content="{Binding A}" ContentTemplate="{StaticResource TierGroupRow}" />
                         <ContentControl Content="{Binding B}" ContentTemplate="{StaticResource TierGroupRow}" />
                         <StackPanel Orientation="Horizontal">
-                            <CheckBox IsChecked="{Binding UseC}" VerticalAlignment="Center" Margin="0,0,6,4" ToolTip="Add a third group" />
+                            <CheckBox IsChecked="{Binding UseC}" VerticalAlignment="Center" Margin="0,0,6,4" ToolTip="Add a third group" AutomationProperties.Name="Add a third group" />
                             <ContentControl Content="{Binding C}" ContentTemplate="{StaticResource TierGroupRow}" IsEnabled="{Binding UseC}" />
                         </StackPanel>
                         <ContentControl Content="{Binding Local}" ContentTemplate="{StaticResource ChartFilterBar}" Margin="0,4,0,0" />
@@ -667,7 +675,7 @@
                             </ItemsControl>
                             <Button Content="VIII vs X" Command="{Binding CompareCommand}" CommandParameter="VIII vs X" Padding="8,1" Margin="8,0,4,4" />
                             <Button Content="All / VI+ / VIII+" Command="{Binding CompareCommand}" CommandParameter="Bands" Padding="8,1" Margin="0,0,4,4" />
-                            <ComboBox ItemsSource="{Binding Windows}" SelectedItem="{Binding Window}" Width="190" Margin="8,0,0,4" />
+                            <ComboBox ItemsSource="{Binding Windows}" SelectedItem="{Binding Window}" Width="190" Margin="8,0,0,4" AutomationProperties.Name="Overall or rolling" />
                         </WrapPanel>
                         <ContentControl Content="{Binding Local}" ContentTemplate="{StaticResource ChartFilterBar}" />
                         <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Dim}" TextWrapping="Wrap" Visibility="{Binding EmptyText, Converter={StaticResource NullVis}}" />

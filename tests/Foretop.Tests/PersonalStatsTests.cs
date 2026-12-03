@@ -82,6 +82,28 @@ public class PersonalStatsTests
         Assert.Equal(1, PeriodStats.Of([one, B('W', 1, 0, true)]).PrBattles); // a battle without stored values is left out
     }
 
+    [Theory]
+    [InlineData("pve")]
+    [InlineData("rank_solo")]
+    public void A_rating_stored_for_another_battle_type_is_neither_shown_nor_summed(string mode)
+    {
+        // Earlier versions rated Co-op and Ranked battles against Random averages. The stored values stay; they are not used.
+        double[] e = [50_000, 0.8, 50];
+        var random = B('L', 25_000, 0, false, expected: e);
+        var other = B('W', 150_000, 4, true, expected: e, mode: mode) with { Extras = new PersonalExtras { RatingExpected = e, Rating = 4321 } };
+
+        Assert.Null(other.Rating);
+        Assert.Equal(4321, other.Extras.Rating); // still stored
+        var period = PeriodStats.Of([random, other]);
+        Assert.Equal(1, period.PrBattles);
+        Assert.Equal(PeriodStats.Of([random]).Pr, period.Pr);
+        Assert.Equal(2, period.Battles); // the battle itself still counts everywhere else
+
+        var meta = new ShipMeta(100, "Ship", 8, "Battleship", null);
+        Assert.Equal(PrParts.None, AnalyticsRecord.FromBattle(other, meta).Pr);
+        Assert.NotEqual(PrParts.None, AnalyticsRecord.FromBattle(random, meta).Pr);
+    }
+
     [Fact]
     public void Query_filters_then_takes_the_newest()
     {

@@ -155,7 +155,7 @@ public static class ReplayParser
                     case Position when size >= 45:
                     {
                         var id = BitConverter.ToInt32(payload);
-                        Add(tracks, id, new TrackPoint(t, BitConverter.ToSingle(payload[8..]), BitConverter.ToSingle(payload[16..]), BitConverter.ToSingle(payload[32..])));
+                        AddPoint(tracks, id, new TrackPoint(t, BitConverter.ToSingle(payload[8..]), BitConverter.ToSingle(payload[16..]), BitConverter.ToSingle(payload[32..])));
                         break;
                     }
 
@@ -165,7 +165,7 @@ public static class ReplayParser
                         var other = BitConverter.ToInt32(payload[4..]);
                         float x = BitConverter.ToSingle(payload[8..]), z = BitConverter.ToSingle(payload[16..]);
                         if (other != 0 || (x == 0 && z == 0)) break;
-                        Add(tracks, id, new TrackPoint(t, x, z, BitConverter.ToSingle(payload[20..])));
+                        AddPoint(tracks, id, new TrackPoint(t, x, z, BitConverter.ToSingle(payload[20..])));
                         break;
                     }
 
@@ -289,6 +289,15 @@ public static class ReplayParser
     {
         if (!map.TryGetValue(id, out var list)) map[id] = list = [];
         list.Add(value);
+    }
+
+    /// <summary>
+    /// A track point from a damaged file can hold values that are not numbers (NaN, infinite). They are left out: the
+    /// minimap cannot place them, and they would spoil the time order of the track and every position between points.
+    /// </summary>
+    private static void AddPoint(Dictionary<int, List<TrackPoint>> tracks, int id, TrackPoint p)
+    {
+        if (float.IsFinite(p.T) && float.IsFinite(p.X) && float.IsFinite(p.Z) && float.IsFinite(p.Yaw)) Add(tracks, id, p);
     }
 
     /// <summary>Entity-create state: a count, then (property index, value) pairs. Stops quietly at a type it cannot read.</summary>
