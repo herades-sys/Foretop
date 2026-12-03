@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Foretop.App.Services;
 using Foretop.Core.Updates;
 
@@ -96,6 +97,99 @@ public class UpdateServiceTests(AppFixture app)
 
         Assert.Null(updates.InstallNote);
         Assert.Equal("", app.Host.Kv.Get(PendingInstall.Key)?.Value);
+    });
+
+    /// <summary>
+    /// A release 99.0.0 as a development feed whose files are local: an installer (bytes only; it is never run here)
+    /// and, when <paramref name="signer"/> is given, the signature file made with that key.
+    /// </summary>
+    private string SignedFeed(ECDsa? signer, out byte[] installer)
+    {
+        var dir = Path.Combine(app.DataDir, "release-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        var msi = Path.Combine(dir, "Foretop-99.0.0-x64.msi");
+        installer = RandomNumberGenerator.GetBytes(4096);
+        File.WriteAllBytes(msi, installer);
+        var sha = Convert.ToHexStringLower(SHA256.HashData(installer));
+        var assets = $$"""{"name":"Foretop-99.0.0-x64.msi","browser_download_url":"{{new Uri(msi).AbsoluteUri}}","size":4096,"digest":"sha256:{{sha}}"}""";
+        if (signer is not null)
+        {
+            var sig = msi + UpdateSignature.FileSuffix;
+            File.WriteAllText(sig, Convert.ToBase64String(signer.SignData(UpdateSignature.Message("Foretop-99.0.0-x64.msi", sha), HashAlgorithmName.SHA256)) + "\n");
+            assets += $$""",{"name":"Foretop-99.0.0-x64.msi.sig","browser_download_url":"{{new Uri(sig).AbsoluteUri}}","size":89}""";
+        }
+        var feed = Path.Combine(dir, "feed.json");
+        File.WriteAllText(feed, $$"""{"tag_name":"v99.0.0","name":"Foretop 99.0.0","body":"- A change","assets":[{{assets}}]}""");
+        return feed;
+    }
+
+    private static string PublicKey(ECDsa key)
+    {
+        var q = key.ExportParameters(false).Q;
+        return Convert.ToBase64String([.. q.X!, .. q.Y!]);
+    }
+
+    private string DownloadedInstaller => Path.Combine(app.DataDir, "updates", "Foretop-99.0.0-x64.msi");
+
+    /// <summary>No download left from another test: each one starts without the file.</summary>
+    private void ForgetDownload()
+    {
+        if (File.Exists(DownloadedInstaller)) File.Delete(DownloadedInstaller);
+    }
+
+    [Fact]
+    public Task An_update_signed_by_the_publisher_is_downloaded_and_checked() => app.OnUi(async () =>
+    {
+        using var publisher = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var updates = new UpdateService(app.Host) { PublisherKey = PublicKey(publisher) };
+        updates.Start(enabled: false, SignedFeed(publisher, out var installer));
+        await updates.CheckAsync();
+        var release = updates.Available!;
+        ForgetDownload();
+
+        // Only the part before Foretop closes: the installer is not run in a test.
+        var file = await updates.FetchVerifiedAsync(release, release.Msi!, CancellationToken.None);
+
+        Assert.Equal(DownloadedInstaller, file);
+        Assert.Equal(installer, File.ReadAllBytes(file));
+    });
+
+    [Fact]
+    public Task An_update_without_the_publishers_signature_is_not_even_downloaded() => app.OnUi(async () =>
+    {
+        using var publisher = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var someoneElse = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        foreach (var signer in new[] { null, someoneElse })
+        {
+            var updates = new UpdateService(app.Host) { PublisherKey = PublicKey(publisher) };
+            updates.Start(enabled: false, SignedFeed(signer, out _));
+            await updates.CheckAsync();
+            var release = updates.Available!;
+            ForgetDownload();
+
+            // GitHub's checksum matches in both cases: it says nothing about who published the file.
+            var refused = await Assert.ThrowsAsync<UpdateSignatureException>(() => updates.FetchVerifiedAsync(release, release.Msi!, CancellationToken.None));
+
+            Assert.Contains(signer is null ? "carries no signature" : "not that of Foretop's publisher", refused.Message);
+            Assert.False(File.Exists(DownloadedInstaller));
+            Assert.False(File.Exists(DownloadedInstaller + ".part"));
+        }
+    });
+
+    [Fact]
+    public Task A_build_without_a_publisher_key_installs_no_update() => app.OnUi(async () =>
+    {
+        using var anyone = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var updates = new UpdateService(app.Host) { PublisherKey = "" };
+        updates.Start(enabled: false, SignedFeed(anyone, out _));
+        await updates.CheckAsync();
+        var release = updates.Available!;
+        ForgetDownload();
+
+        var refused = await Assert.ThrowsAsync<UpdateSignatureException>(() => updates.FetchVerifiedAsync(release, release.Msi!, CancellationToken.None));
+
+        Assert.Contains("carries no publisher key", refused.Message);
+        Assert.False(File.Exists(DownloadedInstaller));
     });
 
     [Fact]

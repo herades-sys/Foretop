@@ -145,6 +145,9 @@ public static class ResultMath
 
     public const string UndecidedNote = "another battle was waiting for its result at the same time, and which of the two this result belongs to could not be told";
 
+    /// <summary>Why a ranked battle has no result; see <see cref="BattleResultStore.CloseRankedFromBeforeDivisions"/>.</summary>
+    public const string BeforeDivisionsNote = "it was waiting for its result when Foretop began to count ranked battles played in a division, and the totals read before that cannot be compared with those read after";
+
     /// <summary>
     /// The ended open battles, when exactly one battle was counted and more than one of them could be it; null otherwise
     /// (the usual case: one ended battle, one more in the totals).
@@ -258,6 +261,35 @@ public sealed class BattleResultStore(Database db)
         cmd.CommandText = Select + " WHERE battle_key = $k";
         cmd.Parameters.AddWithValue("$k", battleKey);
         return Read(cmd).FirstOrDefault();
+    }
+
+    /// <summary>The key-value entry that says the stored ranked totals include battles played in a division.</summary>
+    public const string RankedDivisionsKey = "results.rankedDivisions";
+
+    /// <summary>
+    /// Once, at the first start of the version that counts ranked battles played in a division (rank_div2, rank_div3)
+    /// besides the solo ones: a ranked battle still waiting for its result has its totals at the start from the
+    /// version before, solo battles only. Measured against the new sum, it would get every division battle the
+    /// player ever played as its result. Such a battle is closed without a result instead, with the reason
+    /// (<see cref="ResultMath.BeforeDivisionsNote"/>). Battles waiting without totals are left alone: theirs are read
+    /// by this version. Call before results are tracked (<see cref="BattleResultTracker.Attach"/>).
+    /// </summary>
+    /// <returns>The number of battles closed.</returns>
+    public int CloseRankedFromBeforeDivisions(KvStore flags, DateTimeOffset now)
+    {
+        if (flags.Get(RankedDivisionsKey) is not null) return 0;
+        var closed = AllOpen().Where(r => r is { Mode: ResultModes.Ranked, Baseline: not null })
+            .Select(r => r with
+            {
+                Status = ResultStatus.Unavailable,
+                EndedAt = r.EndedAt ?? now,
+                ResolvedAt = now,
+                Extras = (r.Extras ?? new Personal.PersonalExtras()) with { ResultNote = ResultMath.BeforeDivisionsNote },
+            }).ToList();
+        UpsertMany(closed);
+        // Set last: if writing the rows fails, the next start tries again.
+        flags.Set(RankedDivisionsKey, now.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        return closed.Count;
     }
 
     /// <summary>Results started after <paramref name="since"/>, newest first.</summary>

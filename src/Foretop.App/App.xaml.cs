@@ -17,9 +17,18 @@ public partial class App : Application
     private bool _startupFailed;
     private readonly Services.UnhandledErrorGate _errors = new();
 
+    /// <summary>
+    /// False only for the Application the tests create to have the resources of App.xaml. WPF calls OnStartup of every
+    /// Application once its dispatcher runs, and this one starts all of Foretop: the single-instance check (with a
+    /// Foretop running on the PC it ended the tests' Application at once, and brought that Foretop's window to the
+    /// front), the watcher, the timers and the main window. None of that belongs in a test.
+    /// </summary>
+    internal bool RunsStartup { get; init; } = true;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (!RunsStartup) return;
 
         // Helper mode: read the game files into the ship-data cache, then exit (no window).
         if (e.Args.Contains(Services.ShipDataExtraction.Switch))
@@ -151,6 +160,7 @@ public partial class App : Application
         // Own battle results; not in development snapshot runs, which may run beside the real instance.
         if (!snapshotRun)
         {
+            CloseRankedFromBeforeDivisions();
             _host.Results.Attach(_host.Watcher);
             _host.Results.ResumeAsync().LogFailure(_host.Log, "Resuming own battle results");
             // Replay facts for counted battles: after start (also fills in older battles) and whenever results change.
@@ -266,6 +276,25 @@ public partial class App : Application
         host.ShipData.EnsureAsync((root, file, progress, ct) =>
             Services.ShipDataExtraction.RunAsync(root, file, progress, host.Log, ct), CancellationToken.None)
             .LogFailure(host.Log, "Reading ship data from the game");
+
+    /// <summary>
+    /// Once after the update that counts ranked battles played in a division: a ranked battle still waiting for its
+    /// result from the version before is closed without one (see the store's method for why). A failure is logged and
+    /// tried again at the next start; it does not stop this one.
+    /// </summary>
+    private void CloseRankedFromBeforeDivisions()
+    {
+        try
+        {
+            var closed = _host!.Results.Store.CloseRankedFromBeforeDivisions(_host.Kv, DateTimeOffset.UtcNow);
+            if (closed > 0)
+                _host.Log.LogInformation("{Count} ranked battle(s) waiting for a result from before division battles were counted: closed without a result", closed);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException)
+        {
+            _host!.Log.LogWarning(ex, "Ranked battles waiting from before the update could not be checked");
+        }
+    }
 
     /// <summary>Applies another palette and rebuilds the main window on the same view models.</summary>
     private void SwitchTheme(string theme)

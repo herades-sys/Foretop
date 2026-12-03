@@ -30,7 +30,8 @@ public sealed class AppFixture : IDisposable
             {
                 _dispatcher = Dispatcher.CurrentDispatcher;
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(_dispatcher));
-                new App().InitializeComponent(); // the resources of App.xaml; OnStartup (window, watcher, timers) does not run
+                // The resources of App.xaml without the app's start (see App.RunsStartup).
+                new App { RunsStartup = false }.InitializeComponent();
                 Host = new AppHost();
             }
             catch (Exception ex)

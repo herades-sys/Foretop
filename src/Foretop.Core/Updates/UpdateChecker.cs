@@ -7,8 +7,9 @@ namespace Foretop.Core.Updates;
 /// <summary>A file of a release. Sha256 is GitHub's digest of the upload (lower-case hex), when it has one.</summary>
 public sealed record ReleaseAsset(string Name, string Url, long Size, string? Sha256);
 
+/// <param name="MsiSignature">The file with the publisher's signature of <paramref name="Msi"/> (<see cref="UpdateSignature"/>), when the release has one.</param>
 public sealed record ReleaseInfo(Version Version, string Tag, string Title, string Notes, string PageUrl,
-    DateTimeOffset? PublishedAt, ReleaseAsset? Msi, ReleaseAsset? Zip);
+    DateTimeOffset? PublishedAt, ReleaseAsset? Msi, ReleaseAsset? Zip, ReleaseAsset? MsiSignature = null);
 
 public enum UpdateCheckOutcome { UpToDate, Available, NotReachable, Failed }
 
@@ -37,7 +38,13 @@ public sealed class UpdateChecker(HttpClient http, string repository = UpdateChe
     {
         if (string.IsNullOrEmpty(asset.Sha256))
             throw new InvalidDataException("GitHub gives no checksum for this file, so it is not installed automatically. Download it from the release page instead.");
-        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri))
+        return CheckSource(asset.Url, allowLocalFile);
+    }
+
+    /// <summary>Where a file of a release may come from: GitHub over https; a local file only with a development feed.</summary>
+    private static Uri CheckSource(string url, bool allowLocalFile)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
             throw new InvalidDataException("the download address is not valid.");
         if (uri.IsFile)
             return allowLocalFile ? uri : throw new InvalidDataException("the download address is a local file, so it was not used.");
@@ -55,6 +62,44 @@ public sealed class UpdateChecker(HttpClient http, string repository = UpdateChe
 
     /// <summary>For development: read the release JSON from this file instead of GitHub.</summary>
     public string? FeedFile { get; set; }
+
+    /// <summary>
+    /// The text of the release's signature file for its installer (<see cref="UpdateSignature"/>); null when the release
+    /// has none. Read from GitHub like the installer itself, but it needs no checksum: the signature is checked against
+    /// the publisher's key. Throws InvalidDataException when the address is not allowed or the file is no signature
+    /// file by its size, and HttpRequestException or IOException when it cannot be fetched.
+    /// </summary>
+    public async Task<string?> ReadSignatureAsync(ReleaseInfo release, CancellationToken ct = default)
+    {
+        if (release.MsiSignature is not { } asset) return null;
+        var source = CheckSource(asset.Url, allowLocalFile: FeedFile is not null);
+        var buffer = new byte[UpdateSignature.MaxFileSize + 1];
+        int read;
+        if (source.IsFile)
+        {
+            await using var file = File.OpenRead(source.LocalPath); // development feed
+            read = await file.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
+        }
+        else
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(UpdateDownload.IdleLimit);
+            try
+            {
+                using var resp = await http.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+                resp.EnsureSuccessStatusCode();
+                await using var body = await resp.Content.ReadAsStreamAsync(limit.Token);
+                read = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, limit.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new IOException($"GitHub did not send the signature within {UpdateDownload.IdleLimit.TotalSeconds:0} seconds.");
+            }
+        }
+        if (read > UpdateSignature.MaxFileSize)
+            throw new InvalidDataException("the release's signature file is too large to be one.");
+        return System.Text.Encoding.UTF8.GetString(buffer, 0, read);
+    }
 
     public async Task<UpdateCheckResult> CheckAsync(string currentVersion, CancellationToken ct = default)
     {
@@ -119,10 +164,12 @@ public sealed class UpdateChecker(HttpClient http, string repository = UpdateChe
             DateTimeOffset? published = DateTimeOffset.TryParse(S(r, "published_at"), System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal, out var pub) ? pub : null;
             var title = S(r, "name");
+            var msi = assets.FirstOrDefault(a => a.Name.EndsWith("-x64.msi", StringComparison.OrdinalIgnoreCase));
             return new ReleaseInfo(version, tag, title.Length > 0 ? title : "Foretop " + version.ToString(3), S(r, "body"), S(r, "html_url"),
                 published,
-                assets.FirstOrDefault(a => a.Name.EndsWith("-x64.msi", StringComparison.OrdinalIgnoreCase)),
-                assets.FirstOrDefault(a => a.Name.EndsWith("-portable-x64.zip", StringComparison.OrdinalIgnoreCase)));
+                msi,
+                assets.FirstOrDefault(a => a.Name.EndsWith("-portable-x64.zip", StringComparison.OrdinalIgnoreCase)),
+                msi is null ? null : assets.FirstOrDefault(a => a.Name.Equals(msi.Name + UpdateSignature.FileSuffix, StringComparison.OrdinalIgnoreCase)));
         }
         catch (JsonException)
         {

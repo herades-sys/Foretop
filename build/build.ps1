@@ -4,12 +4,16 @@
 #   powershell -ExecutionPolicy Bypass -File build\build.ps1            # full build
 #   powershell -ExecutionPolicy Bypass -File build\build.ps1 -SkipTests
 #   powershell -ExecutionPolicy Bypass -File build\build.ps1 -AllowDirty
+#   powershell -ExecutionPolicy Bypass -File build\build.ps1 -Unsigned
 #
-# A release is built from committed sources with the tests run. With uncommitted changes the script stops unless
-# -AllowDirty is given; a build made with -AllowDirty or -SkipTests gets NOT-FOR-RELEASE.txt in dist\ saying why.
+# A release is built from committed sources with the tests run, and its installer is signed with the publisher's key
+# (build\signing-key.ps1; the key file is outside the repository, another place than the default with -SigningKey).
+# With uncommitted changes the script stops unless -AllowDirty is given, and without the key unless -Unsigned is; a
+# build made with -AllowDirty, -SkipTests or -Unsigned gets NOT-FOR-RELEASE.txt in dist\ saying why. Installed copies
+# of Foretop install an update only when the release also carries the signature file (Foretop-<version>-x64.msi.sig).
 # Packages are restored in locked mode (packages.release.lock.json, see Directory.Build.props) and the build starts
 # from clean output folders, with the .NET SDK that global.json names.
-param([switch]$SkipTests, [switch]$AllowDirty)
+param([switch]$SkipTests, [switch]$AllowDirty, [switch]$Unsigned, [string]$SigningKey)
 
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path "$PSScriptRoot\.."
@@ -43,6 +47,28 @@ if ($changed.Count -gt 0) {
     $notRelease += "built from commit $commit with $($changed.Count) uncommitted changes"
 }
 if ($SkipTests) { $notRelease += 'the tests were not run' }
+
+# The publisher's key, before anything is built: the installer is signed with it, and the Foretop built here must carry
+# its public half, or copies installed from this build would refuse the next update.
+. "$PSScriptRoot\Signing.ps1"
+$privateKey = $null # not $signingKey: PowerShell does not tell that from the parameter $SigningKey
+$publisherKey = Get-EmbeddedPublisherKey $repo
+if ($Unsigned) {
+    $notRelease += 'the installer is not signed (installed copies of Foretop do not install it as an update)'
+}
+else {
+    $keyPath = Get-SigningKeyPath $SigningKey
+    if (-not $publisherKey) {
+        throw 'The source carries no publisher key (UpdateSignature.PublisherKey is empty). Make the key once with build\signing-key.ps1 -New and commit the change, or pass -Unsigned for a trial build.'
+    }
+    if (-not (Test-Path $keyPath)) {
+        throw "No signing key at $keyPath. Bring it back with build\signing-key.ps1 -Import <file>, name its place with -SigningKey, or pass -Unsigned for a trial build."
+    }
+    $privateKey = Read-SigningKey $keyPath
+    if ((Get-PublicKeyText $privateKey) -ne $publisherKey) {
+        throw "The signing key at $keyPath is not the one whose public half is in the source (UpdateSignature.PublisherKey). Signing with it would make an update that no installed Foretop accepts."
+    }
+}
 Write-Host "   commit $commit, .NET SDK $(dotnet --version)"
 
 # Keep earlier builds: move them aside instead of deleting.
@@ -89,6 +115,17 @@ Step 'MSI' {
         -p:PublishDir="$out\publish\" -p:OutputPath="$out\msi\"
 }
 Copy-Item "$out\msi\Foretop-$version-x64.msi" $dist
+
+if ($privateKey) {
+    Write-Host '== Signature'
+    $msi = "$dist\Foretop-$version-x64.msi"
+    $signature = New-UpdateSignature $privateKey $msi
+    [IO.File]::WriteAllText("$msi.sig", "$signature`n", [Text.Encoding]::ASCII)
+    if (-not (Test-UpdateSignature $publisherKey $msi $signature)) {
+        throw 'The signature just made does not hold against the publisher key in the source.'
+    }
+    Write-Host "   Foretop-$version-x64.msi.sig: upload it to the release together with the installer"
+}
 
 Write-Host '== Portable zip'
 $portable = "$out\portable\Foretop"

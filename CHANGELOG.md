@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 — 2026-12-03
 
 Fixes from the December 2026 audit (its P0, P1 and P2 items). No new features.
 
@@ -102,6 +102,28 @@ The audit's P2 items:
   a trial build, marked by `NOT-FOR-RELEASE.txt`), starts from clean output, restores the package versions recorded in
   `packages.release.lock.json`, checks the version of the built exe and writes `SHA256SUMS.txt` in the form
   `sha256sum -c` reads. `global.json` names the .NET SDK. The PR formula exists once (`PersonalRating.FromSums`).
+
+Decisions taken after the audit:
+
+- **Updates are checked against the publisher's signature.** Until now an installer was checked against GitHub's
+  checksum only, which comes from the same place as the file: someone who took over the GitHub account could have
+  published an installer that passes. Every release now carries a signature of its installer
+  (`Foretop-<version>-x64.msi.sig`), made with a key that is kept off GitHub. Foretop checks it before it downloads
+  anything, and does not install an update whose signature is missing or not the publisher's ("The update was not
+  installed: ..."). An old installer cannot be offered again as a new version. Versions up to 1.11.3 do not check and
+  update as before; from this version on, a release without the signature file is not installed automatically.
+  Windows SmartScreen still warns about a downloaded installer: that needs a bought code-signing certificate.
+- **Karma is off until you turn it on.** A new installation no longer sends the account IDs of the players in your
+  battles to WoWS Karma unasked; Settings → Game → *Show karma from WoWS Karma* turns the column and the lookup on.
+  An existing installation keeps its setting (on, unless you turned it off).
+- **Ranked battles waiting for their result at the update.** At its first start this version closes such a battle
+  without a result ("No result", with the reason in the tooltip). Its totals at the start were read by the version
+  before, solo battles only; measured against the new sum it would have shown every division battle you ever played
+  as one result. Ranked battles started with this version are measured as usual.
+- **For developers.** `build\build.ps1` signs the installer (`build\signing-key.ps1` makes and keeps the key; `-Unsigned`
+  for a trial build) and refuses to build a release when the key is missing or is not the one in the source. The app
+  tests no longer start the whole app: with a Foretop running on the PC they failed and brought its window to the
+  front.
 
 ## 1.11.3 — 2026-12-02
 

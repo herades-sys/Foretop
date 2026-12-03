@@ -15,7 +15,8 @@ namespace Foretop.App.Services;
 
 /// <summary>
 /// Looks for a newer Foretop on GitHub shortly after start and then once a day, and installs it on request:
-/// downloads the MSI, checks GitHub's SHA-256, closes Foretop, runs the installer and starts the new version.
+/// checks the publisher's signature of the release (<see cref="UpdateSignature"/>), downloads the MSI, checks its
+/// SHA-256, closes Foretop, runs the installer and starts the new version.
 /// The portable version only offers the download page (an MSI would install a second copy).
 /// <para>
 /// A check that fails says nothing about releases: an update found earlier stays offered and the next hourly tick
@@ -203,6 +204,9 @@ public sealed partial class UpdateService : ObservableObject
     [RelayCommand]
     private void Later() => IsPanelOpen = false;
 
+    /// <summary>The key updates are checked against; tests put their own in its place.</summary>
+    internal string PublisherKey { get; set; } = UpdateSignature.PublisherKey;
+
     private bool CanInstall() => !IsInstalling;
     private bool CanCancelDownload() => IsDownloading;
 
@@ -225,7 +229,7 @@ public sealed partial class UpdateService : ObservableObject
         try
         {
             IsDownloading = true;
-            var msi = await DownloadAsync(release.Msi, download.Token);
+            var msi = await FetchVerifiedAsync(release, release.Msi, download.Token);
             IsDownloading = false;
             if (!ConfirmClosing(release))
             {
@@ -238,6 +242,12 @@ public sealed partial class UpdateService : ObservableObject
         catch (OperationCanceledException)
         {
             ProgressText = "Download cancelled.";
+        }
+        catch (UpdateSignatureException ex)
+        {
+            // Not a network problem: the release is not shown to be the publisher's. Nothing was run.
+            _host.Log.LogWarning("Update {Version} refused: {Reason}", release.Version.ToString(3), ex.Message);
+            ProgressText = "The update was not installed: " + ex.Message;
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -268,6 +278,19 @@ public sealed partial class UpdateService : ObservableObject
         return MessageBox.Show(
             $"A battle is running. Installing Foretop {release.Version.ToString(3)} closes Foretop now and starts it again when the installer has finished (about a minute).\n\nInstall now?",
             "Foretop", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    /// <summary>
+    /// Everything that happens before Foretop closes. First, before anything is downloaded: is this installer (by name
+    /// and SHA-256) released by Foretop's publisher? Then the download, which is checked against that same SHA-256.
+    /// Throws <see cref="UpdateSignatureException"/> when the release is not shown to be the publisher's.
+    /// </summary>
+    /// <returns>The path of the downloaded installer.</returns>
+    internal async Task<string> FetchVerifiedAsync(ReleaseInfo release, ReleaseAsset msi, CancellationToken ct)
+    {
+        ProgressText = "Checking the publisher's signature…";
+        UpdateSignature.Check(PublisherKey, release.Version, msi, await _checker.ReadSignatureAsync(release, ct));
+        return await DownloadAsync(msi, ct);
     }
 
     private static async Task<bool> MatchesAsync(string file, string? sha256, CancellationToken ct)

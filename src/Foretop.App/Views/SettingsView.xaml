@@ -206,7 +206,7 @@
                     <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
                         <Run FontWeight="SemiBold" Text="Sent over the internet:" />
                         only requests to the Wargaming API (statistics), wows-numbers.com (expected values), wows-karma.com
-                        (the account IDs of the players in your battle, unless karma is turned off) and GitHub (the update check).
+                        (the account IDs of the players in your battle, only while karma is turned on) and GitHub (the update check).
                     </TextBlock>
                     <TextBlock Text="{Binding PrivacyCleanupInfo}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 </StackPanel>

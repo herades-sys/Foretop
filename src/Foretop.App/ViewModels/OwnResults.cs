@@ -84,6 +84,7 @@ public sealed class OwnBattleRow
         Survived = t is null ? "" : r.Status == ResultStatus.Combined ? $"{t.Survived}/{t.Battles}" : t.Survived > 0 ? "Yes" : "No";
         Tooltip = test ? "A ship in testing: no damage or other values are shown, and the battle is left out of the totals." : r.Status switch
         {
+            ResultStatus.Unavailable when r.Extras?.ResultNote is { } why => "No result: " + why + ".",
             ResultStatus.Unavailable => r.Baseline is null && r.Mode is ResultModes.Random or ResultModes.Ranked or ResultModes.Coop
                 ? "The account totals could not be read at the start of this battle (hidden profile or API not reachable)."
                 : "The Wargaming API keeps no totals for this battle type, so there is no result for it.",

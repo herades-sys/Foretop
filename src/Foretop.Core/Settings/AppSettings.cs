@@ -39,8 +39,12 @@ public sealed class AppSettings
     public bool ShowStartupScreen { get; set; } = true;
     public bool StartWithWindows { get; set; }
     public bool ShowBots { get; set; } = true;
-    /// <summary>Look up players' karma on WoWS Karma (wows-karma.com; sends the battle's account IDs there).</summary>
-    public bool ShowWowsKarma { get; set; } = true;
+    /// <summary>
+    /// Look up players' karma on WoWS Karma (wows-karma.com; sends the battle's account IDs there). Off until the user
+    /// turns it on: a third party is not sent anything unasked. It was on by default up to 1.11.3; a settings file from
+    /// then keeps it on (<see cref="SettingsStore"/>).
+    /// </summary>
+    public bool ShowWowsKarma { get; set; }
     /// <summary>Live Battle team table columns the user turned off, by header ("XP", "SHIP PR"). Player and ship always show.</summary>
     public List<string> HiddenLiveColumns { get; set; } = [];
 
@@ -141,7 +145,9 @@ public sealed class SettingsStore
         var text = ReadWithRetry();
         try
         {
-            return Normalize(JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new AppSettings());
+            var loaded = Normalize(JsonSerializer.Deserialize<AppSettings>(text, Json) ?? new AppSettings());
+            KeepEarlierDefaults(loaded, text);
+            return loaded;
         }
         catch (JsonException ex)
         {
@@ -158,6 +164,19 @@ public sealed class SettingsStore
             }
         }
         return new AppSettings();
+    }
+
+    /// <summary>
+    /// A setting whose default changed keeps, for an existing installation, the value it has been running with. The
+    /// karma lookup was on unless turned off; a settings file that does not name it (written before the setting
+    /// existed) therefore means "on". Only an installation without a settings file starts with it off.
+    /// </summary>
+    private static void KeepEarlierDefaults(AppSettings s, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && !doc.RootElement.TryGetProperty(nameof(AppSettings.ShowWowsKarma), out _))
+            s.ShowWowsKarma = true;
     }
 
     /// <summary>

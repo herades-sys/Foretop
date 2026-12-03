@@ -12,8 +12,9 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 404 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
-  diagnostics, results, replays, game data, settings, database, updates, log archive, privacy cleanup) and 54 of the
+- 423 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+  diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
+  cleanup) and 57 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
   keyboard, theme colours). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
   every push.
@@ -34,6 +35,8 @@ setting yet:
 | A battle that starts while the API is unreachable gets its result later | Start a battle with the network cable out for the first minute |
 | A real Windows time-zone change between recording a battle and opening its replay | Change the time zone, open the replay, check Battle History for a second entry |
 | Error box, repeated errors, "Back to current battle", Enter on tables, theme switch colours | By hand in the running app |
+| An update from a signed release, and the refusal of an unsigned one, from an installed copy | Needs two releases after the signing key exists: install the first, publish the second with its `.sig` file and update; then publish a release without the `.sig` and see "The update was not installed: the release carries no signature of Foretop's publisher." In tests this runs up to the point where Foretop would close (`UpdateServiceTests`), with local files in place of GitHub |
+| A ranked battle waiting for its result when this version starts for the first time is closed with "No result" and the reason in its tooltip | Covered by `RankedBaselineGuardTests`; by hand only with a database from 1.11.3 that has such a battle |
 
 ## Checked against the live API (2026-12-03, EU)
 
@@ -49,8 +52,12 @@ The requests of `WgApiClient` for the other game modes, sent with a real applica
 
 ## Release build
 
-`build\build.ps1` (see the README) stops when there are uncommitted changes, when the recorded package versions do not
-match (`packages.release.lock.json`) or when the built exe does not carry the version in `Directory.Build.props`.
+`build\build.ps1` (see the README) stops when there are uncommitted changes, when the signing key is missing or is not
+the one whose public half is in the source, when the recorded package versions do not match
+(`packages.release.lock.json`) or when the built exe does not carry the version in `Directory.Build.props`. It writes
+the installer's signature to `dist\Foretop-<version>-x64.msi.sig` and checks it against the key in the source; that
+file must be uploaded to the release with the MSI. A signature made by the script is also part of the tests
+(`UpdateSignatureTests`), so what the script signs is what the app accepts.
 After changing a package version or the .NET SDK (`global.json`), write the lock files again and commit them:
 
 ```

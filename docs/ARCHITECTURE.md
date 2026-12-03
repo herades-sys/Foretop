@@ -322,7 +322,10 @@ other players they contain. A database with a higher format number than this ver
 - **Colours kept by view models.** `RatingBrushConverter.Res` hands out its own brush per colour key and
   `ThemeManager.Apply` recolours them (`ThemeChanged`), so stat cards and chart bars built before a theme switch show
   the new palette. Off the UI thread the palette's frozen brush is returned.
-- **Release build** (`build\build.ps1`): committed sources only (or `-AllowDirty`, which marks the output), `dotnet
+- **Tests of the app layer** create the Application for its resources only (`App.RunsStartup = false`): WPF calls
+  `OnStartup` of every Application once its dispatcher runs, which would start all of Foretop inside the test run.
+- **Release build** (`build\build.ps1`): committed sources only (or `-AllowDirty`, which marks the output), the
+  installer signed with the publisher's key (see "Updates: what is trusted"; `-Unsigned` marks the output), `dotnet
   clean`, restore in locked mode against `packages.release.lock.json` (Release only, see `Directory.Build.props`: a
   Debug restore resolves another set of packages), the SDK from `global.json`, a check of the built exe's version,
   and checksums in `sha256sum` form.
@@ -338,7 +341,8 @@ other players they contain. A database with a higher format number than this ver
 - No credentials in the source or the repository. The application ID is
   entered by the user and stored with DPAPI.
 - Network traffic: the Wargaming API, the wows-numbers expected-values file, WoWS Karma (the account IDs of the
-  players in a battle; can be turned off in Settings) and GitHub (the update check and download). All answers are
+  players in a battle; only when turned on in Settings, off in a new installation) and GitHub (the update check and
+  download). All answers are
   treated as untrusted input: a wrong type or shape means "not available", never an exception to the user.
 
 ### Updates: what is trusted
@@ -353,11 +357,32 @@ The updater installs an MSI with the user's rights, so it is the most sensitive 
   development switch `--update-feed`.
 - What this protects against: a damaged or cut-off download, and a download server or proxy that serves another file
   than the one uploaded to the release.
-- What it does not protect against: someone who can publish releases in that GitHub repository (a taken-over account or
-  access token). The digest and the file then come from the same source and match. **The MSI is not code-signed**, so
-  neither Foretop nor Windows can check who built it; Windows SmartScreen warns about it for the same reason. Closing
-  this gap needs a code-signing certificate and a signature check before the installer is run; that is an open decision
-  (cost and renewal), not implemented.
+- What the digest does not protect against: someone who can publish releases in that GitHub repository (a taken-over
+  account or access token). The digest and the file then come from the same source and match.
+- **The publisher's signature** closes that gap (`UpdateSignature`, December 2026). Every release carries
+  `Foretop-<version>-x64.msi.sig`: an ECDSA P-256 signature (SHA-256; r and s, 64 bytes, in base64) of three lines of
+  text, `Foretop update v1`, the installer's file name and its SHA-256 in lower-case hex. Foretop carries the public
+  key (`UpdateSignature.PublisherKey`) and checks the signature **before** it downloads anything
+  (`UpdateService.FetchVerifiedAsync`); the download must then match the signed SHA-256. Refused are: a release
+  without the signature file, a signature made with another key, a signature of another file or another checksum, an
+  installer whose name is not `Foretop-<offered version>-x64.msi` (an old, genuinely signed installer offered again
+  as a new version), and any update when the build carries no key. The signature file is read from GitHub like the
+  installer and may have 1 KB at most.
+- **The private key** is not in the repository and not on GitHub. `build\signing-key.ps1 -New` makes it and writes
+  the public half into the source; the key file is kept outside the repository (default
+  `%USERPROFILE%\.foretop\release-signing-key.dpapi`, or `-KeyFile` / `FORETOP_SIGNING_KEY`), encrypted with DPAPI for
+  the Windows user who made it. `build\build.ps1` signs the MSI with it, checks the signature against the key in the
+  source and stops when the key is missing or is another one (`-Unsigned` builds a trial build without it). The
+  script refuses to put a key file or an exported copy inside the repository and never overwrites a key file.
+- **If the private key is lost** (Windows reinstalled without an exported copy), no update can be signed for the
+  installed copies any more. The way out: make a new key (empty `PublisherKey` by hand first, then `-New`), release
+  with it, and tell users to install that release by hand once; it carries the new key and updates itself again
+  afterwards. **If the key is stolen**, the same has to be done at once, because the thief still needs the GitHub
+  account to offer an update, but then nothing else.
+- What is still open: the MSI and the exe are **not Authenticode-signed**, so Windows itself cannot tell who built
+  them and SmartScreen warns about a downloaded installer. That needs a bought code-signing certificate (cost,
+  renewal, identity check) and is not done. Versions up to 1.11.3 do not check the signature. The portable zip is not
+  signed; it is never installed automatically.
 - The installer runs after Foretop has closed. Foretop notes the version it is installing (`PendingInstall`, in `kv`);
   the next start compares its own version with the note and reports an installation that did not happen, with the
   path of the installer's log.

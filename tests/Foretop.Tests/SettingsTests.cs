@@ -124,4 +124,34 @@ public class SettingsTests : IDisposable
         Assert.True(store.TrySave(changed)); // and the choice is written once the file is free again
         Assert.True(new SettingsStore(FilePath, new PlainProtector()).Current.SidebarCollapsed);
     }
+
+    [Fact]
+    public void A_new_installation_does_not_look_up_karma_until_it_is_turned_on()
+    {
+        // No settings file: nothing is sent to WoWS Karma (a third party) unasked.
+        var store = new SettingsStore(FilePath, new PlainProtector());
+        Assert.False(store.Current.ShowWowsKarma);
+
+        var s = store.Clone();
+        s.CompactMode = true; // any save: the choice "off" is written down and stays
+        store.Save(s);
+        Assert.False(new SettingsStore(FilePath, new PlainProtector()).Current.ShowWowsKarma);
+
+        s = store.Clone();
+        s.ShowWowsKarma = true;
+        store.Save(s);
+        Assert.True(new SettingsStore(FilePath, new PlainProtector()).Current.ShowWowsKarma);
+    }
+
+    [Theory]
+    [InlineData("""{ "Region": "Eu", "CompactMode": true }""", true)] // written before the setting existed: it was on
+    [InlineData("""{ "Region": "Eu", "ShowWowsKarma": true }""", true)]
+    [InlineData("""{ "Region": "Eu", "ShowWowsKarma": false }""", false)] // turned off by the user: stays off
+    public void An_existing_installation_keeps_its_karma_setting(string file, bool expected)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, file);
+
+        Assert.Equal(expected, new SettingsStore(FilePath, new PlainProtector()).Current.ShowWowsKarma);
+    }
 }

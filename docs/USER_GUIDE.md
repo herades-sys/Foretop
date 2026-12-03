@@ -56,8 +56,9 @@ Start the game and enter a battle. Within a second or two Foretop switches to
 **Karma** is the player's in-game karma as WoWS Karma (wows-karma.com, a community site) reports it; negative karma
 is red. The tooltip adds the site's own karma and its performance, teamplay and courtesy ratings, which come from
 players' posts there. "—" means WoWS Karma does not know the player (or they opted out there) or could not be reached;
-it never stands for 0. Values are reused for 6 hours. Settings → Game → *Show karma from WoWS Karma* turns the column
-and the lookup off.
+it never stands for 0. Values are reused for 6 hours. The lookup sends the account IDs of the players in your battle to
+WoWS Karma, so it is off until you turn it on: Settings → Game → *Show karma from WoWS Karma* (an installation from
+1.11.3 or earlier keeps it on unless you turned it off).
 
 **Colours**
 
@@ -335,8 +336,13 @@ bar. It opens the release notes with:
 
 If the installer did not install the update (cancelled, or stopped by Windows), Foretop says so at the next start: the
 update panel opens with the reason and the path of the installer's log. A check that fails (no connection, GitHub
-limiting requests) leaves an update that was already found in place, and Foretop asks again an hour later. The
-installer is checked against GitHub's checksum but is not code-signed, so Windows may show a SmartScreen warning.
+limiting requests) leaves an update that was already found in place, and Foretop asks again an hour later.
+
+Before it downloads an update, Foretop checks that the release carries the signature of Foretop's publisher for
+exactly that installer; the downloaded file is then checked against the signed checksum. "The update was not
+installed: ..." with a reason about the signature means this check failed. Nothing was downloaded or run then; do
+not install that release by hand either, unless the project's page explains it. Windows itself does not know this
+signature, so it may still show a SmartScreen warning for an installer you download yourself.
 
 Downloaded installers are kept in `%LOCALAPPDATA%\Foretop\updates`, only the newest one: shortly after start and
 once a day Foretop removes the installers, install logs and unfinished downloads of older versions. The check only
@@ -366,7 +372,7 @@ and sends nothing about you; it needs the GitHub repository to be public.
 | Detect battles automatically | Turn the watcher off without closing the app. |
 | Switch to Live Battle | Jump to the battle when one starts. |
 | Show bots | Show AI ships in co-op and operations. |
-| Show karma from WoWS Karma | The KARMA column and its lookup; sends the battle's account IDs to wows-karma.com. On by default. |
+| Show karma from WoWS Karma | The KARMA column and its lookup; sends the battle's account IDs to wows-karma.com. Off in a new installation; an installation from 1.11.3 or earlier keeps its setting. |
 | Theme | System (follows Windows), Dark, Light, Steel (refined dark, higher contrast), Chart Room (light, paper and navy ink) or Combat Information Center (near-black, dense, blue vs orange teams); for the holidays also Neon Christmas (Combat Information Center with a cyan interface, emerald success colours and static lights and snowflakes; nothing moves), a seasonal theme that will be removed again. A theme sets colours, corners, fonts and row height; a font chosen below overrides its fonts. |
 | Font | Any font installed on Windows (the list shows each in its own style); Default is Segoe UI. |
 | Text size | 90–150 %. Scales the whole interface, so tables and charts keep their proportions; tooltips, menus, drop-down lists and the startup window follow. Windows' own message boxes keep their size. |
@@ -400,7 +406,7 @@ Run **Settings → Run check** first; it names the problem in most cases.
 Foretop reads one file the game itself writes for replays. It does not read game
 memory, inject code, capture network traffic or automate anything. It talks only to
 the Wargaming API (player statistics), wows-numbers.com (PR expected values), wows-karma.com (karma: the account IDs
-of the players in a battle, unless turned off in Settings) and GitHub (the update check, which only reads the public
+of the players in a battle, only when turned on in Settings) and GitHub (the update check, which only reads the public
 release page).
 
 Foretop has no server and collects nothing: no account, no telemetry, no tracking, and its developer receives none of
