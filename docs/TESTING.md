@@ -23,6 +23,9 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   with a build that has the development switches. With 1.12.1: the same replay opened in
   the Replays page, Live Battle rendered in all six themes, Battle History and the Ship Database at 1080 px, and the
   question window at 100 % and 150 %.
+- An update from one signed release to the next, from an installed copy (2026-12-03): Foretop 1.12.0, installed with
+  the MSI, found 1.12.1, downloaded the installer, checked its signature, installed it and started again as 1.12.1.
+  The log has the lines "downloaded and verified" and "Update to 1.12.1 installed" four seconds apart.
 
 ## Not yet checked by hand (December 2026 audit, P2)
 
@@ -37,7 +40,7 @@ setting yet:
 | A battle that starts while the API is unreachable gets its result later | Start a battle with the network cable out for the first minute |
 | A real Windows time-zone change between recording a battle and opening its replay | Change the time zone, open the replay, check Battle History for a second entry |
 | Error box, repeated errors, "Back to current battle", Enter on tables, theme switch colours | By hand in the running app |
-| An update from a signed release, and the refusal of an unsigned one, from an installed copy | Needs two releases after the signing key exists: install the first, publish the second with its `.sig` file and update; then publish a release without the `.sig` and see "The update was not installed: the release carries no signature of Foretop's publisher." In tests this runs up to the point where Foretop would close (`UpdateServiceTests`), with local files in place of GitHub |
+| The refusal of an unsigned update, from an installed copy (the update from a signed release is done, see above) | Needs a release published without its `.sig` file: the installed copy must say "The update was not installed: the release carries no signature of Foretop's publisher." In tests this runs up to the point where Foretop would close (`UpdateServiceTests`), with local files in place of GitHub |
 | A ranked battle waiting for its result when this version starts for the first time is closed with "No result" and the reason in its tooltip | Covered by `RankedBaselineGuardTests`; by hand only with a database from 1.11.3 that has such a battle |
 | A battle played with a hidden profile shows "No result: your profile is hidden, …" | Covered by `BattleResultLifecycleTests`; by hand: hide the profile in the game's account settings, play a battle |
 | Choosing another replay while one is still being opened stops the first | Covered by `ReplayTests` for the parser; by hand it needs two replays in the folder (the development PC has one): click one, then the other at once |
