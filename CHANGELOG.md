@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.1 — 2026-12-03
 
 The remaining items of the December 2026 audit. No new features.
 

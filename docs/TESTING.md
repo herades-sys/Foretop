@@ -20,7 +20,7 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   every push.
 - With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
   real 24-player replay parsed with all players linked, and the pages rendered at 1080×600 and at 150 % text size
-  with a build that has the development switches. After the changes that followed 1.12.0: the same replay opened in
+  with a build that has the development switches. With 1.12.1: the same replay opened in
   the Replays page, Live Battle rendered in all six themes, Battle History and the Ship Database at 1080 px, and the
   question window at 100 % and 150 %.
 
