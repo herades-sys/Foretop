@@ -84,6 +84,10 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _summary = "";
+    /// <summary>The summary line is an error message (shown in red).</summary>
+    [ObservableProperty] private bool _loadFailed;
+    /// <summary>What the empty table says in its place (loading, nothing recorded, not loaded); null with rows in it.</summary>
+    [ObservableProperty] private string? _emptyText;
     [ObservableProperty] private string _compareHint = "Select two battles (Ctrl+click) to compare them.";
     [ObservableProperty] private HistoryRow? _selected;
 
@@ -95,11 +99,14 @@ public sealed partial class HistoryViewModel : ObservableObject
         if (!_dirty || IsLoading) return;
         _dirty = false;
         IsLoading = true;
+        LoadFailed = false;
+        if (Battles.Count == 0) EmptyText = "Loading recorded battles…";
         try
         {
             var rows = await Task.Run(() => LoadRows(_host));
             Battles.Clear();
             foreach (var r in rows) Battles.Add(r);
+            EmptyText = rows.Count == 0 ? "No battles recorded yet." : null;
             Summary = rows.Count == 0
                 ? "No battles recorded yet. Battles are saved automatically when detected, and when you open a replay."
                 : $"{rows.Count} recorded battle{(rows.Count == 1 ? "" : "s")} · {rows.Count(r => r.Record.Source == "live")} live, {rows.Count(r => r.Record.Source != "live")} from replays";
@@ -107,7 +114,10 @@ public sealed partial class HistoryViewModel : ObservableObject
         catch (Exception ex)
         {
             _host.Log.LogError(ex, "Loading battle history failed");
-            Summary = "Could not load the history: " + ex.Message;
+            _dirty = true; // the next visit, or Reload, tries again
+            LoadFailed = true;
+            EmptyText = Battles.Count == 0 ? "The history could not be loaded." : null;
+            Summary = "Could not load the history: " + Services.FriendlyError.Of(ex) + " Details are in the log (Settings → About → Open log folder).";
         }
         finally
         {

@@ -23,6 +23,11 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- Development switches (App.Development.cs): in Debug builds, or with -p:DevSwitches=true. Not in a release. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' or '$(DevSwitches)' == 'true'">
+    <DefineConstants>$(DefineConstants);FORETOP_DEV</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Foretop.App.Tests" />
   </ItemGroup>

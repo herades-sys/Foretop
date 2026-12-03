@@ -17,6 +17,8 @@ public partial class MainWindow : Window
         Width = Math.Max(MinWidth, s.WindowWidth);
         Height = Math.Max(MinHeight, s.WindowHeight);
         Closing += (_, _) => SaveSize();
+        // Minimised: nothing on screen needs the status timers (ShellViewModel.SetWindowShown).
+        StateChanged += (_, _) => (DataContext as ViewModels.ShellViewModel)?.SetWindowShown(WindowState != WindowState.Minimized);
         SourceInitialized += (_, _) => Services.ThemeManager.ApplyTitleBar(this);
         CommandBindings.Add(new System.Windows.Input.CommandBinding(Views.ShellCommands.FocusSearch, (_, _) =>
         {

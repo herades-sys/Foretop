@@ -9,6 +9,11 @@ namespace Foretop.Core.Stats;
 public static class ResultModes
 {
     public const string Random = "pvp";
+    /// <summary>
+    /// The value stored with every ranked battle; it stays as it is. The ranked totals themselves are the sum of
+    /// rank_solo, rank_div2 and rank_div3 (see <see cref="Pick"/>): a ranked battle played in a division is counted in
+    /// its division block, not in rank_solo.
+    /// </summary>
     public const string Ranked = "rank_solo";
     public const string Coop = "pve";
 
@@ -23,7 +28,7 @@ public static class ResultModes
     public static StatTotals? Pick(AccountStatisticsDto? s, string mode) => mode switch
     {
         Random => StatTotals.From(s?.Pvp),
-        Ranked => StatTotals.From(s?.RankSolo),
+        Ranked => GameModes.AccountTotals(s, GameMode.Ranked),
         Coop => StatTotals.From(s?.Pve),
         _ => null,
     };

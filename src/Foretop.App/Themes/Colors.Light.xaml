@@ -11,6 +11,7 @@
     <SolidColorBrush x:Key="Selected" Color="#DCE6F3" />
     <SolidColorBrush x:Key="Border" Color="#D5DCE5" />
     <SolidColorBrush x:Key="Border2" Color="#C6CFDA" />
+    <SolidColorBrush x:Key="InputBorder" Color="#788DA7" />
     <SolidColorBrush x:Key="RowHover" Color="#EEF3FA" />
     <SolidColorBrush x:Key="RowSelected" Color="#DCE6F3" />
     <SolidColorBrush x:Key="SelfRow" Color="#E3F3EC" />
@@ -18,28 +19,28 @@
     <SolidColorBrush x:Key="NavActive" Color="#242F7FD0" />
     <SolidColorBrush x:Key="Text" Color="#18202B" />
     <SolidColorBrush x:Key="TextSecondary" Color="#3A4656" />
-    <SolidColorBrush x:Key="TextDim" Color="#5C6878" />
-    <SolidColorBrush x:Key="TextFaint" Color="#8C97A5" />
-    <SolidColorBrush x:Key="Accent" Color="#2F7FD0" />
+    <SolidColorBrush x:Key="TextDim" Color="#5C6777" />
+    <SolidColorBrush x:Key="TextFaint" Color="#5C6876" />
+    <SolidColorBrush x:Key="Accent" Color="#2769AB" />
     <SolidColorBrush x:Key="AccentLight" Color="#1F66B0" />
-    <SolidColorBrush x:Key="AccentButtonBg" Color="#2F7FD0" />
+    <SolidColorBrush x:Key="AccentButtonBg" Color="#2D79C6" />
     <SolidColorBrush x:Key="AccentButtonFg" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="StatusGreen" Color="#24874F" />
-    <SolidColorBrush x:Key="StatusAmber" Color="#A87410" />
-    <SolidColorBrush x:Key="StatusRed" Color="#C63B35" />
+    <SolidColorBrush x:Key="StatusGreen" Color="#1F7545" />
+    <SolidColorBrush x:Key="StatusAmber" Color="#895E0D" />
+    <SolidColorBrush x:Key="StatusRed" Color="#BA3832" />
     <SolidColorBrush x:Key="NoticeBg" Color="#FFF3D1" />
-    <SolidColorBrush x:Key="Friendly" Color="#0F8276" />
+    <SolidColorBrush x:Key="Friendly" Color="#0D7369" />
     <SolidColorBrush x:Key="ChatOverlay" Color="#E6FFFFFF" />
-    <SolidColorBrush x:Key="Enemy" Color="#C63B35" />
-    <SolidColorBrush x:Key="RateRed" Color="#C63B35" />
-    <SolidColorBrush x:Key="RateYellow" Color="#A87410" />
-    <SolidColorBrush x:Key="RateGreen" Color="#24874F" />
+    <SolidColorBrush x:Key="Enemy" Color="#BA3832" />
+    <SolidColorBrush x:Key="RateRed" Color="#BA3832" />
+    <SolidColorBrush x:Key="RateYellow" Color="#895E0D" />
+    <SolidColorBrush x:Key="RateGreen" Color="#1F7545" />
     <SolidColorBrush x:Key="RatePurple" Color="#7238C9" />
-    <SolidColorBrush x:Key="ClassDD" Color="#1A6FB5" />
-    <SolidColorBrush x:Key="ClassCA" Color="#3A852B" />
-    <SolidColorBrush x:Key="ClassBB" Color="#B8700E" />
-    <SolidColorBrush x:Key="ClassCV" Color="#8E44C6" />
-    <SolidColorBrush x:Key="ClassSS" Color="#11807A" />
+    <SolidColorBrush x:Key="ClassDD" Color="#196AAC" />
+    <SolidColorBrush x:Key="ClassCA" Color="#337426" />
+    <SolidColorBrush x:Key="ClassBB" Color="#93590B" />
+    <SolidColorBrush x:Key="ClassCV" Color="#8C41C5" />
+    <SolidColorBrush x:Key="ClassSS" Color="#0F736E" />
     <!-- Armour thickness: distinct hues, thin to thick (no blue: that is the selection accent). -->
     <SolidColorBrush x:Key="Armour1" Color="#7350B0" />
     <SolidColorBrush x:Key="Armour2" Color="#16897C" />

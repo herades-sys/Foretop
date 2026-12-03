@@ -2,11 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Foretop.App.ViewModels"
-        Title="Foretop" Icon="/Assets/foretop.ico" Width="560" SizeToContent="Height"
+        Title="Foretop" Icon="/Assets/foretop.ico" SizeToContent="WidthAndHeight"
         WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" ShowInTaskbar="True"
         Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}" FontFamily="{DynamicResource UiFont}"
         BorderBrush="{DynamicResource Border}" BorderThickness="1" KeyDown="OnKeyDown" MouseLeftButtonDown="OnMouseDown">
-    <DockPanel>
+    <!-- The window takes its size from the content (504 wide plus margins), at the text size chosen in Settings. -->
+    <DockPanel LayoutTransform="{DynamicResource UiScaleTransform}">
         <!-- Accent line, as on the team tables -->
         <Border DockPanel.Dock="Top" Height="3" Background="{DynamicResource Accent}" />
 

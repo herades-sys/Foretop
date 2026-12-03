@@ -146,7 +146,8 @@ public sealed class AppHost : IDisposable
         if (last!.SqliteErrorCode is 5 or 6 || Core.Data.DatabaseRecovery.CheckFile(AppPaths.Database) is null)
             throw new System.IO.IOException("Foretop's database is in use or could not be opened right now. Close other Foretop windows and start it again.", last);
 
-        var dir = System.IO.Path.Combine(AppPaths.ArchiveDir, DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
+        var dir = System.IO.Path.Combine(AppPaths.ArchiveDir,
+            DateTime.Now.ToString(Core.Data.DatabaseRecovery.SetAsideFolderFormat, System.Globalization.CultureInfo.InvariantCulture));
         Core.Data.DatabaseRecovery.MoveTogether(AppPaths.Database, dir); // all three files or none
         archivedTo = dir;
         Log.LogError(last, "Database damaged ({Check}); moved to {Dir} and started a new one", "integrity check failed", dir);

@@ -116,7 +116,7 @@ public sealed partial class StartupViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is WgApiException or HttpRequestException or IOException)
         {
-            Api.Set(StartupState.Warning, "Not reachable (" + ex.Message + ") — Foretop works from its cache until it is back");
+            Api.Set(StartupState.Warning, "Not reachable: " + Services.FriendlyError.Of(ex).TrimEnd('.') + " — Foretop works from its cache until it is back");
         }
         _host.Log.LogInformation("Startup: API {State} ({Detail})", Api.State, Api.Detail);
     }

@@ -173,10 +173,15 @@ public sealed partial class AnalyticsFilterViewModel : ObservableObject
     [ObservableProperty] private FilterOption<string?> _nation;
     partial void OnNationChanged(FilterOption<string?> value) => Raise();
 
-    /// <summary>Fills the nation list with the nations present in the data, keeping the choice.</summary>
+    /// <summary>
+    /// Fills the nation list with the nations present in the data, keeping the choice. A chosen nation that the data
+    /// does not have (chosen for the whole account, then a switch to recorded battles) stays in the list and stays
+    /// chosen: the filter and its label go on saying the same thing, and nothing matches until it is removed.
+    /// </summary>
     public void SetNations(IEnumerable<string> keys)
     {
         var current = Nation?.Value;
+        if (current is not null) keys = keys.Append(current);
         _quiet = true;
         Nations.Clear();
         Nations.Add(NationAll);
@@ -204,13 +209,18 @@ public sealed partial class AnalyticsFilterViewModel : ObservableObject
         foreach (var p in ShipPicks) p.IsVisible = value.Length == 0 || p.Label.Contains(value, StringComparison.CurrentCultureIgnoreCase);
     }
 
-    /// <summary>The ships to pick from (those in the data), keeping the checked ones.</summary>
+    /// <summary>
+    /// The ships to pick from (those in the data), keeping the checked ones. A checked ship that the data does not
+    /// have stays in the list with 0 battles, for the same reason as a chosen nation in <see cref="SetNations"/>.
+    /// </summary>
     public void SetShips(IEnumerable<(ShipMeta Ship, int Battles)> ships)
     {
+        var list = ships.ToList();
         var chosen = ShipPicks.Where(p => p.IsChecked).Select(p => p.Ship.Id).ToHashSet();
+        list.AddRange(ShipPicks.Where(p => p.IsChecked && list.All(s => s.Ship.Id != p.Ship.Id)).Select(p => (p.Ship, 0)).ToList());
         _quiet = true;
         ShipPicks.Clear();
-        foreach (var (ship, battles) in ships.OrderBy(s => s.Ship.Tier ?? 0).ThenBy(s => s.Ship.Name))
+        foreach (var (ship, battles) in list.OrderBy(s => s.Ship.Tier ?? 0).ThenBy(s => s.Ship.Name))
             ShipPicks.Add(new ShipPick(ship, battles, OnShipPicked) { IsChecked = chosen.Contains(ship.Id) });
         _quiet = false;
         OnPropertyChanged(nameof(ShipButtonText));

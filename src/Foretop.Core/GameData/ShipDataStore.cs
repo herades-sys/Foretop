@@ -227,6 +227,50 @@ public sealed class ShipDataStore
     private GameFileSystem? _fs;
     private readonly Dictionary<string, ArmourMesh?> _meshes = new(StringComparer.OrdinalIgnoreCase);
 
+    // The file index lists every file of the client (398,203 entries, 94 MB of managed memory for build 13699633) and
+    // is needed only while armour models or replays are opened. It is let go after a while without use and read again
+    // when next needed (about a third of a second). Everything that touches _fs holds _fsGate, the release included,
+    // so nobody can lose the index while working with it.
+    private Timer? _fsRelease;
+    private long _fsLastUse;
+
+    /// <summary>How long the game's file index stays in memory after its last use.</summary>
+    internal TimeSpan IndexIdleRelease { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>Is the game's file index in memory right now (for tests).</summary>
+    internal bool IndexLoaded => Volatile.Read(ref _fs) is not null;
+
+    /// <summary>Called when a user of the index (or of the armour models read through it) is done, still holding the gate:
+    /// the idle time starts again.</summary>
+    private void IndexUsed()
+    {
+        if (_fs is null) return;
+        _fsLastUse = Environment.TickCount64;
+        _fsRelease ??= new Timer(_ => ReleaseIdleIndex(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _fsRelease.Change(IndexIdleRelease, Timeout.InfiniteTimeSpan);
+    }
+
+    private void ReleaseIdleIndex()
+    {
+        if (!_fsGate.Wait(0)) return; // in use right now: its user starts the idle time again when done
+        try
+        {
+            if (_fs is null) return;
+            var left = IndexIdleRelease - TimeSpan.FromMilliseconds(Environment.TickCount64 - _fsLastUse);
+            if (left > TimeSpan.Zero)
+            {
+                _fsRelease?.Change(left, Timeout.InfiniteTimeSpan); // used again since this was due
+                return;
+            }
+            _log.LogInformation("Game file index released after {Minutes:0.#} min without use ({Count} entries)", IndexIdleRelease.TotalMinutes, _fs.Count);
+            _fs = null; // armour models already read stay cached; the next read of the game files opens the index again
+        }
+        finally
+        {
+            _fsGate.Release();
+        }
+    }
+
     /// <summary>
     /// The hull armour model of a ship, read from the client when first asked for (about 0.5 s for the file index,
     /// then well under 100 ms per ship). Null when there is no game installation or no armour model for the hull.
@@ -263,6 +307,7 @@ public sealed class ShipDataStore
         }
         finally
         {
+            IndexUsed();
             _fsGate.Release();
         }
     }
@@ -295,6 +340,7 @@ public sealed class ShipDataStore
         }
         finally
         {
+            IndexUsed();
             _fsGate.Release();
         }
     }

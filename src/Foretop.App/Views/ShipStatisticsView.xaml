@@ -38,7 +38,7 @@
                    Text="Double-click a ship to open its profile. Random battles only. Personal rating uses the expected values Foretop downloads; under 10 battles it says little." />
         <Border Style="{StaticResource Card}" Padding="0" VerticalAlignment="Top"
                 Visibility="{Binding OwnShips.Count, Converter={x:Static views:NonZeroToVisible.Instance}}">
-            <DataGrid x:Name="Grid" ItemsSource="{Binding OwnShips}" RowHeight="28" MouseDoubleClick="OnRowOpen" AutomationProperties.Name="Ship Statistics">
+            <DataGrid x:Name="Grid" ItemsSource="{Binding OwnShips}" RowHeight="28" MouseDoubleClick="OnRowOpen" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Ship Statistics">
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Header="SHIP" SortMemberPath="Name" Width="*" MinWidth="160">
                         <DataGridTemplateColumn.CellTemplate>

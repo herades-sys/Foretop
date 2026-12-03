@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Foretop.App.Services;
 using Foretop.Core.Api;
 using Foretop.Core.Game;
 using Foretop.Core.Stats;
@@ -13,6 +14,7 @@ namespace Foretop.App.ViewModels;
 public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly AppHost _host;
+    private readonly DispatcherTimer _statusTimer;
     private bool _dirty = true;
 
     /// <summary>Battles further apart than this start a new session.</summary>
@@ -24,15 +26,32 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         _host = host;
         var ui = Dispatcher.CurrentDispatcher;
-        var timer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => UpdateStatus(), ui);
-        timer.Start();
+        _statusTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => UpdateStatus(), ui);
+        _statusTimer.Start(); // the Dashboard is the first page
         UpdateStatus();
         host.Results.Changed += () => ui.BeginInvoke(() =>
         {
             _dirty = true; // a new battle also means a new history row; this reloads both
-            _ = EnsureLoadedAsync();
+            EnsureLoadedAsync().LogFailure(_host.Log, "Loading the Dashboard");
         });
     }
+
+    /// <summary>
+    /// The status cards are refreshed every 2 s, which counts the cached responses in the database each time. That
+    /// runs only while the page is on screen (the shell says when); coming back refreshes at once.
+    /// </summary>
+    public void SetShown(bool shown)
+    {
+        if (shown == _statusTimer.IsEnabled) return;
+        if (shown)
+        {
+            UpdateStatus();
+            _statusTimer.Start();
+        }
+        else _statusTimer.Stop();
+    }
+
+    internal bool IsRefreshingStatus => _statusTimer.IsEnabled;
 
     public ObservableCollection<OwnBattleRow> OwnBattles { get; } = [];
     [ObservableProperty] private ResultSummaryView? _sessionResults;
@@ -67,6 +86,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         catch (Exception ex)
         {
             _host.Log.LogError(ex, "Loading battle results failed");
+            LoadError = "Your results could not be loaded: " + FriendlyError.Of(ex) + " Details are in the log (Settings → About → Open log folder).";
         }
     }
 
@@ -86,6 +106,10 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private HistoryRow? _lastBattle;
     [ObservableProperty] private string _historySummary = "";
     [ObservableProperty] private bool _hasHistory;
+    /// <summary>Why the page could not be filled (shown in red under the title); null when it could.</summary>
+    [ObservableProperty] private string? _loadError;
+
+    private const string LoadingText = "Loading recorded battles…";
 
     public void MarkDirty() => _dirty = true;
 
@@ -94,6 +118,8 @@ public sealed partial class DashboardViewModel : ObservableObject
         UpdateStatus();
         if (!_dirty) return;
         _dirty = false;
+        if (HistorySummary.Length == 0) HistorySummary = LoadingText; // the first load of a long history takes a moment
+        LoadError = null;
         try
         {
             var rows = await Task.Run(() => HistoryViewModel.LoadRows(_host));
@@ -122,6 +148,9 @@ public sealed partial class DashboardViewModel : ObservableObject
         catch (Exception ex)
         {
             _host.Log.LogError(ex, "Dashboard load failed");
+            _dirty = true; // the next visit tries again
+            if (HistorySummary == LoadingText) HistorySummary = "";
+            LoadError = "The recorded battles could not be loaded: " + FriendlyError.Of(ex) + " Details are in the log (Settings → About → Open log folder).";
         }
     }
 

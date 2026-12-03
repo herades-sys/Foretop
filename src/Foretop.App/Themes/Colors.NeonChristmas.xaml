@@ -12,6 +12,7 @@
     <SolidColorBrush x:Key="Selected" Color="#123746" />
     <SolidColorBrush x:Key="Border" Color="#263541" />
     <SolidColorBrush x:Key="Border2" Color="#3B5260" />
+    <SolidColorBrush x:Key="InputBorder" Color="#4E6D7F" />
     <SolidColorBrush x:Key="RowHover" Color="#17232C" />
     <SolidColorBrush x:Key="RowSelected" Color="#12313D" />
     <SolidColorBrush x:Key="SelfRow" Color="#10291D" />
@@ -29,7 +30,7 @@
     <SolidColorBrush x:Key="StatusAmber" Color="#FFB627" />
     <SolidColorBrush x:Key="StatusRed" Color="#FF7466" />
     <SolidColorBrush x:Key="NoticeBg" Color="#2A2100" />
-    <SolidColorBrush x:Key="Friendly" Color="#4C86F2" />
+    <SolidColorBrush x:Key="Friendly" Color="#4E88F2" />
     <SolidColorBrush x:Key="ChatOverlay" Color="#E6090D12" />
     <SolidColorBrush x:Key="Enemy" Color="#FFC060" />
     <SolidColorBrush x:Key="RateRed" Color="#FF7466" />

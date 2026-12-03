@@ -7,6 +7,10 @@
     <FontFamily x:Key="HeadingFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="NumFont">Cascadia Mono, Consolas</FontFamily>
 
+    <!-- Text size (Settings): the window scales its whole content. Tooltips, right-click menus and drop-down lists are
+         windows of their own, so they take the same scale from here. FontManager.ApplyScale replaces this value. -->
+    <ScaleTransform x:Key="UiScaleTransform" ScaleX="1" ScaleY="1" />
+
     <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
@@ -313,10 +317,11 @@
     </Style>
 
     <!-- Inputs -->
+    <!-- Input boxes, tick boxes and drop-downs: their edge (InputBorder) stands out 3:1 from the surface around it. -->
     <Style TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="Background" Value="{DynamicResource Input}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Border2}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}" />
         <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="30" />
@@ -495,7 +500,7 @@
     <Style TargetType="PasswordBox">
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="Background" Value="{DynamicResource Input}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Border2}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}" />
         <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="30" />
@@ -528,7 +533,7 @@
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
                         <Border x:Name="box" Width="16" Height="16" CornerRadius="3" BorderThickness="1"
-                                BorderBrush="{DynamicResource Border2}" Background="{DynamicResource Input}" VerticalAlignment="Center">
+                                BorderBrush="{DynamicResource InputBorder}" Background="{DynamicResource Input}" VerticalAlignment="Center">
                             <Path x:Name="tick" Data="M3.5 8.5l3 3l6-7" Stroke="{DynamicResource AccentButtonFg}" StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
                         </Border>
@@ -597,6 +602,7 @@
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
         <Setter Property="Padding" Value="8,6" />
+        <Setter Property="LayoutTransform" Value="{DynamicResource UiScaleTransform}" />
     </Style>
 
     <!-- DataGrid: compact, dark -->
@@ -719,7 +725,7 @@
 
     <!-- ComboBox -->
     <ControlTemplate x:Key="ComboToggle" TargetType="ToggleButton">
-        <Border x:Name="b" Background="{DynamicResource Input}" BorderBrush="{DynamicResource Border2}" BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}">
+        <Border x:Name="b" Background="{DynamicResource Input}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}">
             <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource TextDim}" StrokeThickness="1.5" />
         </Border>
         <ControlTemplate.Triggers>
@@ -745,7 +751,8 @@
                         <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"
                                PopupAnimation="Fade">
                             <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border2}" BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}"
-                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320" Margin="0,2,0,0">
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320" Margin="0,2,0,0"
+                                    LayoutTransform="{DynamicResource UiScaleTransform}">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsPresenter />
                                 </ScrollViewer>
@@ -785,6 +792,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="HasDropShadow" Value="False" />
+        <Setter Property="LayoutTransform" Value="{DynamicResource UiScaleTransform}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">

@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Foretop.App.Services;
 using Foretop.Core.Api;
 using Foretop.Core.Game;
 
@@ -47,10 +48,15 @@ public sealed partial class ShellViewModel : ObservableObject
 
         IsSidebarCollapsed = host.Settings.Current.SidebarCollapsed;
         UiScale = Services.FontManager.ClampScale(host.Settings.Current.TextScale);
+        // Every settings save comes through here (window size, sidebar, columns too): the font is applied again only
+        // when it was changed, since that lays out the whole window anew.
+        var font = host.Settings.Current.FontFamily;
         host.Settings.Changed += s => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             UiScale = Services.FontManager.ClampScale(s.TextScale);
-            Services.FontManager.Apply(s.FontFamily);
+            if (s.FontFamily == font) return;
+            font = s.FontFamily;
+            Services.FontManager.Apply(font);
         });
         Live.ProfileRequested += (name, region) => OpenProfile(name, region);
         Statistics.ProfileRequested += OpenProfile;
@@ -59,7 +65,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Live.ClanRequested += (tag, region) =>
         {
             SelectedPage = Page.Clans;
-            _ = Clans.OpenTagAsync(tag, region);
+            Clans.OpenTagAsync(tag, region).LogFailure(_host.Log, "Opening a clan");
         };
         Dashboard.ProfileRequested += OpenProfile;
         Live.HistoryChanged += () => { History.MarkDirty(); Statistics.MarkDirty(); Dashboard.MarkDirty(); };
@@ -67,7 +73,7 @@ public sealed partial class ShellViewModel : ObservableObject
         host.Results.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             History.MarkDirty();
-            if (SelectedPage == Page.History) _ = History.EnsureLoadedAsync();
+            if (SelectedPage == Page.History) History.EnsureLoadedAsync().LogFailure(_host.Log, "Loading Battle History");
         });
         host.Ships.Updated += () =>
         {
@@ -87,8 +93,8 @@ public sealed partial class ShellViewModel : ObservableObject
             History.MarkDirty();
             Statistics.MarkDirty();
             Dashboard.MarkDirty();
-            if (SelectedPage == Page.Dashboard) _ = Dashboard.EnsureLoadedAsync();
-            if (SelectedPage == Page.History) _ = History.EnsureLoadedAsync();
+            if (SelectedPage == Page.Dashboard) Dashboard.EnsureLoadedAsync().LogFailure(_host.Log, "Loading the Dashboard");
+            if (SelectedPage == Page.History) History.EnsureLoadedAsync().LogFailure(_host.Log, "Loading Battle History");
             Replays.RefreshNames();
             Live.RefreshNames();
         });
@@ -104,7 +110,7 @@ public sealed partial class ShellViewModel : ObservableObject
         };
 
         _currentContent = Dashboard;
-        _ = Dashboard.EnsureLoadedAsync();
+        Dashboard.EnsureLoadedAsync().LogFailure(_host.Log, "Loading the Dashboard");
 
         Live.BattleShown += live =>
         {
@@ -170,6 +176,8 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>Interface scale from Settings → Text size.</summary>
     [ObservableProperty] private double _uiScale = 1.0;
 
+    partial void OnUiScaleChanged(double value) => Services.FontManager.ApplyScale(value);
+
     [RelayCommand]
     private void ToggleSidebar()
     {
@@ -193,8 +201,30 @@ public sealed partial class ShellViewModel : ObservableObject
     public void OpenProfile(string name, Region? region)
     {
         SelectedPage = Page.Profiles;
-        _ = Profiles.OpenAsync(name, region: region);
+        Profiles.OpenAsync(name, region: region).LogFailure(_host.Log, "Opening a player profile");
     }
+
+    private bool _windowShown = true;
+
+    /// <summary>
+    /// Called by the window when it is minimised or shown again. The status texts are refreshed by timers (every
+    /// second here, every 2 s with a database count on the Dashboard); they run only while there is something on
+    /// screen to refresh.
+    /// </summary>
+    public void SetWindowShown(bool shown)
+    {
+        if (shown == _windowShown) return;
+        _windowShown = shown;
+        if (shown)
+        {
+            UpdateStatus();
+            _statusTimer.Start();
+        }
+        else _statusTimer.Stop();
+        Dashboard.SetShown(shown && SelectedPage == Page.Dashboard);
+    }
+
+    internal bool IsRefreshingStatus => _statusTimer.IsEnabled;
 
     private void OpenRecorded(Core.Data.BattleRecord record)
     {
@@ -213,11 +243,12 @@ public sealed partial class ShellViewModel : ObservableObject
         CanGoForward = _forward.Count > 0;
 
         CurrentContent = PageContent(newValue);
-        if (newValue == Page.History) _ = History.EnsureLoadedAsync();
-        if (newValue == Page.Replays) _ = Replays.EnsureLoadedAsync();
+        if (newValue == Page.History) History.EnsureLoadedAsync().LogFailure(_host.Log, "Loading Battle History");
+        if (newValue == Page.Replays) Replays.EnsureLoadedAsync().LogFailure(_host.Log, "Loading the replay list");
         if (oldValue == Page.Replays && newValue != Page.Replays) Replays.OnHidden();
-        if (newValue == Page.Analytics) _ = Analytics.EnsureLoadedAsync();
-        if (newValue == Page.Dashboard) _ = Dashboard.EnsureLoadedAsync();
+        if (newValue == Page.Analytics) Analytics.EnsureLoadedAsync().LogFailure(_host.Log, "Loading Analytics");
+        if (newValue == Page.Dashboard) Dashboard.EnsureLoadedAsync().LogFailure(_host.Log, "Loading the Dashboard");
+        Dashboard.SetShown(_windowShown && newValue == Page.Dashboard);
         if (newValue == Page.PlayerSearch) PlayerSearch.OnShown();
         if (newValue == Page.Clans) Clans.OnShown();
         if (newValue == Page.Ships) Ships.OnShown();

@@ -3,7 +3,13 @@
 #
 #   powershell -ExecutionPolicy Bypass -File build\build.ps1            # full build
 #   powershell -ExecutionPolicy Bypass -File build\build.ps1 -SkipTests
-param([switch]$SkipTests)
+#   powershell -ExecutionPolicy Bypass -File build\build.ps1 -AllowDirty
+#
+# A release is built from committed sources with the tests run. With uncommitted changes the script stops unless
+# -AllowDirty is given; a build made with -AllowDirty or -SkipTests gets NOT-FOR-RELEASE.txt in dist\ saying why.
+# Packages are restored in locked mode (packages.release.lock.json, see Directory.Build.props) and the build starts
+# from clean output folders, with the .NET SDK that global.json names.
+param([switch]$SkipTests, [switch]$AllowDirty)
 
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path "$PSScriptRoot\.."
@@ -11,7 +17,9 @@ Set-Location $repo
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
 [xml]$props = Get-Content "$repo\Directory.Build.props"
-$version = $props.Project.PropertyGroup.Version
+# The one <Version> element, whichever property group it is in.
+$version = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+if (-not $version) { throw 'No <Version> in Directory.Build.props.' }
 $dist = "$repo\dist"
 $out = "$repo\build\out"
 Write-Host "Foretop $version"
@@ -21,6 +29,21 @@ function Step($name, [scriptblock]$body) {
     & $body
     if ($LASTEXITCODE -ne 0) { throw "$name failed (exit $LASTEXITCODE)" }
 }
+
+# What makes this build unfit for a release; empty for a release build.
+$notRelease = @()
+$commit = (git -C $repo rev-parse --short HEAD 2>$null)
+if ($LASTEXITCODE -ne 0) { throw 'This is not a git checkout: the build cannot tell which sources it is made from.' }
+$changed = @(git -C $repo status --porcelain)
+if ($changed.Count -gt 0) {
+    if (-not $AllowDirty) {
+        $changed | Select-Object -First 20 | ForEach-Object { Write-Host "   $_" }
+        throw "There are $($changed.Count) uncommitted changes. Commit them first, or pass -AllowDirty for a trial build."
+    }
+    $notRelease += "built from commit $commit with $($changed.Count) uncommitted changes"
+}
+if ($SkipTests) { $notRelease += 'the tests were not run' }
+Write-Host "   commit $commit, .NET SDK $(dotnet --version)"
 
 # Keep earlier builds: move them aside instead of deleting.
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
@@ -34,13 +57,23 @@ foreach ($old in @($dist, $out)) {
 }
 New-Item -ItemType Directory -Force $dist, "$out\publish" | Out-Null
 
+# Nothing left from an earlier build (for one, a build with development switches shares these folders).
+Step 'Clean' { dotnet clean "$repo\Foretop.slnx" -c Release --nologo -v q }
+Step 'Restore (locked package versions)' {
+    dotnet restore "$repo\Foretop.slnx" -p:Configuration=Release --locked-mode --nologo -v q
+}
+
 if (-not $SkipTests) {
-    Step 'Tests' { dotnet test "$repo\tests\Foretop.Tests" -c Release --nologo -v q }
-    Step 'App tests' { dotnet test "$repo\tests\Foretop.App.Tests" -c Release --nologo -v q }
+    Step 'Tests' { dotnet test "$repo\tests\Foretop.Tests" -c Release --no-restore --nologo -v q }
+    Step 'App tests' { dotnet test "$repo\tests\Foretop.App.Tests" -c Release --no-restore --nologo -v q }
 }
 
 Step 'Publish (self-contained, single file)' {
-    dotnet publish "$repo\src\Foretop.App" -c Release -o "$out\publish" --nologo -v q
+    dotnet publish "$repo\src\Foretop.App" -c Release -o "$out\publish" --no-restore -p:DevSwitches=false --nologo -v q
+}
+$built = (Get-Item "$out\publish\Foretop.exe").VersionInfo.ProductVersion
+if ($built -ne $version -and -not $built.StartsWith("$version+")) {
+    throw "Foretop.exe says version '$built', Directory.Build.props says '$version'."
 }
 # Only the exe ships; pdbs are embedded or not needed.
 Get-ChildItem "$out\publish" -File | Where-Object { $_.Name -ne 'Foretop.exe' } | ForEach-Object {
@@ -73,8 +106,18 @@ Foretop is not affiliated with or endorsed by Wargaming.
 "@ | Set-Content -Encoding utf8 "$portable\README.txt"
 Compress-Archive -Path $portable -DestinationPath "$dist\Foretop-$version-portable-x64.zip" -CompressionLevel Optimal
 
+if ($notRelease.Count -gt 0) {
+    "Foretop $version - trial build, not for release: $($notRelease -join '; ')." | Set-Content -Encoding utf8 "$dist\NOT-FOR-RELEASE.txt"
+}
+
+# SHA256SUMS.txt in the form `sha256sum -c` and `shasum -a 256 -c` read: lower-case hash, two spaces, file name.
 Write-Host '== Result'
-Get-ChildItem $dist | ForEach-Object {
-    $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
-    "{0}  {1,8:N1} MB  sha256 {2}" -f $_.Name, ($_.Length / 1MB), $hash
-} | Tee-Object -FilePath "$dist\SHA256SUMS.txt"
+$files = Get-ChildItem $dist -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object Name
+$sums = foreach ($f in $files) {
+    $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host ([string]::Format([cultureinfo]::InvariantCulture, '   {0}  {1,8:N1} MB', $f.Name, $f.Length / 1MB))
+    "$hash  $($f.Name)"
+}
+[IO.File]::WriteAllText("$dist\SHA256SUMS.txt", ($sums -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
+$sums | ForEach-Object { Write-Host "   $_" }
+if ($notRelease.Count -gt 0) { Write-Warning "Trial build, not for release: $($notRelease -join '; ')." }

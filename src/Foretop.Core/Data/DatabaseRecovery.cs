@@ -7,6 +7,12 @@ namespace Foretop.Core.Data;
 public static class DatabaseRecovery
 {
     /// <summary>
+    /// Name of the folder under archive\ a damaged database is moved to: the local time, in this format. The privacy
+    /// cleanup recognises set-aside databases by it (<see cref="PrivacyCleanup"/>).
+    /// </summary>
+    public const string SetAsideFolderFormat = "yyyy-MM-dd_HHmmss";
+
+    /// <summary>
     /// SQLite's own quick check on the file. Null = the file is fine (or could not be checked because it is in use, which
     /// is not damage); otherwise the problem SQLite reports.
     /// </summary>

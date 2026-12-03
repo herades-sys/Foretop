@@ -31,6 +31,10 @@ public sealed partial class PlayerSearchViewModel : ObservableObject
 
     [ObservableProperty] private string _query = "";
     [ObservableProperty] private string _message = "Type at least three letters of a player name.";
+    /// <summary>The message is an error from the API (shown in red), not a hint or a result count.</summary>
+    [ObservableProperty] private bool _messageIsError;
+
+    partial void OnMessageChanged(string value) => MessageIsError = false; // the two failure paths set it after the text
     [ObservableProperty] private bool _isSearching;
 
     partial void OnQueryChanged(string value)
@@ -71,6 +75,7 @@ public sealed partial class PlayerSearchViewModel : ObservableObject
         catch (WgApiException ex)
         {
             Message = ex.Message;
+            MessageIsError = true;
             _host.Log.LogInformation("Account id lookup failed: {Error}", ex.Message);
         }
         finally
@@ -119,6 +124,7 @@ public sealed partial class PlayerSearchViewModel : ObservableObject
         catch (WgApiException ex)
         {
             Message = ex.Message;
+            MessageIsError = true;
             _host.Log.LogInformation("Player search failed: {Error}", ex.Message);
         }
         finally

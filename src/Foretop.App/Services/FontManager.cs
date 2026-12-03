@@ -54,6 +54,19 @@ public static class FontManager
 
     public static double ClampScale(double scale) => scale is >= 0.8 and <= 2.0 ? scale : 1.0;
 
+    /// <summary>
+    /// The text size for everything outside the main window's own content: tooltips, right-click menus, drop-down
+    /// lists and the startup window take <c>UiScaleTransform</c> from the application's resources.
+    /// </summary>
+    public static void ApplyScale(double scale)
+    {
+        if (Application.Current is null) return;
+        var s = ClampScale(scale);
+        var transform = new ScaleTransform(s, s);
+        transform.Freeze();
+        Application.Current.Resources["UiScaleTransform"] = transform;
+    }
+
     /// <summary>Foretop's default first, then every installed font by name.</summary>
     public static IReadOnlyList<FontOption> InstalledFonts()
     {

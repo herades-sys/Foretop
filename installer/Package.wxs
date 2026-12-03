@@ -21,6 +21,29 @@
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPNOREPAIR" Value="1" />
 
+    <!--
+      A running Foretop keeps Foretop.exe open, so an upgrade or uninstall started by hand could not replace or remove
+      it. It is asked to close (as by its window's close button) and given up to 15 seconds; only the Foretop that
+      runs from this installation, not a portable copy elsewhere. If it does not close, Windows Installer goes on as
+      before. Foretop's own updater has already closed it by then, and this finds nothing to do.
+      Written without { } around [INSTALLFOLDER] (Windows Installer would take such braces away) and with PowerShell's
+      short names, because a custom action's command line may have 255 characters:
+      gps = Get-Process, ? = Where-Object, % = ForEach-Object, gp = Get-ItemProperty, rp = Remove-ItemProperty,
+      -ea 0 = no error when there is nothing to find.
+    -->
+    <CustomAction Id="CloseForetop" Directory="System64Folder" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -WindowStyle Hidden -Command &quot;$p=@(gps Foretop -ea 0|? Path -eq '[INSTALLFOLDER]Foretop.exe');if($p){$p|%{$null=$_.CloseMainWindow()};$p|Wait-Process -Timeout 15 -ea 0}&quot;" />
+    <!--
+      "Start with Windows" is a value Foretop writes for itself (Settings), so the installer does not own it. On an
+      uninstall (not an upgrade) it is removed if it points at this installation: it would start an exe that is gone.
+    -->
+    <CustomAction Id="RemoveAutostart" Directory="System64Folder" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -WindowStyle Hidden -Command &quot;$k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run';if((gp $k -ea 0).Foretop -like '*[INSTALLFOLDER]Foretop.exe*'){rp $k Foretop}&quot;" />
+    <InstallExecuteSequence>
+      <Custom Action="CloseForetop" Before="InstallValidate" />
+      <Custom Action="RemoveAutostart" After="InstallValidate" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="Foretop" />

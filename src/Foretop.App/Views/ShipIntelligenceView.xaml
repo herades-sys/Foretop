@@ -16,8 +16,15 @@
 
         <!-- Section bar -->
         <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="22,8" MinHeight="52">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding SourceText}" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center" />
+            <!-- The section tabs take the room they need; the source line gets the rest and is shortened in a narrow window
+                 (it used to be laid out first and cut the last tabs off). -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="1" Text="{Binding SourceText}" ToolTip="{Binding SourceText}" Style="{StaticResource Dim}" FontSize="12"
+                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
                 <Border Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton Style="{StaticResource Segment}" GroupName="ships" Content="Ship Database"
@@ -32,7 +39,7 @@
                                      IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Equipment}" />
                     </StackPanel>
                 </Border>
-            </DockPanel>
+            </Grid>
         </Border>
 
         <!-- After a game update -->

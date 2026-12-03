@@ -135,7 +135,8 @@ public sealed class FileLoggerProvider : ILoggerProvider
         _minLevel = minLevel;
         Directory.CreateDirectory(dir);
         _writer = Task.Run(WriteLoopAsync);
-        _ = Task.Run(() => Foretop.Core.Data.LogArchive.PackOldLogs(dir, Path.Combine(AppPaths.ArchiveDir, "logs"), TimeSpan.FromDays(30)));
+        _ = Task.Run(() => Foretop.Core.Data.LogArchive.PackOldLogs(dir, Path.Combine(AppPaths.ArchiveDir, "logs"), TimeSpan.FromDays(30),
+            warn: message => CreateLogger("Foretop.LogArchive").LogWarning("{Message}", message)));
     }
 
 
@@ -177,14 +178,32 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     private async Task WriteLoopAsync()
     {
+        var lost = 0;
+        string? reason = null;
         await foreach (var line in _channel.Reader.ReadAllAsync())
         {
             try
             {
                 var path = Path.Combine(_dir, $"foretop-{DateTime.Now:yyyyMMdd}.log");
-                await File.AppendAllTextAsync(path, line + Environment.NewLine);
+                var text = line + Environment.NewLine;
+                if (lost > 0)
+                    text = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                    {
+                        ["t"] = DateTimeOffset.Now.ToString("O"),
+                        ["level"] = nameof(LogLevel.Warning),
+                        ["cat"] = "Log",
+                        ["msg"] = $"{lost} log entries before this one could not be written: {reason}",
+                    }) + Environment.NewLine + text;
+                await File.AppendAllTextAsync(path, text);
+                lost = 0;
             }
-            catch (IOException) { /* logging must never crash the app */ }
+            // Logging must never crash the app, and no kind of error may end this loop: nothing would read the queue
+            // any more and it would grow until Foretop is closed. The entry is lost; the next one written says so.
+            catch (Exception ex)
+            {
+                lost++;
+                reason = ex.Message;
+            }
         }
     }
 

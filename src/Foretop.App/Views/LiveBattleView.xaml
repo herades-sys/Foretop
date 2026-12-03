@@ -54,7 +54,8 @@
                                   ToolTip="Choose which statistics the team tables show (also: right-click a column header)" />
                     <Popup IsOpen="{Binding IsColumnPickerOpen}" PlacementTarget="{Binding ElementName=ColumnPickerButton}" Placement="Bottom" StaysOpen="False"
                            AllowsTransparency="True">
-                        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,8" MinWidth="230">
+                        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,8" MinWidth="230"
+                                LayoutTransform="{DynamicResource UiScaleTransform}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,6">
                                     <Button DockPanel.Dock="Right" Content="Show all" Command="{Binding ShowAllColumnsCommand}" Padding="8,1" Margin="10,0,0,0" />
@@ -73,6 +74,9 @@
                         </Border>
                     </Popup>
                 </Grid>
+                <Button Content="Back to current battle" Command="{Binding BackToLiveBattleCommand}" Style="{StaticResource AccentButton}" Margin="0,0,6,0"
+                        ToolTip="A battle is running: show its teams again"
+                        Visibility="{Binding CanReturnToLive, Converter={StaticResource BoolVis}}" />
                 <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0"
                         ToolTip="Fetch fresh statistics, ignoring the cache" IsEnabled="{Binding HasBattle}" />
                 <Button Content="Open replay…" Command="{Binding OpenFileCommand}" Style="{StaticResource AccentButton}"
@@ -140,8 +144,18 @@
                 </Border>
             </StackPanel>
         </Border>
-        <DockPanel>
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- Wide: controls on the left, the strength bar fills the rest. Narrow (LiveBattleView.FitViewBar): the controls
+             wrap and the bar gets a line of its own. -->
+        <Grid x:Name="ViewBar">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ViewBarControls" Width="Auto" />
+                <ColumnDefinition x:Name="ViewBarRest" Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <WrapPanel x:Name="ViewControls" VerticalAlignment="Center">
                 <Border Style="{StaticResource SegmentedHost}" Margin="0,0,18,0">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton GroupName="viewmode" Style="{StaticResource Segment}" Content="Teams"
@@ -159,13 +173,13 @@
                 <ToggleButton Style="{StaticResource Chip}" Content="BB" IsChecked="{Binding ShowBB}" AutomationProperties.Name="Battleships" />
                 <ToggleButton Style="{StaticResource Chip}" Content="CV" IsChecked="{Binding ShowCV}" AutomationProperties.Name="Carriers" />
                 <ToggleButton Style="{StaticResource Chip}" Content="SS" IsChecked="{Binding ShowSS}" AutomationProperties.Name="Submarines" />
-            </StackPanel>
-            <StackPanel Margin="24,0,0,0" VerticalAlignment="Center">
+            </WrapPanel>
+            <StackPanel x:Name="StrengthPanel" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
                 <views:StrengthBar Share="{Binding FriendlyShare}" Height="6" />
                 <TextBlock Text="{Binding ComparisonText}" Style="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
-        </DockPanel>
+        </Grid>
         </StackPanel>
 
         <!-- Teams -->

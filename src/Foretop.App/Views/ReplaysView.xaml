@@ -9,7 +9,7 @@
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsDead}" Value="True"><Setter Property="Opacity" Value="0.4" /></DataTrigger>
+                            <DataTrigger Binding="{Binding IsDead}" Value="True"><Setter Property="Opacity" Value="0.6" /></DataTrigger>
                             <DataTrigger Binding="{Binding IsHidden}" Value="True"><Setter Property="Opacity" Value="0.7" /></DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -75,7 +75,8 @@
         <DockPanel x:Name="ListPanel" Width="290" Margin="0,0,12,0" Visibility="{Binding IsFullView, Converter={StaticResource InvBoolVis}}">
             <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Beside the title; under it when the list is at its narrowest (ReplaysView.xaml.cs). -->
+                    <StackPanel x:Name="ListButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
                         <Button Content="Folder" Command="{Binding OpenFolderCommand}" Margin="0,0,6,0" ToolTip="Open the replays folder" />
                         <Button Content="Reload" Command="{Binding ReloadCommand}" />
                     </StackPanel>
@@ -83,6 +84,8 @@
                 </DockPanel>
                 <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="11.5" Margin="0,3,0,0" TextWrapping="Wrap" />
             </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding ListEmptyText}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,0,0"
+                       Visibility="{Binding ListEmptyText, Converter={StaticResource NullVis}}" />
             <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
                 <ListBox x:Name="List" ItemsSource="{Binding Replays}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent"
                          AutomationProperties.Name="Replays"

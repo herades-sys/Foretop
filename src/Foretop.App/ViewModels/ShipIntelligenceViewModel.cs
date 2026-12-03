@@ -268,7 +268,20 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         foreach (var n in nations) NationOptions.Add(n);
         Nation = keep is not null && NationOptions.Contains(keep) ? keep : "All nations";
         ApplyFilter();
-        if (Current is not null && _host.ShipData.Find(Current.Name) is { } again) Open(again);
+        // The open ship and the compared ships are shown from the new data, in the section the user is on: a re-read
+        // of the game files must not take them from Armour, Comparison or Statistics back to the ship profile.
+        if (Current is not null && _host.ShipData.Find(Current.Name) is { } again)
+        {
+            Current = again;
+            BuildCurrent();
+        }
+        if (Compared.Count == 0) return;
+        for (var i = Compared.Count - 1; i >= 0; i--)
+        {
+            if (_host.ShipData.Find(Compared[i].Name) is { } fresh) Compared[i] = fresh;
+            else Compared.RemoveAt(i); // no longer in the game data
+        }
+        BuildComparison();
     }
 
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
@@ -334,7 +347,11 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<FactRow> _summary = [];
     [ObservableProperty] private string _shipTags = "";
 
-    partial void OnUseTopChanged(bool value) => BuildProfile();
+    partial void OnUseTopChanged(bool value)
+    {
+        BuildProfile();
+        if (Compared.Count > 0) BuildComparison(); // the comparison is for the same configuration as the profile
+    }
 
     [RelayCommand]
     private void OpenRow(ShipRow? row)
@@ -347,6 +364,12 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         Current = ship;
         ShowProfile = true;
         Section = ShipSection.Database;
+        BuildCurrent();
+    }
+
+    /// <summary>Profile, equipment and armour of the current ship, without changing the section on screen.</summary>
+    private void BuildCurrent()
+    {
         BuildProfile();
         BuildEquipment();
         BuildArmour();
@@ -647,7 +670,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatsMessage = "Could not load your ship results: " + ex.Message;
+            StatsMessage = "Could not load your ship results: " + Services.FriendlyError.Of(ex);
         }
         finally
         {
@@ -735,7 +758,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ArmourMeshMessage = "The armour model could not be read: " + ex.Message;
+            ArmourMeshMessage = "The armour model could not be read: " + Services.FriendlyError.Of(ex);
             _meshFor = null;
         }
         finally

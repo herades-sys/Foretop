@@ -48,7 +48,9 @@
                         </WrapPanel>
                         <TextBlock Text="{Binding CountText}" Style="{StaticResource Dim}" FontSize="12" />
                     </StackPanel>
-                    <DataGrid x:Name="Grid" ItemsSource="{Binding View}" MouseDoubleClick="OnRowOpen" RowHeight="30" SelectionMode="Single"
+                    <TextBlock DockPanel.Dock="Bottom" Text="No ship matches the search and filters." Style="{StaticResource Dim}" Margin="16,12,16,16"
+                               Visibility="{Binding HasItems, ElementName=Grid, Converter={StaticResource InvBoolVis}}" />
+                    <DataGrid x:Name="Grid" ItemsSource="{Binding View}" MouseDoubleClick="OnRowOpen" views:GridKeys.EnterOpens="True" RowHeight="30" SelectionMode="Single"
                               AutomationProperties.Name="Ships">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="34" CanUserSort="False">

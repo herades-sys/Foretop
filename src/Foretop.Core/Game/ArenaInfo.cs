@@ -49,12 +49,32 @@ public sealed record ArenaInfo(
     /// Synthetic battle key. The file carries no battle ID, so this hashes the start
     /// time and the roster. Same battle → same key; it is not a Wargaming ID.
     /// </summary>
-    public string BattleKey { get; } = ComputeKey(StartedAt, Vehicles);
+    public string BattleKey { get; } = ComputeKey(StartedAt?.ToString("O", CultureInfo.InvariantCulture) ?? "-", Vehicles);
 
-    private static string ComputeKey(DateTime? startedAt, IReadOnlyList<ArenaVehicle> vehicles)
+    /// <summary>
+    /// The keys this battle has on a PC set to any time zone, <see cref="BattleKey"/> among them. The start time is
+    /// hashed as local time with the PC's UTC offset ("2026-12-02T20:15:00.0000000+01:00"), so the same file read
+    /// after a time-zone change (travel, another PC) gets another key. Keys already stored hold the offset of their
+    /// day and are not rewritten; instead, whoever looks a battle up by key (History, replay match) accepts each of
+    /// these. Offsets run from -14:00 to +14:00 in quarter hours, which covers every time zone.
+    /// </summary>
+    public IReadOnlyList<string> KeysForAnyOffset()
+    {
+        // Only a local time carries an offset in the key (the parser always gives one).
+        if (StartedAt is not { Kind: DateTimeKind.Local } started) return [BattleKey];
+        var local = started.ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fffffff", CultureInfo.InvariantCulture);
+        var keys = new List<string>(113);
+        for (var minutes = -14 * 60; minutes <= 14 * 60; minutes += 15)
+            keys.Add(ComputeKey(FormattableString.Invariant($"{local}{(minutes < 0 ? '-' : '+')}{Math.Abs(minutes) / 60:00}:{Math.Abs(minutes) % 60:00}"), Vehicles));
+        if (!keys.Contains(BattleKey)) keys.Add(BattleKey); // an offset off the quarter hour (historical zones)
+        return keys;
+    }
+
+    /// <param name="startedAt">The start time as text ("O" format), or "-" when the file has none.</param>
+    internal static string ComputeKey(string startedAt, IReadOnlyList<ArenaVehicle> vehicles)
     {
         var sb = new StringBuilder();
-        sb.Append(startedAt?.ToString("O", CultureInfo.InvariantCulture) ?? "-");
+        sb.Append(startedAt);
         foreach (var v in vehicles.OrderBy(v => v.Name, StringComparer.Ordinal))
             sb.Append('|').Append(v.Name).Append(':').Append(v.ShipId).Append(':').Append(v.Relation);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));

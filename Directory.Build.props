@@ -9,4 +9,16 @@
     <Deterministic>true</Deterministic>
     <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
+
+  <!--
+    Release builds record the exact version and content hash of every package in packages.release.lock.json, and
+    build\build.ps1 restores with locked-mode, so a release cannot pick up another package version unnoticed.
+    Release only: a Debug build resolves a different set (no win-x64 runtime, no single-file analyser), and one
+    file for both would be rewritten on every switch. After changing a package or the .NET SDK the lock files are
+    written again with the restore command in docs\TESTING.md ("Release build").
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(MSBuildProjectExtension)' == '.csproj'">
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)\packages.release.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
 </Project>

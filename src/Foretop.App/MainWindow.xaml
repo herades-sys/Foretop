@@ -130,6 +130,8 @@
                     <TextBlock Text="❄" FontFamily="Segoe UI Symbol" FontSize="10" Foreground="{DynamicResource ChristmasIce}" Opacity="0.24" Canvas.Left="31" Canvas.Top="2" />
                     <TextBlock Text="❄" FontFamily="Segoe UI Symbol" FontSize="12" Foreground="{DynamicResource ChristmasIce}" Opacity="0.28" Canvas.Left="50" Canvas.Top="22" />
                 </Canvas>
+                <!-- Ten pages need about 350 px; at a large text size in a low window the last ones were cut off. -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel Margin="0,8,0,0">
                     <RadioButton Style="{StaticResource NavButton}" Content="Dashboard" Tag="{StaticResource IconDashboard}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Dashboard}" />
@@ -152,6 +154,7 @@
                     <RadioButton Style="{StaticResource NavButton}" Content="Settings" Tag="{StaticResource IconSettings}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Settings}" />
                 </StackPanel>
+                </ScrollViewer>
                 </Grid>
             </DockPanel>
         </Border>

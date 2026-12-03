@@ -43,11 +43,14 @@ public static class GameModes
         _ => GameMode.Random,
     };
 
-    /// <summary>Account totals of a mode. Operations adds solo, division and hard division (no damage or kills there).</summary>
+    /// <summary>
+    /// Account totals of a mode. Ranked adds solo and the two division sizes; Operations adds solo, division and hard
+    /// division (no damage or kills there).
+    /// </summary>
     public static StatTotals? AccountTotals(AccountStatisticsDto? s, GameMode m) => s is null ? null : m switch
     {
         GameMode.Random => StatTotals.From(s.Pvp),
-        GameMode.Ranked => StatTotals.From(s.RankSolo),
+        GameMode.Ranked => Sum(s.RankSolo, s.RankDiv2, s.RankDiv3),
         GameMode.Coop => StatTotals.From(s.Pve),
         GameMode.Operations => Operations(s.OperSolo, s.OperDiv, s.OperDivHard),
         _ => null,
@@ -57,17 +60,21 @@ public static class GameModes
     public static StatTotals? ShipTotals(ShipStatsDto s, GameMode m) => m switch
     {
         GameMode.Random => StatTotals.From(s.Pvp),
-        GameMode.Ranked => StatTotals.From(s.RankSolo),
+        GameMode.Ranked => Sum(s.RankSolo, s.RankDiv2, s.RankDiv3),
         GameMode.Coop => StatTotals.From(s.Pve),
         GameMode.Operations => Operations(s.OperSolo, s.OperDiv, s.OperDivHard),
         _ => null,
     };
 
-    private static StatTotals? Operations(params StatsBlockDto?[] blocks)
+    /// <summary>The blocks of one mode added up. A block the API did not send counts as zero; null when it sent none.</summary>
+    private static StatTotals? Sum(params StatsBlockDto?[] blocks)
     {
         var present = blocks.Where(b => b is not null).Select(StatTotals.From).OfType<StatTotals>().ToList();
-        return present.Count == 0 ? null : TierFilter.Sum(present) with { CombatKnown = false };
+        return present.Count == 0 ? null : TierFilter.Sum(present);
     }
+
+    private static StatTotals? Operations(params StatsBlockDto?[] blocks) =>
+        Sum(blocks) is { } sum ? sum with { CombatKnown = false } : null;
 
     /// <summary>
     /// The player as seen in a game mode: overall, current-ship and per-tier totals of that mode. PR, damage vs.

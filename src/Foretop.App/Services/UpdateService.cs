@@ -242,13 +242,13 @@ public sealed partial class UpdateService : ObservableObject
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             _host.Log.LogWarning(ex, "Update download failed");
-            ProgressText = "The update could not be downloaded: " + ex.Message;
+            ProgressText = "The update could not be downloaded: " + FriendlyError.Of(ex);
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
             // PowerShell could not be started (blocked by policy, not installed): Foretop stays open.
             _host.Log.LogWarning(ex, "Update installer could not be started");
-            ProgressText = "The installer could not be started: " + ex.Message + " Download the installer from the release page instead.";
+            ProgressText = "The installer could not be started: " + FriendlyError.Of(ex) + " Download the installer from the release page instead.";
         }
         finally
         {

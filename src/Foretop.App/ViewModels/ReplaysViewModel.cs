@@ -79,6 +79,8 @@ public sealed partial class ReplaysViewModel : ObservableObject
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private bool _isOpening;
     [ObservableProperty] private string? _message;
+    /// <summary>What the empty list says in its place; null with replays in it.</summary>
+    [ObservableProperty] private string? _listEmptyText;
     [ObservableProperty] private ReplayScene? _scene;
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private string _subtitle = "";
@@ -126,11 +128,13 @@ public sealed partial class ReplaysViewModel : ObservableObject
     {
         IsLoading = true;
         Message = null;
+        if (Replays.Count == 0) ListEmptyText = "Reading the replays folder…";
         try
         {
             var list = await Task.Run(_host.Replays.List);
             Replays.Clear();
             foreach (var e in list) Replays.Add(Row(e));
+            ListEmptyText = list.Count == 0 ? "No replays to show." : null;
             _loaded = true;
             Summary = _host.Replays.Folder is null
                 ? "No game installation found, so there is no replays folder to read."
@@ -141,7 +145,8 @@ public sealed partial class ReplaysViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Summary = "The replays folder could not be read: " + ex.Message;
+            Summary = "The replays folder could not be read: " + Services.FriendlyError.Of(ex);
+            ListEmptyText = Replays.Count == 0 ? "The folder could not be read." : null;
         }
         finally
         {
@@ -188,17 +193,26 @@ public sealed partial class ReplaysViewModel : ObservableObject
         return data?.DisplayName ?? vehicle.Replace('-', ' ');
     }
 
+    private int _openRequest;
+
+    /// <summary>Stands in for reading the replay in the tests, which have no game installation; null in the app.</summary>
+    internal Func<string, Task<(ReplayData Data, MapAssets Map)>>? Opener { get; set; }
+
     [RelayCommand]
     private async Task OpenAsync(ReplayRow? row)
     {
         row ??= Selected;
         if (row is null) return;
+        // Opens can overlap (a double-click or Enter on another replay while one is still being read), and a short
+        // replay overtakes a long one: only the replay asked for last is shown, whichever finishes first.
+        var mine = ++_openRequest;
         Pause();
         IsOpening = true;
         Message = null;
         try
         {
-            var (data, map) = await _host.Replays.OpenAsync(row.Entry.Path);
+            var (data, map) = Opener is { } stub ? await stub(row.Entry.Path) : await _host.Replays.OpenAsync(row.Entry.Path);
+            if (mine != _openRequest) return;
             var scene = ReplayScene.Build(data, map, id => _host.ShipData.FindById(id) is { } s ? (s.DisplayName, s.Species, s.IsTestShip) : null);
             Allies.Clear();
             Enemies.Clear();
@@ -223,17 +237,17 @@ public sealed partial class ReplaysViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            Message = "This replay could not be opened: " + ex.Message;
+            if (mine == _openRequest) Message = "This replay could not be opened: " + Services.FriendlyError.Of(ex);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Anything else from a damaged or unusual file: a message on the page, not the crash dialog.
             _host.Log.LogError(ex, "Replay {Path} could not be opened", row.Entry.Path);
-            Message = "This replay could not be opened: " + ex.Message;
+            if (mine == _openRequest) Message = "This replay could not be opened: " + Services.FriendlyError.Of(ex);
         }
         finally
         {
-            IsOpening = false;
+            if (mine == _openRequest) IsOpening = false; // else the replay asked for after this one is still being read
         }
     }
 

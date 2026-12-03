@@ -9,7 +9,8 @@ Pick one:
 
 - **Installer** — run `Foretop-<version>-x64.msi`. It installs for your Windows
   account only (no administrator prompt) into `%LOCALAPPDATA%\Programs\Foretop` and
-  adds Foretop to the Start menu. Uninstall from *Settings → Apps*.
+  adds Foretop to the Start menu. Uninstall from *Settings → Apps*; that also removes Foretop's
+  "Start with Windows" entry. A newer installer run by hand asks a running Foretop to close first.
 - **Portable** — unzip `Foretop-<version>-portable-x64.zip` anywhere and run
   `Foretop.exe`.
 
@@ -165,7 +166,8 @@ tag comes first). In Live Battle, right-click a player → *Open clan* opens the
 Every detected battle (and every replay you open) is saved with everyone's
 statistics at that moment.
 
-- **Battle History** lists them with team averages. Double-click to see the full
+- **Battle History** lists them with team averages. Double-click (or select a row and press Enter, as in every
+  table that opens on a double-click) to see the full
   rosters again. Select two (Ctrl+click) to compare them. **YOUR PR** is your Personal Rating in that one battle:
   the wows-numbers formula on the battle's damage, kills and result, with the expected values of that day
   (calculated by Foretop, the same battle rating as in Analytics; a single battle varies a lot). It appears about
@@ -367,7 +369,7 @@ and sends nothing about you; it needs the GitHub repository to be public.
 | Show karma from WoWS Karma | The KARMA column and its lookup; sends the battle's account IDs to wows-karma.com. On by default. |
 | Theme | System (follows Windows), Dark, Light, Steel (refined dark, higher contrast), Chart Room (light, paper and navy ink) or Combat Information Center (near-black, dense, blue vs orange teams); for the holidays also Neon Christmas (Combat Information Center with a cyan interface, emerald success colours and static lights and snowflakes; nothing moves), a seasonal theme that will be removed again. A theme sets colours, corners, fonts and row height; a font chosen below overrides its fonts. |
 | Font | Any font installed on Windows (the list shows each in its own style); Default is Segoe UI. |
-| Text size | 90–150 %. Scales the whole interface, so tables and charts keep their proportions. |
+| Text size | 90–150 %. Scales the whole interface, so tables and charts keep their proportions; tooltips, menus, drop-down lists and the startup window follow. Windows' own message boxes keep their size. |
 | Check for updates | Look for a new version on GitHub after start and once a day (About → Updates). |
 | Compact mode | Fewer columns, tighter rows. |
 | Start with Windows / minimised | Launch on sign-in. |
@@ -413,6 +415,7 @@ your data. Everything it keeps stays on your PC in `%LOCALAPPDATA%\Foretop`:
 | Logs | 30 days as files, then in monthly zips, deleted once the whole month is older than 90 days |
 | Ship data read from the game (`shipdata\`), ship icons (`icons\`), downloaded updates (`updates\`) | no personal data; only the newest installer is kept |
 | A copy of the database from before an update changed its format (`archive\before-format-<n>\`) | **90 days** |
+| A database Foretop could not read and set aside (`archive\<date_time>\`) | **90 days** after it was set aside |
 
 Other players' data is deleted automatically after 90 days (shortly after start and then once a day), so a player who
 deletes their Wargaming account also disappears from Foretop: the GDPR right to erasure. A recorded battle older than
@@ -420,9 +423,11 @@ deletes their Wargaming account also disappears from Foretop: the GDPR right to 
 (privacy)*; Battle History, a player's past encounters and *Players you meet most* then count only the last 90 days.
 Settings → **Privacy and stored data** says the same and shows what the last cleanup removed. If the PC's clock is
 suddenly more than 30 days ahead of the last cleanup, the cleanup waits until the date is still the same 12 hours later,
-so a wrong clock cannot delete everything at once. One exception: a
-database Foretop could not read is moved to `archive\` and kept there so it can be recovered; delete it yourself if you
-don't need it.
+so a wrong clock cannot delete everything at once. A database Foretop could not read is moved to
+`archive\<date_time>\` so it can be recovered; it holds other players' data too, so it is deleted 90 days after it was
+set aside. Copy it elsewhere before then if you still need it. Rows deleted from the database are overwritten in the
+file. Your own statistics snapshots are kept by your account: the one your battles were recorded for, or the name in
+Settings → Your account.
 
 Foretop is not affiliated with or endorsed by Wargaming. World of Warships is a
 trademark of Wargaming.

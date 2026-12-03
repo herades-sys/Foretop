@@ -46,7 +46,35 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _applicationId = "";
     [ObservableProperty] private string _gameRoot = "";
     [ObservableProperty] private string _playerName = "";
-    [ObservableProperty] private string _detectedRoot = "";
+
+    /// <summary>
+    /// The game folder Foretop finds by itself. Looked for when Settings first shows it and off the UI thread: the
+    /// search reads the registry and the disk, and this view model is built before the first window.
+    /// </summary>
+    public string DetectedRoot
+    {
+        get
+        {
+            if (_detectedRoot is null)
+            {
+                _detectedRoot = "searching…";
+                FindDetectedRootAsync().LogFailure(_host.Log, "Looking for the game folder");
+            }
+            return _detectedRoot;
+        }
+    }
+    private string? _detectedRoot;
+
+    private async Task FindDetectedRootAsync()
+    {
+        string? found = null;
+        try { found = await Task.Run(GameLocator.FindGameRoot); }
+        finally
+        {
+            _detectedRoot = found ?? "not found";
+            OnPropertyChanged(nameof(DetectedRoot));
+        }
+    }
     [ObservableProperty] private bool _autoDetectBattles;
     [ObservableProperty] private bool _switchToLiveOnBattle;
     [ObservableProperty] private bool _compactMode;
@@ -54,8 +82,20 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<string> ThemeOptions => Services.ThemeManager.Options;
 
-    /// <summary>Installed fonts, read when Settings is first shown.</summary>
-    public IReadOnlyList<Services.FontOption> FontOptions => _fontOptions ??= Services.FontManager.InstalledFonts();
+    /// <summary>Installed fonts, read when Settings is first shown (not before the first window: it takes a while
+    /// with many fonts). The saved font is picked in the list at that moment.</summary>
+    public IReadOnlyList<Services.FontOption> FontOptions
+    {
+        get
+        {
+            if (_fontOptions is null)
+            {
+                _fontOptions = Services.FontManager.InstalledFonts();
+                Font = _fontOptions.FirstOrDefault(f => string.Equals(f.Name, _draft.FontFamily, StringComparison.OrdinalIgnoreCase)) ?? _fontOptions[0];
+            }
+            return _fontOptions;
+        }
+    }
     private IReadOnlyList<Services.FontOption>? _fontOptions;
     public IReadOnlyList<Services.ScaleOption> TextScaleOptions => Services.FontManager.TextScales;
     [ObservableProperty] private Services.FontOption? _font;
@@ -71,6 +111,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _playerCacheMinutes;
     [ObservableProperty] private int _clanCacheHours;
     [ObservableProperty] private string _testResult = "";
+    /// <summary>The last application ID test failed: its result is shown in red.</summary>
+    [ObservableProperty] private bool _testFailed;
     [ObservableProperty] private string _saveResult = "";
     [ObservableProperty] private bool _isTesting;
 
@@ -166,7 +208,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         SwitchToLiveOnBattle = _draft.SwitchToLiveOnBattle;
         CompactMode = _draft.CompactMode;
         Theme = Services.ThemeManager.Options.Contains(_draft.Theme) ? _draft.Theme : "System";
-        Font = FontOptions.FirstOrDefault(f => string.Equals(f.Name, _draft.FontFamily, StringComparison.OrdinalIgnoreCase)) ?? FontOptions[0];
         TextScale = TextScaleOptions.FirstOrDefault(o => Math.Abs(o.Value - _draft.TextScale) < 0.001) ?? TextScaleOptions[1];
         StartWithWindows = _draft.StartWithWindows;
         StartMinimized = _draft.StartMinimized;
@@ -177,7 +218,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         ApiRatePerSecond = _draft.ApiRatePerSecond;
         PlayerCacheMinutes = _draft.PlayerCacheMinutes;
         ClanCacheHours = _draft.ClanCacheHours;
-        DetectedRoot = GameLocator.FindGameRoot() ?? "not found";
     }
 
     [RelayCommand]
@@ -193,7 +233,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.SwitchToLiveOnBattle = SwitchToLiveOnBattle;
         s.CompactMode = CompactMode;
         s.Theme = Theme;
-        s.FontFamily = Font?.Name;
+        if (_fontOptions is not null) s.FontFamily = Font?.Name; // the list was never shown: the saved font stays
         s.TextScale = TextScale?.Value ?? 1.0;
         s.StartWithWindows = StartWithWindows;
         s.StartMinimized = StartMinimized;
@@ -214,11 +254,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             _host.Watcher.Poke();
             SaveResult = "Saved.";
             if (!string.IsNullOrWhiteSpace(ApplicationId)) IsEditingApplicationId = false;
-            _ = _host.Ships.EnsureLoadedAsync(s.Region, CancellationToken.None);
+            _host.Ships.EnsureLoadedAsync(s.Region, CancellationToken.None).LogFailure(_host.Log, "Loading the ship list");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SaveResult = "Could not save: " + ex.Message;
+            SaveResult = "Could not save: " + FriendlyError.Of(ex);
         }
     }
 
@@ -227,13 +267,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(ApplicationId))
         {
+            TestFailed = false;
             TestResult = "Enter an application ID first.";
             return;
         }
         IsTesting = true;
+        TestFailed = false;
         TestResult = "Testing…";
         var (ok, message) = await _host.Api.TestApplicationIdAsync(Region, ApplicationId.Trim(), CancellationToken.None);
         TestResult = (ok ? "✓ " : "✗ ") + message;
+        TestFailed = !ok;
         IsTesting = false;
     }
 

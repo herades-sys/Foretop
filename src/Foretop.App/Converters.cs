@@ -29,7 +29,29 @@ public sealed class RatingBrushConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 
-    internal static Brush Res(string key) => (Brush)Application.Current.Resources[key];
+    /// <summary>
+    /// The theme colour with this key. View models keep these brushes in stat cards and chart bars, which outlive a
+    /// theme switch, so a brush handed out here is not the palette's own (frozen) one but a copy that
+    /// <see cref="ThemeChanged"/> recolours: everything already built shows the new theme without being built again.
+    /// </summary>
+    internal static Brush Res(string key)
+    {
+        var app = Application.Current;
+        var now = (Brush)app.Resources[key];
+        // A brush that can change belongs to the thread that made it: off the UI thread, the palette's frozen one.
+        if (now is not SolidColorBrush solid || !app.Dispatcher.CheckAccess()) return now;
+        if (!Live.TryGetValue(key, out var live)) Live[key] = live = new SolidColorBrush(solid.Color);
+        return live;
+    }
+
+    private static readonly Dictionary<string, SolidColorBrush> Live = [];
+
+    /// <summary>Called on the UI thread after another palette was applied.</summary>
+    internal static void ThemeChanged()
+    {
+        foreach (var (key, brush) in Live)
+            if (Application.Current.Resources[key] is SolidColorBrush now) brush.Color = now.Color;
+    }
 
     /// <summary>Same thresholds as the converter, for view models that build chart data.</summary>
     public static Brush For(double? value, string metric) =>

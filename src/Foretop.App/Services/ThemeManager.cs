@@ -36,6 +36,7 @@ public static class ThemeManager
         if (dicts.Count > 0) dicts[0] = palette;
         else dicts.Insert(0, palette);
         Current = theme;
+        RatingBrushConverter.ThemeChanged(); // stat cards and chart bars built under the old palette
     }
 
     private static bool WindowsUsesLightTheme()

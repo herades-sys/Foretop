@@ -96,14 +96,7 @@ public sealed record PeriodStats(
                 expDmg += ed; expFrags += ef; expWins += ew / 100.0;
             }
         }
-        double? pr = null;
-        if (prBattles > 0 && expDmg > 0 && expFrags > 0 && expWins > 0)
-        {
-            var nDmg = Math.Max(0, (prDmg / expDmg - 0.4) / 0.6);
-            var nFrags = Math.Max(0, (prFrags / expFrags - 0.1) / 0.9);
-            var nWins = Math.Max(0, (prWins / expWins - 0.7) / 0.3);
-            pr = 700 * nDmg + 300 * nFrags + 150 * nWins;
-        }
+        var pr = PersonalRating.FromSums(prDmg, prFrags, prWins, expDmg, expFrags, expWins, prBattles);
         return new PeriodStats(battles.Count, wins, losses, draws, kills, deaths, damage, xp,
             Metric.Average(battles.Select(b => (double?)b.BaseXp)),
             Metric.Average(battles.Select(b => (double?)b.Spotting)),

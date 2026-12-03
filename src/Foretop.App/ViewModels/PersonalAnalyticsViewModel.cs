@@ -145,6 +145,7 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
     [ObservableProperty] private bool _hasBattles;
     [ObservableProperty] private string _summaryText = "";
     [ObservableProperty] private string _emptyText = "";
+    private const string LoadingText = "Loading your results…";
     [ObservableProperty] private string _lastTitle = "";
     [ObservableProperty] private string _lastSubtitle = "";
     [ObservableProperty] private string? _lastNotes;
@@ -173,6 +174,11 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
     private async Task ReloadAsync()
     {
         IsLoading = true;
+        if (!_loaded)
+        {
+            EmptyText = LoadingText;
+            OnPropertyChanged(nameof(RecordedEmptyText));
+        }
         try
         {
             var region = _host.Region;
@@ -205,11 +211,17 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         }
         catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException)
         {
-            EmptyText = "Your results could not be read: " + ex.Message;
+            EmptyText = "Your results could not be read: " + Services.FriendlyError.Of(ex);
+            OnPropertyChanged(nameof(RecordedEmptyText));
         }
         finally
         {
             IsLoading = false;
+            if (EmptyText == LoadingText) // ended in an error not named above: it is in the log, the page must not go on saying "Loading"
+            {
+                EmptyText = "Your results could not be loaded. Details are in the log (Settings → About → Open log folder).";
+                OnPropertyChanged(nameof(RecordedEmptyText));
+            }
         }
     }
 
@@ -378,6 +390,7 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         {
             "Win rate" => PersonalSeries.BuildRatio(ordered, b => (b.Result == 'W' ? 1 : 0, 1), mode, scale: 100),
             "Damage" => PersonalSeries.Build(ordered, b => b.Damage, mode),
+            "Battle rating" when mode != SeriesMode.PerBattle => RatingTrend(mode),
             "Battle rating" => PersonalSeries.Build(ordered, b => b.Rating, mode),
             "Kills" => PersonalSeries.Build(ordered, b => b.Kills, mode),
             "Deaths" => PersonalSeries.Build(ordered, b => b.Deaths, mode),
@@ -411,6 +424,15 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
             return new ChartBar(k.Label, c, c.ToString(Inv), RatingBrushConverter.Res("Accent"));
         }).ToList();
     }
+
+    /// <summary>
+    /// Battle rating over several battles (rolling 10, or all so far): the PR formula on their summed values, as the
+    /// PR card computes it, so the same battles give the same number in both places. The mean of the per-battle
+    /// ratings is another number.
+    /// </summary>
+    private List<(PersonalBattle Battle, double Value)> RatingTrend(SeriesMode mode) =>
+        PrProgression.Build(_filtered.Where(r => r.Battle is not null).Reverse().ToList(), mode == SeriesMode.Rolling ? 10 : null)
+            .Select(p => (p.Record.Battle!, p.Pr)).ToList();
 
     private string Tip(PersonalBattle b, double value) =>
         $"{b.When.LocalDateTime:g} · {b.Map} · {b.ShipName} ({TierText(b.Tier)})\n{b.ResultText}, {b.Damage:N0} damage, {b.Kills} kills, "
@@ -456,7 +478,7 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Windows.MessageBox.Show("The file could not be saved (is it open in another program?): " + ex.Message, "Foretop",
+            System.Windows.MessageBox.Show("The file could not be saved (is it open in another program?): " + Services.FriendlyError.Of(ex), "Foretop",
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
     }
@@ -517,30 +539,47 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
     // ------------------------------------------------------------------ tiers and ships
 
     private int _accountLoad;
+    private string? _accountFor; // name and server of the account whose totals are shown
 
-    private async Task LoadAccountAsync(string? name, Region region)
+    /// <summary>Stands in for the Wargaming API in the tests, which have no network; null in the app.</summary>
+    internal Func<string, Region, Task<PlayerSummary>>? AccountLoader { get; set; }
+
+    internal async Task LoadAccountAsync(string? name, Region region)
     {
         // Reloads can overlap (Reload, the timer): only the newest one fills the tables.
         var mine = ++_accountLoad;
+        // The totals shown stay until new ones have arrived, so a reload that fails does not empty the page. Only the
+        // totals of another account (another name or server) go at once: they must not stand in for this one.
+        var key = string.IsNullOrWhiteSpace(name) ? null : name + "|" + region;
+        if (_accountFor != key) ClearAccount();
         if (string.IsNullOrWhiteSpace(name) || !_host.Api.HasApplicationId)
         {
             AccountTierNote = "Needs your account name (Settings → Your account) and a Wargaming application ID.";
             return;
         }
         AccountTierNote = "Loading your per-ship statistics…";
-        _accountRecords = [];
         try
         {
-            var result = await _host.Stats.LoadAsync("personal:" + name, region, [new PlayerRequest(name, 1, 0, false)], RequestPriority.Normal, CancellationToken.None);
+            var loaded = AccountLoader is { } stub
+                ? await stub(name, region)
+                : (await _host.Stats.LoadAsync("personal:" + name, region, [new PlayerRequest(name, 1, 0, false)], RequestPriority.Normal, CancellationToken.None))[0];
             if (mine != _accountLoad) return;
-            _account = result[0];
-            if (_account.Ships is not { } ships)
+            if (loaded.Ships is not { } ships)
             {
-                AccountTierNote = _account.Hidden ? "Your profile is hidden, so the API gives no per-ship statistics." : "Per-ship statistics are not available.";
+                if (!loaded.Hidden)
+                {
+                    AccountLoadFailed(loaded.StatusText ?? "the Wargaming API gave none");
+                    return;
+                }
+                // An answer, not a failure: a hidden profile has no per-ship statistics, so none are shown.
+                ClearAccount();
+                AccountTierNote = "Your profile is hidden, so the API gives no per-ship statistics.";
                 return;
             }
             var expected = await _host.Expected.GetAsync(CancellationToken.None);
             if (mine != _accountLoad) return; // a newer load started meanwhile
+            _account = loaded;
+            _accountFor = key;
             _expected = expected;
             _accountShips = ships.Where(sh => sh.Totals.Battles > 0).ToList();
             BuildAccountRecords();
@@ -552,8 +591,23 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         catch (Exception ex) when (ex is WgApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             _host.Log.LogInformation("Personal tier analysis: {Error}", ex.Message);
-            AccountTierNote = "Your per-ship statistics could not be loaded: " + ex.Message;
+            if (mine == _accountLoad) AccountLoadFailed(Services.FriendlyError.Of(ex));
         }
+    }
+
+    /// <summary>The reason on the page; totals loaded before stay, and the note says from when they are.</summary>
+    private void AccountLoadFailed(string reason) =>
+        AccountTierNote = "Your per-ship statistics could not be loaded: " + reason
+            + (_accountRecords.Count > 0 ? $" — still showing the totals fetched {_account?.StatsFetchedAt?.LocalDateTime.ToString("g", Inv) ?? "earlier"}." : "");
+
+    private void ClearAccount()
+    {
+        _account = null;
+        _accountFor = null;
+        if (_accountShips.Count == 0 && _accountRecords.Count == 0) return;
+        _accountShips = [];
+        _accountRecords = [];
+        if (IsAccountSource) Rebuild();
     }
 
     [RelayCommand]

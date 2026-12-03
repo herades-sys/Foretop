@@ -12,6 +12,7 @@
     <SolidColorBrush x:Key="Selected" Color="#2A3F5C" />
     <SolidColorBrush x:Key="Border" Color="#2B3646" />
     <SolidColorBrush x:Key="Border2" Color="#3C4A5D" />
+    <SolidColorBrush x:Key="InputBorder" Color="#617896" />
     <SolidColorBrush x:Key="RowHover" Color="#222C3A" />
     <SolidColorBrush x:Key="RowSelected" Color="#1F3553" />
     <SolidColorBrush x:Key="SelfRow" Color="#18332F" />

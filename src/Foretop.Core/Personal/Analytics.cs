@@ -30,17 +30,7 @@ public readonly record struct PrParts(double Damage, double Frags, double Wins, 
         : new PrParts(t.Damage, t.Frags, t.Wins, e.AvgDamage * t.Battles, e.AvgFrags * t.Battles, e.WinRate / 100.0 * t.Battles, t.Battles);
 
     /// <summary>The wows-numbers formula; null when nothing has expected values.</summary>
-    public double? Pr
-    {
-        get
-        {
-            if (Battles == 0 || ExpDamage <= 0 || ExpFrags <= 0 || ExpWins <= 0) return null;
-            var nDmg = Math.Max(0, (Damage / ExpDamage - 0.4) / 0.6);
-            var nFrags = Math.Max(0, (Frags / ExpFrags - 0.1) / 0.9);
-            var nWins = Math.Max(0, (Wins / ExpWins - 0.7) / 0.3);
-            return 700 * nDmg + 300 * nFrags + 150 * nWins;
-        }
-    }
+    public double? Pr => PersonalRating.FromSums(Damage, Frags, Wins, ExpDamage, ExpFrags, ExpWins, Battles);
 }
 
 /// <summary>
@@ -133,6 +123,12 @@ public sealed record AnalyticsFilter
     public string? Mode { get; init; }
     /// <summary>Set by <see cref="Intersect"/> when the two filters cannot both hold (e.g. Random and Ranked).</summary>
     public bool NoMatch { get; init; }
+    /// <summary>
+    /// Set by <see cref="Intersect"/> when the global filter has a "last N": that filter is applied first and this
+    /// one narrows its result, so a chart filter never reaches battles outside the global last N. A copy made with
+    /// <c>with</c> keeps it: change the global filter before <see cref="Intersect"/>, not the result after it.
+    /// </summary>
+    public AnalyticsFilter? Within { get; init; }
 
     public bool NeedsDates => From is not null || To is not null || LastBattles is not null;
 
@@ -146,9 +142,13 @@ public sealed record AnalyticsFilter
         && (From is null || r.When is { } w1 && w1 >= From)
         && (To is null || r.When is { } w2 && w2 < To);
 
-    /// <summary>The matching records, newest first when dated; then "last N"; then ships below the minimum are dropped.</summary>
+    /// <summary>
+    /// The matching records, newest first when dated; then "last N"; then ships below the minimum are dropped. With
+    /// <see cref="Within"/>, all of this picks from that filter's result instead of from every record.
+    /// </summary>
     public List<AnalyticsRecord> Apply(IEnumerable<AnalyticsRecord> records)
     {
+        if (Within is not null) records = Within.Apply(records);
         var q = records.Where(Matches).OrderByDescending(r => r.When ?? DateTimeOffset.MinValue).ToList();
         if (LastBattles is int n) q = q.Where(r => r.When is not null).Take(n).ToList();
         if (MinBattles > 1)
@@ -161,7 +161,9 @@ public sealed record AnalyticsFilter
 
     /// <summary>
     /// Both filters at once (a chart's own filter on top of the global one): sets intersect, the higher minimum and
-    /// the narrower dates win. A chart filter can only narrow, never widen, the global selection.
+    /// the narrower dates win. A chart filter can only narrow, never widen, the global selection: this (global)
+    /// filter's "last N" battles are taken first, and <paramref name="other"/> then picks from those N. Taking the
+    /// newest N after both filters would bring in older battles that the page's own selection does not contain.
     /// </summary>
     public AnalyticsFilter Intersect(AnalyticsFilter other)
     {
@@ -187,6 +189,7 @@ public sealed record AnalyticsFilter
             LastBattles = LastBattles is int a && other.LastBattles is int b ? Math.Min(a, b) : LastBattles ?? other.LastBattles,
             Mode = Mode ?? other.Mode,
             NoMatch = noMatch,
+            Within = LastBattles is null ? Within : this,
         };
     }
 

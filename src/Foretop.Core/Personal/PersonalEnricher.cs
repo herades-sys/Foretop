@@ -15,7 +15,7 @@ public sealed class PersonalEnricher(BattleResultStore store, ReplayLibrary repl
 {
     private static readonly TimeSpan WaitForReplay = TimeSpan.FromDays(1);
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Dictionary<string, (DateTime Written, string? Key)> _keys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTime Written, string? Key, DateTime? Started)> _keys = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Rows were changed.</summary>
     public event Action? Changed;
@@ -33,12 +33,13 @@ public sealed class PersonalEnricher(BattleResultStore store, ReplayLibrary repl
             if (todo.Count == 0) return;
 
             var folder = replays.Folder;
-            var byKey = folder is null || !Directory.Exists(folder) ? [] : IndexReplays(folder, todo.Min(r => r.StartedAt));
+            var byStart = new Dictionary<DateTime, string>();
+            var byKey = folder is null || !Directory.Exists(folder) ? [] : IndexReplays(folder, todo.Min(r => r.StartedAt), byStart);
             foreach (var r in todo)
             {
                 ct.ThrowIfCancellationRequested();
                 var x = r.Extras ?? new PersonalExtras();
-                if (!byKey.TryGetValue(r.BattleKey, out var path))
+                if (!byKey.TryGetValue(r.BattleKey, out var path) && (path = ReplayUnderOtherOffset(r, byStart)) is null)
                 {
                     if (DateTimeOffset.UtcNow - (r.EndedAt ?? r.StartedAt) > WaitForReplay)
                     {
@@ -113,8 +114,32 @@ public sealed class PersonalEnricher(BattleResultStore store, ReplayLibrary repl
         "entity definitions could not be read",
     ];
 
+    /// <summary>
+    /// The replay of a battle whose key was made under another UTC offset than the PC has now (the key holds the
+    /// offset, see <see cref="ArenaInfo.KeysForAnyOffset"/>): after a time-zone change the replay's key no longer
+    /// equals the stored one. The replay's local start time minus the battle's true start is the offset of that day,
+    /// so only replays that start a whole number of quarter hours away are read again and compared.
+    /// </summary>
+    private static string? ReplayUnderOtherOffset(BattleResult r, Dictionary<DateTime, string> byStart)
+    {
+        if (byStart.Count == 0) return null;
+        var utc = r.StartedAt.UtcDateTime;
+        for (var minutes = -14 * 60; minutes <= 14 * 60; minutes += 15)
+        {
+            if (!byStart.TryGetValue(utc.AddMinutes(minutes), out var path)) continue;
+            try
+            {
+                if (ArenaInfoParser.TryParse(ReplayHeaderReader.ReadArenaJson(path), out var info, out _)
+                    && info!.KeysForAnyOffset().Contains(r.BattleKey)) return path;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+        }
+        return null;
+    }
+
     /// <summary>Battle key → replay path, for replays written after <paramref name="since"/> (header only, cached per file).</summary>
-    private Dictionary<string, string> IndexReplays(string folder, DateTimeOffset since)
+    /// <param name="byStart">Filled with the same replays by the local start time in their header.</param>
+    private Dictionary<string, string> IndexReplays(string folder, DateTimeOffset since, Dictionary<DateTime, string> byStart)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var path in Directory.EnumerateFiles(folder, "*.wowsreplay", SearchOption.AllDirectories))
@@ -125,14 +150,21 @@ public sealed class PersonalEnricher(BattleResultStore store, ReplayLibrary repl
             if (!_keys.TryGetValue(path, out var k) || k.Written != written)
             {
                 string? key = null;
+                DateTime? started = null;
                 try
                 {
-                    if (ArenaInfoParser.TryParse(ReplayHeaderReader.ReadArenaJson(path), out var info, out _)) key = info!.BattleKey;
+                    if (ArenaInfoParser.TryParse(ReplayHeaderReader.ReadArenaJson(path), out var info, out _))
+                    {
+                        key = info!.BattleKey;
+                        // The header's local time as it stands, whatever offset the PC has today.
+                        if (info.StartedAt is { } s) started = DateTime.SpecifyKind(s, DateTimeKind.Unspecified);
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
-                _keys[path] = k = (written, key);
+                _keys[path] = k = (written, key, started);
             }
             if (k.Key is { } bk) result[bk] = path;
+            if (k.Started is { } at) byStart[at] = path;
         }
         return result;
     }

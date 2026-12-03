@@ -28,7 +28,15 @@
                         </TextBox>
                     </DockPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,10">
-                        <TextBlock Text="{Binding Message}" Style="{StaticResource Dim}" />
+                        <TextBlock Text="{Binding Message}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MessageIsError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StatusRed}" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <TextBlock Text="  · searching…" Style="{StaticResource Dim}" Visibility="{Binding IsSearching, Converter={StaticResource BoolVis}}" />
                     </StackPanel>
                     <ItemsControl ItemsSource="{Binding Results}" ItemTemplate="{StaticResource PlayerChip}">

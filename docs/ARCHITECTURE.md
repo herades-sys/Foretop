@@ -100,8 +100,8 @@ cannot ship a working default ID and must not ship a hardcoded one.
 | Endpoint | Batch limit | Used for |
 |---|---|---|
 | `wows/account/list/` (`type=exact`) | 100 names | nickname → account ID |
-| `wows/account/info/` | 100 account IDs | totals, `hidden_profile`, `created_at`, `last_battle_time`; `extra=statistics.rank_solo,…` for other modes |
-| `wows/ships/stats/` | **1 account** (up to 100 ship IDs) | per-ship stats; needed for PR and "most played" |
+| `wows/account/info/` | 100 account IDs | totals, `hidden_profile`, `created_at`, `last_battle_time`; `extra=statistics.rank_solo,…` for other modes (names with the `statistics.` prefix; verified 2026-12-03) |
+| `wows/ships/stats/` | **1 account** (up to 100 ship IDs) | per-ship stats; needed for PR and "most played"; `extra=rank_solo,…` for other modes (bare names, the prefixed ones are rejected; verified 2026-12-03) |
 | ~~`wows/account/statsbydate/`~~ | — | **Removed by Wargaming**: returns `404 METHOD_NOT_FOUND` (verified 2026-11-14) |
 | `wows/clans/accountinfo/` (`extra=clan`) | 100 account IDs | clan tag |
 | `wows/encyclopedia/ships/` | 100 per page, paged | ship name, tier, class, nation, premium, icons |
@@ -303,6 +303,33 @@ other players they contain. A database with a higher format number than this ver
   far ahead would delete everything. When "now" is more than 30 days after the last cleanup, the first run only records
   the date; it deletes once the clock still says so at least 12 hours later. The cost: after a real break of more than
   30 days the first cleanup is half a day late.
+- **What the cleanup also covers** (December 2026): a database set aside as damaged (`archive\<date_time>\`, the
+  folder name is `DatabaseRecovery.SetAsideFolderFormat`) is deleted once that time is 90 days back and none of its
+  files was written since; only the three database files, and the folder only if it is then empty. Connections run
+  with `PRAGMA secure_delete = ON`, so deleted rows are overwritten (free pages left by earlier versions are not; no
+  `VACUUM` is run). The account named in Settings counts as "own" besides the accounts with recorded results.
+
+### Errors, development switches, release build
+
+- **Errors** (`App\Services\Errors.cs`). `BackgroundWork.LogFailure` is put on every task that is started and not
+  awaited, so its failure reaches the log. `FriendlyError.Of` turns an exception into the sentence shown on a page;
+  the technical text goes to the log only. `UnhandledErrorGate` decides what the global handler does with an error
+  that reached it: show it once per minute and error, count repeats, log at most 20 a minute, and at the third box
+  within a minute offer to close. An error that ends the process is written with `FileLoggerProvider.WriteNow`.
+- **Development switches** (`App\App.Development.cs`) are compiled only with `FORETOP_DEV`: Debug, or
+  `-p:DevSwitches=true`. `DevSwitches.Ignored` lists what a release was given and does not know; `App.OnStartup` logs
+  it. `--data-dir`, `--minimized`, `--software`, `--anonymize` and the ship-data helper switch are part of every build.
+- **Colours kept by view models.** `RatingBrushConverter.Res` hands out its own brush per colour key and
+  `ThemeManager.Apply` recolours them (`ThemeChanged`), so stat cards and chart bars built before a theme switch show
+  the new palette. Off the UI thread the palette's frozen brush is returned.
+- **Release build** (`build\build.ps1`): committed sources only (or `-AllowDirty`, which marks the output), `dotnet
+  clean`, restore in locked mode against `packages.release.lock.json` (Release only, see `Directory.Build.props`: a
+  Debug restore resolves another set of packages), the SDK from `global.json`, a check of the built exe's version,
+  and checksums in `sha256sum` form.
+- **Installer** (`installer\Package.wxs`): two custom actions without an extension, each one PowerShell command line
+  of at most 255 characters whose failure is ignored. `CloseForetop` (before `InstallValidate`) asks the Foretop that
+  runs from the install folder to close and waits up to 15 s. `RemoveAutostart` (uninstall only, not an upgrade)
+  deletes the `Run` value when it points at the install folder.
 
 ## 6. Security and policy
 
@@ -367,10 +394,11 @@ Changes:
 - **Offline:** when the API stays unreachable after retries, the last cached
   statistics are shown and marked "offline data"; names never seen before show an
   explicit error instead of "not found".
-- **Robustness:** an unreadable database is moved to `archive\<time>\` and a new
-  one created; one instance per Windows session (a second launch brings the first
+- **Robustness:** an unreadable database is moved to `archive\<time>\` (deleted by the cleanup 90 days later) and a
+  new one created; one instance per Windows session (a second launch brings the first
   to the front); unobserved task and unhandled exceptions are logged.
-- **Theme:** System / Dark / Light, switchable while running; the title bar
+- **Theme:** System (Windows' light or dark setting, read at start and when Settings are saved), Dark, Light, Steel,
+  Chart Room, Combat Information Center and the seasonal Neon Christmas; switchable while running; the title bar
   follows the theme.
 - Software rendering (`--software`) saves about 20 MB but costs smoothness, so it
   stays a diagnostic switch rather than the default.

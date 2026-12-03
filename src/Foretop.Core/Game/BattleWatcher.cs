@@ -27,6 +27,7 @@ public sealed class BattleWatcher : IDisposable
     private static readonly TimeSpan ProcessCheckInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan CandidateScanInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan StaleGrace = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan UnreadableRetryInterval = TimeSpan.FromSeconds(30);
 
     private readonly Func<string?> _rootOverride;
     private readonly ILogger _log;
@@ -38,6 +39,9 @@ public sealed class BattleWatcher : IDisposable
 
     private DateTime _lastFileWriteUtc = DateTime.MinValue;
     private string? _currentKey;
+    // The arena file that could not be read: which version of it (write time and length), and when it is tried again.
+    private (string Path, DateTime WriteUtc, long Length)? _unreadable;
+    private DateTime _unreadableRetryUtc;
     private WatcherStatus _status = new(WatcherState.Stopped, null, "Stopped");
 
     public BattleWatcher(Func<string?> rootOverride, ILogger<BattleWatcher>? log = null)
@@ -65,6 +69,7 @@ public sealed class BattleWatcher : IDisposable
             try { running.Wait(TimeSpan.FromSeconds(3)); } catch (AggregateException) { }
             if (!running.IsCompleted) return; // still stopping: the next Start will try again
         }
+        ForgetBattle(); // also here: Stop leaves it alone when the old loop had not ended yet
         _cts = new CancellationTokenSource();
         _loop = Task.Run(() => RunAsync(_cts.Token));
     }
@@ -81,9 +86,24 @@ public sealed class BattleWatcher : IDisposable
             _loop = null;
             _cts?.Dispose();
             _cts = null;
+            ForgetBattle();
         }
         DisposeWatcher();
         SetStatus(new WatcherStatus(WatcherState.Stopped, null, "Stopped"));
+    }
+
+    /// <summary>
+    /// Forgets the battle last seen, without raising <see cref="BattleEnded"/> (the battle itself goes on). Detection
+    /// switched off and on again during a battle then finds that battle again, as after a restart of Foretop; before,
+    /// the unchanged file counted as "same battle, nothing new" and the status stayed at "Stopped".
+    /// Only called while no loop runs.
+    /// </summary>
+    private void ForgetBattle()
+    {
+        _currentKey = null;
+        Current = null;
+        _lastFileWriteUtc = DateTime.MinValue;
+        _unreadable = null;
     }
 
     /// <summary>Check right away (e.g. after the user changed the game folder).</summary>
@@ -172,7 +192,8 @@ public sealed class BattleWatcher : IDisposable
 
     private DateTime _nextCandidateScan = DateTime.MinValue;
 
-    private void CheckArenaFile(string root, GameProcessInfo game)
+    /// <summary>One look at the arena file of a running game (internal for tests: the loop itself needs the game process).</summary>
+    internal void CheckArenaFile(string root, GameProcessInfo game)
     {
         var file = GameLocator.FindArenaFiles(root).FirstOrDefault();
         var processStartUtc = game.StartTime.ToUniversalTime();
@@ -187,8 +208,24 @@ public sealed class BattleWatcher : IDisposable
         if (file.LastWriteTimeUtc == _lastFileWriteUtc && _currentKey is not null)
             return; // same battle, nothing new
 
-        var info = ReadWithRetry(file.FullName);
-        if (info is null) return; // try again next tick (partial write)
+        // A file that could not be read stays that way until the game writes it again. Reading it five times every two
+        // seconds and logging each failure (about 1,300 warnings an hour) helps nobody: it is read again at once when
+        // its write time or size changes, and otherwise only every 30 s and without a new log line (a safety net, so
+        // that a battle is still found should the time and size reported for the file ever lag behind its content).
+        var version = (file.FullName, file.LastWriteTimeUtc, file.Length);
+        var failedBefore = _unreadable == version;
+        if (failedBefore && DateTime.UtcNow < _unreadableRetryUtc) return;
+
+        var info = ReadWithRetry(file.FullName, out var error);
+        if (info is null)
+        {
+            if (error is null) return; // the file is gone again: the next tick sees that
+            if (!failedBefore) _log.LogWarning("Could not read {Path}: {Error}", file.FullName, error);
+            _unreadable = version;
+            _unreadableRetryUtc = DateTime.UtcNow + UnreadableRetryInterval;
+            return;
+        }
+        _unreadable = null;
 
         _lastFileWriteUtc = file.LastWriteTimeUtc;
         if (info.BattleKey == _currentKey) return;
@@ -202,9 +239,11 @@ public sealed class BattleWatcher : IDisposable
         BattleStarted?.Invoke(info);
     }
 
-    private ArenaInfo? ReadWithRetry(string path)
+    /// <returns>The roster; or null with the reason in <paramref name="error"/> (a partial write, a locked file); or
+    /// null without a reason when the file no longer exists.</returns>
+    private static ArenaInfo? ReadWithRetry(string path, out string? error)
     {
-        string? lastError = null;
+        error = null;
         for (var attempt = 0; attempt < 5; attempt++)
         {
             try
@@ -212,14 +251,14 @@ public sealed class BattleWatcher : IDisposable
                 using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var sr = new StreamReader(fs);
                 var text = sr.ReadToEnd();
-                if (ArenaInfoParser.TryParse(text, out var info, out lastError)) return info;
+                if (ArenaInfoParser.TryParse(text, out var info, out error)) return info;
             }
-            catch (FileNotFoundException) { return null; }
-            catch (IOException ex) { lastError = ex.Message; }
-            catch (UnauthorizedAccessException ex) { lastError = ex.Message; }
+            catch (FileNotFoundException) { error = null; return null; }
+            catch (IOException ex) { error = ex.Message; }
+            catch (UnauthorizedAccessException ex) { error = ex.Message; }
             Thread.Sleep(150);
         }
-        _log.LogWarning("Could not read {Path}: {Error}", path, lastError);
+        error ??= "unknown error";
         return null;
     }
 

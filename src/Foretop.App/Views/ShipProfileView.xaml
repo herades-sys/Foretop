@@ -18,8 +18,11 @@
         <DataTemplate x:Key="KeyFigure">
             <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="14,10" Margin="0,0,10,0">
                 <StackPanel>
-                    <TextBlock Text="{Binding Label}" Style="{StaticResource Dim}" FontSize="12" />
-                    <TextBlock Text="{Binding Value}" FontSize="21" FontWeight="SemiBold" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Dim}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
+                    <!-- Six cards share the width: a long value ("9 × 460 mm") is drawn smaller in a narrow window, not cut. -->
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,4,0,0">
+                        <TextBlock Text="{Binding Value}" FontSize="21" FontWeight="SemiBold" />
+                    </Viewbox>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -45,18 +48,18 @@
                         <TextBlock Text="{Binding Current.DisplayName}" FontSize="28" FontWeight="SemiBold" Margin="0,4,0,6" />
                         <TextBlock Text="{Binding Current.Description}" Style="{StaticResource Dim}" TextWrapping="Wrap" MaxHeight="60" TextTrimming="WordEllipsis"
                                    ToolTip="{Binding Current.Description}" MaxWidth="820" HorizontalAlignment="Left" />
-                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                            <Border Style="{StaticResource SegmentedHost}" Margin="0,0,10,0">
+                        <WrapPanel Margin="0,14,0,-6">
+                            <Border Style="{StaticResource SegmentedHost}" Margin="0,0,10,6">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton Style="{StaticResource Segment}" GroupName="config" Content="Stock"
                                                  IsChecked="{Binding UseTop, Converter={x:Static views:InvertBool.Instance}}" />
                                     <RadioButton Style="{StaticResource Segment}" GroupName="config" Content="Fully upgraded" IsChecked="{Binding UseTop}" />
                                 </StackPanel>
                             </Border>
-                            <Button Content="+ Add to comparison" Command="{Binding AddCurrentToComparisonCommand}" Margin="0,0,6,0" />
-                            <Button Content="Equipment &amp; upgrades" Command="{Binding ShowEquipmentCommand}" Margin="0,0,6,0" />
-                            <Button Content="Armour" Command="{Binding ShowArmourCommand}" />
-                        </StackPanel>
+                            <Button Content="+ Add to comparison" Command="{Binding AddCurrentToComparisonCommand}" Margin="0,0,6,6" />
+                            <Button Content="Equipment &amp; upgrades" Command="{Binding ShowEquipmentCommand}" Margin="0,0,6,6" />
+                            <Button Content="Armour" Command="{Binding ShowArmourCommand}" Margin="0,0,0,6" />
+                        </WrapPanel>
                     </StackPanel>
                 </DockPanel>
             </Border>

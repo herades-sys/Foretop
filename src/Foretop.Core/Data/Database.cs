@@ -54,7 +54,10 @@ public sealed class Database
         var c = new SqliteConnection(_connectionString);
         c.Open();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "PRAGMA busy_timeout = 3000;";
+        // secure_delete: what is deleted or replaced is overwritten with zeros in the database file instead of staying
+        // readable in its free pages (other players' data removed by the privacy cleanup or pruned from the cache).
+        // A setting of the connection, not of the file: no change to the data format.
+        cmd.CommandText = "PRAGMA busy_timeout = 3000; PRAGMA secure_delete = ON;";
         cmd.ExecuteNonQuery();
         return c;
     }
@@ -258,6 +261,45 @@ public sealed class Database
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
+        return removed;
+    }
+
+    /// <summary>
+    /// Damaged databases the start-up recovery set aside (archive\&lt;date_time&gt;\, see <see cref="DatabaseRecovery"/>):
+    /// they hold other players' data like the live one, and nothing else ever removed them. Deletes those set aside
+    /// before <paramref name="before"/> and not written since; returns how many databases went. Only the database's
+    /// own files (with -wal and -shm) are deleted, and the folder when nothing else is left in it.
+    /// </summary>
+    internal int DeleteSetAsideDatabases(DateTimeOffset before)
+    {
+        var root = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!, BackupFolder);
+        if (!Directory.Exists(root)) return 0;
+        var name = System.IO.Path.GetFileName(Path);
+        var removed = 0;
+        foreach (var dir in Directory.EnumerateDirectories(root))
+        {
+            // The folder name is the local time the database was set aside; other folders are not looked into.
+            if (!DateTime.TryParseExact(System.IO.Path.GetFileName(dir), DatabaseRecovery.SetAsideFolderFormat,
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var setAside)
+                || setAside.ToUniversalTime() >= before.UtcDateTime) continue;
+            var files = new[] { "", "-wal", "-shm" }.Select(s => System.IO.Path.Combine(dir, name + s)).Where(File.Exists).ToList();
+            // Written after that time: somebody is working with it (a recovery attempt). It is left alone.
+            if (files.Count == 0 || files.Any(f => File.GetLastWriteTimeUtc(f) >= before.UtcDateTime)) continue;
+            var deleted = 0;
+            foreach (var file in files)
+            {
+                try { File.Delete(file); deleted++; }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            if (deleted > 0) removed++;
+            try
+            {
+                if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
         return removed;
     }
 

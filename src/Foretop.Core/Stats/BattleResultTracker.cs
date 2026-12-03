@@ -24,6 +24,12 @@ public sealed class BattleResultTracker
     /// <summary>A battle you leave early is counted when it ends on the server, up to 20 minutes later.</summary>
     private static readonly TimeSpan PollFor = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan GiveUpAfter = TimeSpan.FromDays(1);
+    /// <summary>
+    /// A battle whose totals could not be read at its start gets them read later, but only this long after the start:
+    /// no Random, Ranked or Co-op battle runs longer, and a roster file left behind by a closed game must not keep
+    /// Foretop asking.
+    /// </summary>
+    private static readonly TimeSpan LateBaselineFor = TimeSpan.FromMinutes(20);
 
     private readonly WgApiClient _api;
     private readonly AccountStore _accounts;
@@ -33,6 +39,10 @@ public sealed class BattleResultTracker
     private readonly ILogger _log;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _currentKey;
+    /// <summary>The battle whose totals at the start are being read right now, so that only one task does that.</summary>
+    private string? _recordingStartOf;
+    /// <summary>Goes up whenever fetched totals changed a stored row (under the lock); read without it.</summary>
+    private int _applied;
     private CancellationTokenSource? _poll;
 
     public BattleResultTracker(WgApiClient api, AccountStore accounts, BattleResultStore store, SnapshotStore snapshots,
@@ -60,6 +70,12 @@ public sealed class BattleResultTracker
     /// <summary>The lock is taken (tests: no API call may run while it is).</summary>
     internal bool IsLocked => _gate.CurrentCount == 0;
 
+    /// <summary>Wait between the tries to read the totals when a battle starts (tests shorten it).</summary>
+    internal TimeSpan StartRetryDelay { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>How often the totals are asked for again while the API cannot be reached and the battle runs (tests shorten it).</summary>
+    internal TimeSpan LateBaselineEvery { get; set; } = TimeSpan.FromSeconds(30);
+
     /// <summary>Hook to the watcher. Call once.</summary>
     public void Attach(BattleWatcher watcher)
     {
@@ -70,36 +86,69 @@ public sealed class BattleResultTracker
     /// <summary>At start-up: expires old open rows and checks the rest once (results may have come in while closed).</summary>
     public async Task ResumeAsync(CancellationToken ct = default)
     {
-        var open = _store.AllOpen();
-        if (open.Count == 0) return;
-        var now = DateTimeOffset.UtcNow;
-        foreach (var r in open.Where(r => now - r.StartedAt > GiveUpAfter))
-            _store.Upsert(r with { Status = ResultStatus.Expired, ResolvedAt = now });
-        // Rows still open here are battles from before this start; a battle still running is re-detected by the watcher
-        // and then gets its end time again.
-        foreach (var r in _store.AllOpen().Where(r => r.EndedAt is null))
-            _store.Upsert(r with { EndedAt = now });
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_store.AllOpen().Count == 0) return;
+            var now = DateTimeOffset.UtcNow;
+            ExpireOld(now);
+            // Rows still open here are battles from before this start; a battle still running is re-detected by the watcher
+            // and then gets its end time again (one the watcher has already found again is left alone).
+            _store.UpsertMany(_store.AllOpen().Where(r => r.EndedAt is null && r.BattleKey != _currentKey).Select(r => Ended(r, now)).ToList());
+        }
+        finally
+        {
+            _gate.Release();
+        }
         Changed?.Invoke();
         if (_store.AllOpen().Count > 0) StartPolling();
-        await Task.CompletedTask.ConfigureAwait(false);
     }
 
-    private async Task OnBattleStartedAsync(ArenaInfo info)
+    /// <summary>
+    /// A battle the API has not counted within a day will not be counted any more. Done at start-up, at every round of
+    /// the poll and when a battle starts: left open while Foretop runs for days, such a battle could take the result of
+    /// a later one. Call under the lock.
+    /// </summary>
+    private bool ExpireOld(DateTimeOffset now)
+    {
+        var old = _store.AllOpen().Where(r => now - r.StartedAt > GiveUpAfter)
+            .Select(r => r with { Status = ResultStatus.Expired, ResolvedAt = now }).ToList();
+        _store.UpsertMany(old);
+        return old.Count > 0;
+    }
+
+    /// <summary>
+    /// The row of a battle that is over. One still waiting for its totals at the start (the API was unreachable for the
+    /// whole battle) has nothing to measure from: totals read from now on may already count it, so it has no result.
+    /// </summary>
+    private static BattleResult Ended(BattleResult r, DateTimeOffset now) => r is { IsOpen: true, Baseline: null }
+        ? r with { EndedAt = now, Status = ResultStatus.Unavailable }
+        : r with { EndedAt = now };
+
+    internal async Task OnBattleStartedAsync(ArenaInfo info)
     {
         try
         {
+            bool record;
             await _gate.WaitAsync().ConfigureAwait(false);
-            List<BattleResult> later;
             try
             {
-                later = await BattleStartedCoreAsync(info).ConfigureAwait(false);
+                record = NoteBattleStarted(info);
             }
             finally
             {
                 _gate.Release();
             }
             Changed?.Invoke();
-            await CompleteLaterAsync(later).ConfigureAwait(false);
+            if (!record) return;
+            try
+            {
+                await RecordStartAsync(info).ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _recordingStartOf, null, info.BattleKey);
+            }
         }
         catch (Exception ex)
         {
@@ -107,30 +156,47 @@ public sealed class BattleResultTracker
         }
     }
 
-    /// <returns>Earlier battles counted by the totals read here, still to be completed (outside the lock).</returns>
-    private async Task<List<BattleResult>> BattleStartedCoreAsync(ArenaInfo info)
+    /// <summary>What a starting battle changes at once, under the lock (no API call).</summary>
+    /// <returns>True when the battle's totals at its start are still to be read (<see cref="RecordStartAsync"/>).</returns>
+    private bool NoteBattleStarted(ArenaInfo info)
     {
-        var later = new List<BattleResult>();
+        var now = DateTimeOffset.UtcNow;
         // A new battle while the previous one is still open means its end was missed (the deletion of
         // tempArenaInfo.json went unseen): it has ended now. Left open, it would hold back every later result.
         if (_currentKey is { } previous && previous != info.BattleKey && _store.Get(previous) is { EndedAt: null, IsOpen: true } open)
-            _store.Upsert(open with { EndedAt = DateTimeOffset.UtcNow });
+            _store.Upsert(Ended(open, now));
         _currentKey = info.BattleKey;
-        var self = info.Self;
-        if (self is null || string.IsNullOrWhiteSpace(info.PlayerName))
+        ExpireOld(now);
+        if (info.Self is null || string.IsNullOrWhiteSpace(info.PlayerName))
         {
             _log.LogInformation("Battle result: {Key} not tracked (no own ship or player name in the roster)", info.BattleKey);
-            return later;
+            return false;
         }
 
-        var existing = _store.Get(info.BattleKey);
-        if (existing is not null)
+        if (_store.Get(info.BattleKey) is { } existing)
         {
             // Same battle seen again (Foretop restarted mid-battle): keep the baseline taken at its start.
             if (existing.EndedAt is not null && existing.IsOpen) _store.Upsert(existing with { EndedAt = null });
-            return later;
+            // Only a battle still waiting for that baseline has something left to read.
+            if (existing is not { IsOpen: true, Baseline: null }) return false;
         }
 
+        if (_recordingStartOf == info.BattleKey) return false; // the task that saw this battle first is still at it
+        _recordingStartOf = info.BattleKey;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the account's totals at the start of a battle and stores the battle with them. The API calls run without
+    /// the lock: with the API slow or down they take a minute or more, and the end of the battle and the checks of
+    /// earlier battles must not wait for them. While the API cannot be reached the battle is stored as waiting, without
+    /// totals, and they are asked for again for as long as it runs: totals read during a battle are as good as those
+    /// read at its start. Once it is over they are not (it may already be counted), and it stays without a result.
+    /// </summary>
+    private async Task RecordStartAsync(ArenaInfo info)
+    {
+        var key = info.BattleKey;
+        var self = info.Self!;
         var region = _settings().Region;
         var started = info.StartedAt is { } s ? new DateTimeOffset(s) : DateTimeOffset.UtcNow;
         var mode = ResultModes.FromMatchGroup(info.MatchGroup);
@@ -138,37 +204,102 @@ public sealed class BattleResultTracker
         if (accountId is null)
         {
             _log.LogWarning("Battle result: account {Name} not found on {Region}", info.PlayerName, region);
-            return later;
+            return;
         }
 
-        if (mode is null)
-        {
-            _store.Upsert(new BattleResult(info.BattleKey, region, accountId.Value, info.MatchGroup, self.ShipId, started, null,
-                ResultStatus.Unavailable, null, null, null));
-            return later;
-        }
-
-        var stats = await FetchAsync(region, accountId.Value, retries: 3).ConfigureAwait(false);
-        if (stats is not null)
-            ApplyTotals(region, accountId.Value, stats, later, await FetchOverlapShipsAsync(region, accountId.Value, stats).ConfigureAwait(false));
-        var baseline = ResultModes.Pick(stats, mode);
         var ship = ShipLookup?.Invoke(self.ShipId);
-        var extras = new Personal.PersonalExtras
+        var extras = mode is null ? null : new Personal.PersonalExtras
         {
             Map = info.MapName,
             MatchGroup = info.MatchGroup,
             ShipName = ship?.Name,
             ShipTier = ship?.Tier,
             ShipClass = ship?.Class,
-            ShipBaseline = baseline is null ? null : await FetchShipAsync(region, accountId.Value, self.ShipId, mode).ConfigureAwait(false),
         };
-        _store.Upsert(new BattleResult(info.BattleKey, region, accountId.Value, mode, self.ShipId, started, null,
-            baseline is null ? ResultStatus.Unavailable : ResultStatus.Pending, baseline, null, null, extras));
-        _log.LogInformation("Battle result: {Key} ({Mode}) baseline {Battles} battles", info.BattleKey, mode, baseline?.Battles);
-        return later;
+        var fresh = new BattleResult(key, region, accountId.Value, mode ?? info.MatchGroup, self.ShipId, started, null,
+            ResultStatus.Pending, null, null, null, extras);
+        // Counted from the start of the battle, or from now should the roster file carry a time that lies ahead.
+        var seen = DateTimeOffset.UtcNow;
+        var retryUntil = (started < seen ? started : seen) + LateBaselineFor;
+
+        for (var round = 0; ; round++)
+        {
+            // Everything that needs the API first, without the lock. A battle type without totals needs none of it.
+            var applied = Volatile.Read(ref _applied);
+            (AccountStatisticsDto? Stats, bool Unreachable) fetched = mode is null
+                ? (null, false)
+                : await FetchAsync(region, accountId.Value, retries: round == 0 ? 3 : 0).ConfigureAwait(false);
+            var stats = fetched.Stats;
+            var ships = stats is null ? new ShipTotals() : await FetchOverlapShipsAsync(region, accountId.Value, stats).ConfigureAwait(false);
+            var baseline = mode is null ? null : ResultModes.Pick(stats, mode);
+            var shipBaseline = baseline is null ? null : await FetchShipAsync(region, accountId.Value, self.ShipId, mode!).ConfigureAwait(false);
+
+            var later = new List<BattleResult>();
+            bool again;
+            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                again = StoreStart(fresh, stats, fetched.Unreachable && DateTimeOffset.UtcNow < retryUntil, baseline, shipBaseline, ships, applied, later);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+            if (!again || round == 0) Changed?.Invoke(); // later rounds that only wait have stored nothing new
+            await CompleteLaterAsync(later).ConfigureAwait(false);
+            if (!again) return;
+            // Unreachable: wait before asking again. Totals overtaken by a check meanwhile: ask again at once.
+            if (fetched.Unreachable) await Task.Delay(LateBaselineEvery).ConfigureAwait(false);
+        }
     }
 
-    private async Task OnBattleEndedAsync()
+    /// <summary>Stores a starting battle with what <see cref="RecordStartAsync"/> has read. Call under the lock.</summary>
+    /// <param name="fresh">The battle as a new row: waiting, without totals.</param>
+    /// <param name="askAgain">The API could not be reached and it is not too late to ask again.</param>
+    /// <param name="applied">The value of the change counter from before the totals were fetched.</param>
+    /// <param name="later">Receives earlier battles counted by these totals, still to be completed (outside the lock).</param>
+    /// <returns>True when the totals have to be read again.</returns>
+    private bool StoreStart(BattleResult fresh, AccountStatisticsDto? stats, bool askAgain, StatTotals? baseline,
+        Personal.ShipCombatTotals? shipBaseline, ShipTotals ships, int applied, List<BattleResult> later)
+    {
+        var stored = _store.Get(fresh.BattleKey);
+        if (stored is not null and not { IsOpen: true, Baseline: null }) return false; // ended or given up meanwhile
+        var row = stored ?? fresh;
+
+        if (_currentKey != fresh.BattleKey)
+        {
+            // The battle ended while its totals were being read: they may already count it.
+            _store.Upsert(Ended(row, DateTimeOffset.UtcNow));
+            _log.LogInformation("Battle result: {Key} was over before its totals at the start were read", row.BattleKey);
+            return false;
+        }
+
+        if (askAgain)
+        {
+            if (stored is null) _store.Upsert(row); // shown as running; the totals follow
+            return true;
+        }
+
+        if (stats is not null)
+        {
+            // A check that ran meanwhile applied totals of its own, possibly newer ones: a baseline from these could
+            // then lack a battle that is already counted. Read them again.
+            if (Volatile.Read(ref _applied) != applied) return true;
+            ApplyTotals(row.Region, row.AccountId, stats, later, ships);
+        }
+
+        // No totals: the battle type has none, the profile is hidden, or the API stayed unreachable.
+        _store.Upsert(row with
+        {
+            Status = baseline is null ? ResultStatus.Unavailable : ResultStatus.Pending,
+            Baseline = baseline,
+            Extras = row.Extras is { } x ? x with { ShipBaseline = shipBaseline } : null,
+        });
+        _log.LogInformation("Battle result: {Key} ({Mode}) baseline {Battles} battles", row.BattleKey, row.Mode, baseline?.Battles);
+        return false;
+    }
+
+    internal async Task OnBattleEndedAsync()
     {
         try
         {
@@ -176,7 +307,7 @@ public sealed class BattleResultTracker
             try
             {
                 if (_currentKey is { } key && _store.Get(key) is { EndedAt: null } r)
-                    _store.Upsert(r with { EndedAt = DateTimeOffset.UtcNow });
+                    _store.Upsert(Ended(r, DateTimeOffset.UtcNow));
                 _currentKey = null;
             }
             finally
@@ -214,7 +345,7 @@ public sealed class BattleResultTracker
             }
             try
             {
-                if (!await CheckOpenAsync(ct).ConfigureAwait(false)) return;
+                if (!await PollOnceAsync(ct).ConfigureAwait(false)) return;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -227,6 +358,26 @@ public sealed class BattleResultTracker
         }
     }
 
+    /// <summary>
+    /// One round of the poll: first gives up on battles not counted within a day (they take no part in what follows),
+    /// then checks the rest. False when nothing is left to wait for.
+    /// </summary>
+    internal async Task<bool> PollOnceAsync(CancellationToken ct)
+    {
+        bool expired;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            expired = ExpireOld(DateTimeOffset.UtcNow);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        if (expired) Changed?.Invoke();
+        return await CheckOpenAsync(ct).ConfigureAwait(false);
+    }
+
     /// <summary>Fetches totals for every account with open battles that have ended. False when nothing is left to wait for.</summary>
     internal async Task<bool> CheckOpenAsync(CancellationToken ct)
     {
@@ -237,7 +388,7 @@ public sealed class BattleResultTracker
         if (waiting.Count == 0) return false;
         var fetched = new List<(Region Region, long AccountId, AccountStatisticsDto Stats, ShipTotals Ships)>();
         foreach (var (region, account) in waiting)
-            if (await FetchAsync(region, account, retries: 0).ConfigureAwait(false) is { } stats)
+            if ((await FetchAsync(region, account, retries: 0).ConfigureAwait(false)).Stats is { } stats)
                 fetched.Add((region, account, stats, await FetchOverlapShipsAsync(region, account, stats).ConfigureAwait(false)));
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -297,6 +448,7 @@ public sealed class BattleResultTracker
             }
         }
         _store.UpsertMany(rows); // the counted, merged and re-based rows together, or none
+        if (rows.Count > 0) Interlocked.Increment(ref _applied);
         return changed;
     }
 
@@ -416,27 +568,32 @@ public sealed class BattleResultTracker
         return e.AccountId;
     }
 
-    /// <summary>Fresh account totals (never from the cache). Null when the profile is hidden or the API is unreachable.</summary>
-    private async Task<AccountStatisticsDto?> FetchAsync(Region region, long accountId, int retries)
+    /// <summary>
+    /// Fresh account totals (never from the cache). Without totals, Unreachable tells the two reasons apart: false when
+    /// the profile is hidden or the account has no data (asking again will not help), true when the API could not be
+    /// reached or its answer not read (asking again later may).
+    /// </summary>
+    private async Task<(AccountStatisticsDto? Stats, bool Unreachable)> FetchAsync(Region region, long accountId, int retries)
     {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
                 var raw = await _api.GetAccountInfoRawAsync(region, [accountId], RequestPriority.High, CancellationToken.None,
-                    extra: "statistics.rank_solo,statistics.pve").ConfigureAwait(false);
-                if (!raw.TryGetValue(accountId, out var json) || json is null) return null;
+                    extra: WgApiClient.ResultAccountExtra).ConfigureAwait(false);
+                if (!raw.TryGetValue(accountId, out var json) || json is null) return (null, false);
                 var dto = json.Value.Deserialize<AccountInfoDto>(WgJson.Options);
-                return dto is null || dto.HiddenProfile ? null : dto.Statistics;
+                if (dto is { HiddenProfile: true }) _log.LogInformation("Battle result: no account totals, the profile is hidden");
+                return (dto is null || dto.HiddenProfile ? null : dto.Statistics, false);
             }
             catch (Exception ex) when (ex is WgApiException or HttpRequestException or TaskCanceledException or JsonException)
             {
                 if (attempt >= retries)
                 {
                     _log.LogWarning("Battle result: account totals not fetched: {Error}", ex.Message);
-                    return null;
+                    return (null, true);
                 }
-                await Task.Delay(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                await Task.Delay(StartRetryDelay).ConfigureAwait(false);
             }
         }
     }

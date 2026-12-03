@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Fixes from the December 2026 audit (its P0 and P1 items). No new features.
+Fixes from the December 2026 audit (its P0, P1 and P2 items). No new features.
 
 - **Starting.** A start that fails (settings file or database in use, no write access) now says why, writes the reason
   to the log and ends. Before, Foretop could stay running without a window and block every later start. A settings
@@ -37,6 +37,71 @@ Fixes from the December 2026 audit (its P0 and P1 items). No new features.
   name for screen readers, and in Replays Space presses the focused button instead of always playing or pausing.
 - **For developers.** A second test project for the app layer (`tests\Foretop.App.Tests`) and a GitHub Actions
   workflow that builds and tests every push.
+
+The audit's P2 items:
+
+- **Ranked battles in a division** are counted: Ranked statistics (Live Battle, profiles, your results) are now the
+  sum of solo and division battles. Before, only solo battles were read.
+- **Without a connection.** Once a request has failed on all its retries, the next ones are tried once for a minute
+  instead of four times each, so a battle's table gives up in seconds, not minutes. A failed download of the expected
+  values (wows-numbers) is not tried again for 15 minutes; an older table keeps being used meanwhile.
+- **Live Battle.** A name the API rejects shows "Player not found" for that player only, not an error for the whole
+  battle. A row can no longer stay on "Loading ship statistics…" because two updates arrived in the wrong order.
+  While you look at an older battle and a battle is running, **Back to current battle** returns to it. With every
+  answer already saved, a battle's statistics no longer load on the thread that draws the window.
+- **Battle detection.** Switching detection off and on during a battle finds the running battle again. A battle file
+  that cannot be read is logged once per version of the file, not at every poll.
+- **Your results.** A battle that starts while the API cannot be reached shows "In battle" and gets its result if the
+  API answers during the battle (before: "No result" for good). A battle Wargaming never counted is given up after a
+  day also while Foretop keeps running, not only at the next start.
+- **Battle History after a time change.** After a daylight-saving or time-zone change, a battle opened again from its
+  replay updates its entry instead of adding a second one, and its replay facts are found again.
+- **Analytics.** A chart's own filter combined with "Last N battles" picks from those N battles only. A ship or
+  nation picked for the whole account stays picked and shown after switching to Recorded battles. When your per-ship
+  statistics cannot be reloaded, the totals already shown stay and the note gives the reason. The "Battle rating"
+  trend (Rolling and Overall average) now gives the same number as the PR card for the same battles.
+- **Replays and Ship Intelligence.** Opening a second replay while the first is still being read shows the second.
+  Ship data read again (after a game update) no longer takes you from Armour, Statistics or Comparison back to the
+  ship's profile; a comparison shows the new data, and Stock / Fully upgraded applies to it at once.
+- **Damaged files.** A damaged or crafted replay or game data file can no longer make Foretop reserve huge amounts of
+  memory; it is reported as unreadable.
+- **Errors.** The error box says that Foretop keeps running and where the log is, appears once per error instead of
+  once per repeat, and offers to close Foretop at the third error within a minute. An error that ends Foretop is
+  written to the log first. Messages on the pages give the reason in plain words ("The server could not be reached")
+  instead of the technical text. Background work that fails is logged instead of being lost.
+- **Logs.** One damaged monthly zip no longer stops the archiving of the other months; a log is deleted only after
+  its zipped copy was compared with it byte for byte; log entries that could not be written are counted and reported
+  in the next entry.
+- **Privacy cleanup.** A database that was set aside as damaged (`archive\<date_time>\`) is now **deleted 90 days
+  after it was set aside** (before: kept until you deleted it), because it holds other players' data like the live
+  database. Deleted rows are overwritten in the database file. The account named in Settings → Your account keeps
+  its snapshots even if no battle of it was recorded yet.
+- **Memory and background work.** The index of the game's files (about 94 MB) is released after 5 minutes without
+  use and read again in about a third of a second when needed. The status refresh stops while the window is minimised
+  or another page is shown. Opening Foretop no longer searches for the game folder or lists the installed fonts for
+  the Settings page; both happen when that page needs them. Changing a setting no longer rebuilds the battle tables
+  unless it affects them.
+- **Keyboard.** In every table whose rows open on a double-click, Enter on the selected row does the same.
+- **Readability.** In all six themes every text colour now has a contrast of at least 4.5:1 on its background (the
+  Light theme's secondary text and coloured values are darker, the Dark theme's faintest text is lighter), input
+  boxes and tick boxes have a clearer edge, and sunk ships in the replay's team lists are easier to read.
+- **Narrow windows and large text.** The page list scrolls when it does not fit. Nothing is cut off at the smallest
+  window size any more in Live Battle's second toolbar, the Ship Intelligence tabs, the ship profile, the Replays
+  list, Battle History and the Analytics filters. Tooltips, right-click menus, drop-down lists and the startup
+  window follow Settings → Text size.
+- **Loading, empty and error states.** Dashboard, Battle History, Statistics and My performance say when they are
+  loading; Battle History, the replay list and the Ship Database say when there is nothing to show; Dashboard and
+  Statistics show an error instead of staying empty; errors in Player Search, Battle History and the application ID
+  test are red.
+- **Theme switch.** Cards and chart bars take the new theme's colours at once.
+- **Installer.** Uninstalling removes Foretop's "Start with Windows" entry when it points at the removed
+  installation. Running the installer by hand while Foretop is open asks Foretop to close first.
+- **For developers.** The development switches (`--snapshot`, `--open`, …) are compiled only into Debug builds and
+  builds made with `-p:DevSwitches=true`; a release logs the switches it ignored. `--data-dir`, `--minimized`,
+  `--software` and `--anonymize` work in every build. `build\build.ps1` refuses uncommitted changes (`-AllowDirty` for
+  a trial build, marked by `NOT-FOR-RELEASE.txt`), starts from clean output, restores the package versions recorded in
+  `packages.release.lock.json`, checks the version of the built exe and writes `SHA256SUMS.txt` in the form
+  `sha256sum -c` reads. `global.json` names the .NET SDK. The PR formula exists once (`PersonalRating.FromSums`).
 
 ## 1.11.3 — 2026-12-02
 

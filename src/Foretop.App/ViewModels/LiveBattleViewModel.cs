@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Threading;
+using Foretop.App.Services;
 using Foretop.Core.Api;
 using Foretop.Core.Game;
 using Foretop.Core.Stats;
@@ -86,12 +87,52 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         _refreshTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background, (_, _) => FlushUpdates(), _ui);
 
         host.Stats.PlayerUpdated += OnPlayerUpdated;
-        host.Watcher.BattleStarted += info => _ui.BeginInvoke(() => ShowBattle(info, live: true));
-        host.Watcher.BattleEnded += () => _ui.BeginInvoke(() => { if (_isLive) IsInBattle = false; });
+        host.Watcher.BattleStarted += info => _ui.BeginInvoke(() => OnBattleStarted(info));
+        host.Watcher.BattleEnded += () => _ui.BeginInvoke(OnBattleEnded);
         host.Ships.Updated += () => _ui.BeginInvoke(RefreshShipInfo);
         host.ShipData.Changed += () => _ui.BeginInvoke(RefreshShipInfo); // test ships and ships the API omits
-        host.Settings.Changed += _ => _ui.BeginInvoke(() => { UpdateNotice(); OnPropertyChanged(nameof(CompactMode)); OnPropertyChanged(nameof(ShowKarma)); FriendlyView.Refresh(); EnemyView.Refresh(); });
+        // Every settings save comes through here (window size, sidebar, columns too): the tables are redone only when
+        // something they show has changed.
+        var (compact, karma) = (st.CompactMode, st.ShowWowsKarma);
+        host.Settings.Changed += s => _ui.BeginInvoke(() =>
+        {
+            UpdateNotice();
+            if (s.CompactMode == compact && s.ShowWowsKarma == karma) return;
+            (compact, karma) = (s.CompactMode, s.ShowWowsKarma);
+            OnPropertyChanged(nameof(CompactMode));
+            OnPropertyChanged(nameof(ShowKarma));
+            FriendlyView.Refresh();
+            EnemyView.Refresh();
+        });
         UpdateNotice();
+    }
+
+    // ------------------------------------------------------------------ the running battle
+
+    /// <summary>The battle the game is in right now; null between battles. Another roster may be on screen meanwhile.</summary>
+    private ArenaInfo? _running;
+
+    internal void OnBattleStarted(ArenaInfo info)
+    {
+        _running = info;
+        ShowBattle(info, live: true);
+    }
+
+    internal void OnBattleEnded()
+    {
+        _running = null;
+        if (_isLive) IsInBattle = false;
+        OnPropertyChanged(nameof(CanReturnToLive));
+    }
+
+    /// <summary>True while a battle is running and another roster (a recorded battle, a file) is on screen.</summary>
+    public bool CanReturnToLive => _running is { } r && !(_isLive && _arena?.BattleKey == r.BattleKey);
+
+    /// <summary>Shows the running battle again. Statistics loaded for it before come from the cache.</summary>
+    [RelayCommand]
+    private void BackToLiveBattle()
+    {
+        if (CanReturnToLive) ShowBattle(_running!, live: true);
     }
 
     /// <summary>Raised when a new battle is shown, so the shell can switch to this page.</summary>
@@ -379,6 +420,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         OnPropertyChanged(nameof(IsRandomMode));
         OnPropertyChanged(nameof(TableBadge));
         OnPropertyChanged(nameof(TableBadgeTip));
+        OnPropertyChanged(nameof(CanReturnToLive));
         UpdateTeamSummaries();
         UpdateNotice();
         BattleShown?.Invoke(live);
@@ -396,7 +438,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         else
         {
             ProgressText = "Recorded battle with the statistics from that time. Refresh loads current statistics.";
-            if (info.Vehicles.Any(v => _host.Ships.Get(v.ShipId) is null)) _ = _host.Ships.EnsureLoadedAsync(battleRegion, ct);
+            if (info.Vehicles.Any(v => _host.Ships.Get(v.ShipId) is null))
+                _host.Ships.EnsureLoadedAsync(battleRegion, ct).LogFailure(_host.Log, "Loading the ship list");
         }
     }
 
@@ -413,7 +456,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         try
         {
             if (info.Vehicles.Any(v => _host.Ships.Get(v.ShipId) is null))
-                _ = _host.Ships.EnsureLoadedAsync(region, ct);
+                _host.Ships.EnsureLoadedAsync(region, ct).LogFailure(_host.Log, "Loading the ship list");
 
             if (!_host.Api.HasApplicationId)
             {
@@ -425,7 +468,9 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             ProgressText = "Loading statistics…";
             var sw = Stopwatch.StartNew();
             var requests = info.Vehicles.Select(v => new PlayerRequest(v.Name, v.Relation, v.ShipId, v.IsBot)).ToList();
-            var result = await _host.Stats.LoadAsync(key, region, requests, RequestPriority.High, ct, forceRefresh);
+            // On a worker thread: with every answer cached the load has no real wait in it, and its hundred database
+            // reads and 24 unpacked answers would all run here on the UI thread. Updates come back through PlayerUpdated.
+            var result = await Task.Run(() => _host.Stats.LoadAsync(key, region, requests, RequestPriority.High, ct, forceRefresh), ct);
             if (ct.IsCancellationRequested)
             {
                 if (live && save) SaveHistory(info, region, null, "live"); // roster at least
@@ -443,7 +488,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         catch (Exception ex)
         {
             _host.Log.LogError(ex, "Loading battle {Key} failed", key);
-            ProgressText = "Loading failed: " + ex.Message;
+            ProgressText = "Loading failed: " + FriendlyError.Of(ex);
         }
     }
 
@@ -675,7 +720,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            MessageBox.Show("Could not read the file: " + ex.Message, "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show("Could not read the file: " + FriendlyError.Of(ex), "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

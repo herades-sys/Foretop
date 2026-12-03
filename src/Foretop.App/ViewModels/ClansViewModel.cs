@@ -209,7 +209,7 @@ public sealed partial class ClansViewModel : ObservableObject
         catch (Exception ex) when (ex is System.Text.Json.JsonException or Microsoft.Data.Sqlite.SqliteException)
         {
             _host.Log.LogWarning(ex, "Clan {Id} could not be shown", clanId);
-            Error = "The clan could not be loaded: " + ex.Message;
+            Error = "The clan could not be loaded: " + Services.FriendlyError.Of(ex);
         }
         finally { if (ReferenceEquals(mine, _loadCts)) IsLoading = false; }
     }

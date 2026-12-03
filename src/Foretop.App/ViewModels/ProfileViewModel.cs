@@ -381,7 +381,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         catch (Exception ex)
         {
             _host.Log.LogError(ex, "Profile load failed for {Name}", name);
-            Message = "Could not load the profile: " + ex.Message;
+            Message = "Could not load the profile: " + Services.FriendlyError.Of(ex);
         }
         finally
         {

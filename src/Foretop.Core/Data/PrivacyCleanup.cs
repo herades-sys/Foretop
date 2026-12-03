@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Foretop.Core.Api;
 using Foretop.Core.Stats;
 
 namespace Foretop.Core.Data;
@@ -8,7 +9,8 @@ namespace Foretop.Core.Data;
 public sealed record PrivacyCleanupResult(
     DateTimeOffset At, int BattlesCleared, int Snapshots, int Accounts, int ClanMembers, int Clans, int LogArchives)
 {
-    /// <summary>Copies of the database from before a format change (<see cref="Database.MigrationBackup"/>).</summary>
+    /// <summary>Copies of the database from before a format change (<see cref="Database.MigrationBackup"/>) and
+    /// damaged databases that were set aside at a start (<see cref="DatabaseRecovery"/>).</summary>
     public int DatabaseCopies { get; init; }
 
     public int Total => BattlesCleared + Snapshots + Accounts + ClanMembers + Clans + LogArchives + DatabaseCopies;
@@ -25,9 +27,16 @@ public static class PrivacyCleanup
     public const int RetentionDays = 90;
     public static readonly TimeSpan Retention = TimeSpan.FromDays(RetentionDays);
 
-    /// <summary>Accounts with at least one own battle result: these are you (on each server you play).</summary>
+    /// <summary>
+    /// Accounts with at least one own battle result: these are you (on each server you play). So is the account the
+    /// nickname in Settings stands for ($ownRegion, $ownName; both NULL when not given): results exist only for
+    /// battles Foretop detected live, and without this somebody who uses Foretop for profiles and replays only lost
+    /// their own snapshots after 90 days like anybody else's.
+    /// </summary>
     private const string IsOwn =
-        "EXISTS (SELECT 1 FROM battle_results r WHERE r.region = {0}.region AND r.account_id = {0}.account_id)";
+        "(EXISTS (SELECT 1 FROM battle_results r WHERE r.region = {0}.region AND r.account_id = {0}.account_id)"
+        + " OR EXISTS (SELECT 1 FROM accounts me WHERE me.region = $ownRegion AND me.name_key = $ownName"
+        + " AND me.region = {0}.region AND me.account_id = {0}.account_id))";
 
     /// <summary>A step of the clock larger than this since the last cleanup is checked again before anything is deleted.</summary>
     public static readonly TimeSpan MaxClockStep = TimeSpan.FromDays(30);
@@ -46,7 +55,9 @@ public static class PrivacyCleanup
     /// so <see cref="ClockConfirmation"/> later (after a long break from Foretop that is the next day or the next
     /// start). Returns null with the reason in <paramref name="skipped"/> when it waited.
     /// </summary>
-    public static PrivacyCleanupResult? RunIfClockPlausible(Database db, out string? skipped, DateTimeOffset? now = null, string? logArchiveDir = null)
+    /// <param name="ownAccount">See <see cref="Run"/>.</param>
+    public static PrivacyCleanupResult? RunIfClockPlausible(Database db, out string? skipped, DateTimeOffset? now = null, string? logArchiveDir = null,
+        (Region Region, string Nickname)? ownAccount = null)
     {
         skipped = null;
         var at = now ?? DateTimeOffset.UtcNow;
@@ -69,14 +80,17 @@ public static class PrivacyCleanup
             }
         }
 
-        var result = Run(db, at, logArchiveDir);
+        var result = Run(db, at, logArchiveDir, ownAccount);
         kv.Set(LastRunKey, t.ToString(CultureInfo.InvariantCulture));
         kv.Set(ClockStepKey, "");
         return result;
     }
 
     /// <param name="logArchiveDir">Folder of the monthly log zips (logs-yyyy-MM.zip); they can hold player names.</param>
-    public static PrivacyCleanupResult Run(Database db, DateTimeOffset? now = null, string? logArchiveDir = null)
+    /// <param name="ownAccount">Your own account as Settings has it (server and nickname): its data is kept like that
+    /// of an account with battle results. Null when no nickname is set.</param>
+    public static PrivacyCleanupResult Run(Database db, DateTimeOffset? now = null, string? logArchiveDir = null,
+        (Region Region, string Nickname)? ownAccount = null)
     {
         var at = now ?? DateTimeOffset.UtcNow;
         var cut = (at - Retention).ToUnixTimeSeconds();
@@ -89,6 +103,13 @@ public static class PrivacyCleanup
             using var cmd = c.CreateCommand();
             cmd.CommandText = sql;
             cmd.Parameters.AddWithValue("$cut", cut);
+            if (sql.Contains("$ownName", StringComparison.Ordinal))
+            {
+                var name = ownAccount?.Nickname.Trim();
+                var known = !string.IsNullOrEmpty(name);
+                cmd.Parameters.AddWithValue("$ownRegion", known ? ownAccount!.Value.Region.ToString() : DBNull.Value);
+                cmd.Parameters.AddWithValue("$ownName", known ? name!.ToLowerInvariant() : DBNull.Value); // the way AccountStore keys names
+            }
             return cmd.ExecuteNonQuery();
         }
 
@@ -102,7 +123,7 @@ public static class PrivacyCleanup
         var logs = logArchiveDir is null ? 0 : DeleteOldLogArchives(logArchiveDir, at - Retention);
         return new PrivacyCleanupResult(at, battles, snapshots, accounts, members, clans, logs)
         {
-            DatabaseCopies = db.DeleteMigrationBackups(at - Retention),
+            DatabaseCopies = db.DeleteMigrationBackups(at - Retention) + db.DeleteSetAsideDatabases(at - Retention),
         };
     }
 

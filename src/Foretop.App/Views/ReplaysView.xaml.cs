@@ -17,6 +17,9 @@ public partial class ReplaysView : UserControl
         {
             var w = e.NewSize.Width;
             ListPanel.Width = w < 1150 ? 200 : w < 1400 ? 240 : 290;
+            // At 200 px the two buttons covered the title: there they go under it.
+            DockPanel.SetDock(ListButtons, w < 1150 ? Dock.Bottom : Dock.Right);
+            ListButtons.Margin = w < 1150 ? new Thickness(0, 6, 0, 0) : new Thickness(0);
             TeamsPanel.Width = w < 1150 ? 222 : w < 1400 ? 252 : 282;
         };
         DataContextChanged += (_, e) =>

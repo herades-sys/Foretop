@@ -50,9 +50,19 @@ public static class PersonalRating
             expFrags += e.AvgFrags * t.Battles;
         }
 
-        if (battles == 0 || expDmg <= 0 || expWins <= 0 || expFrags <= 0) return null;
+        return FromSums(dmg, frags, wins, expDmg, expFrags, expWins, battles);
+    }
 
-        var nDmg = Math.Max(0, (dmg / expDmg - 0.4) / 0.6);
+    /// <summary>
+    /// The wows-numbers formula on summed values: actual damage, kills and wins against the expected ones for the same
+    /// battles. The only place the formula is written: per-ship totals, a period of own battles and the analytics sums
+    /// all end here, so they cannot drift apart. Null when nothing has expected values.
+    /// </summary>
+    public static double? FromSums(double damage, double frags, double wins, double expDamage, double expFrags, double expWins, long battles)
+    {
+        if (battles == 0 || expDamage <= 0 || expFrags <= 0 || expWins <= 0) return null;
+
+        var nDmg = Math.Max(0, (damage / expDamage - 0.4) / 0.6);
         var nFrags = Math.Max(0, (frags / expFrags - 0.1) / 0.9);
         var nWins = Math.Max(0, (wins / expWins - 0.7) / 0.3);
         return 700 * nDmg + 300 * nFrags + 150 * nWins;
@@ -99,48 +109,74 @@ public static class PersonalRating
 }
 
 /// <summary>Downloads and caches the wows-numbers expected values (refreshed daily).</summary>
-public sealed class ExpectedValuesProvider(HttpClient http, KvStore kv, ILogger<ExpectedValuesProvider>? log = null)
+public sealed class ExpectedValuesProvider(HttpClient http, KvStore kv, ILogger<ExpectedValuesProvider>? log = null, TimeProvider? time = null)
 {
     public const string SourceUrl = "https://api.wows-numbers.com/personal/rating/expected/json/";
     private const string KvKey = "pr_expected_json";
     private static readonly TimeSpan MaxAge = TimeSpan.FromHours(24);
+    /// <summary>
+    /// After a failed download the next one is not tried for this long: while wows-numbers cannot be reached, every
+    /// battle and profile load would otherwise wait for the download to time out before any ship statistics start.
+    /// </summary>
+    internal static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(15);
     private readonly ILogger _log = (ILogger?)log ?? NullLogger.Instance;
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private IReadOnlyDictionary<long, ExpectedValues>? _values;
     private DateTimeOffset _loadedAt;
+    /// <summary>UTC ticks of the latest failed download; 0 when the latest one worked or none was tried.</summary>
+    private long _failedAtTicks;
 
     public DateTimeOffset? DataTime { get; private set; }
 
+    private bool FailedRecently
+    {
+        get
+        {
+            var at = Volatile.Read(ref _failedAtTicks);
+            return at != 0 && _time.GetUtcNow().UtcTicks - at < RetryAfterFailure.Ticks;
+        }
+    }
+
     public async Task<IReadOnlyDictionary<long, ExpectedValues>> GetAsync(CancellationToken ct)
     {
-        if (_values is not null && DateTimeOffset.UtcNow - _loadedAt < MaxAge) return _values;
+        // The table in memory is used while it is fresh, and an older one for as long as a new download is not due.
+        if (_values is not null && (_time.GetUtcNow() - _loadedAt < MaxAge || FailedRecently)) return _values;
 
         await _lock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_values is not null && DateTimeOffset.UtcNow - _loadedAt < MaxAge) return _values;
+            if (_values is not null && (_time.GetUtcNow() - _loadedAt < MaxAge || FailedRecently)) return _values;
 
             var cached = kv.Get(KvKey);
-            if (cached is { } c && DateTimeOffset.UtcNow - c.UpdatedAt < MaxAge && TryParse(c.Value, out var fresh))
+            if (cached is { } c && _time.GetUtcNow() - c.UpdatedAt < MaxAge && TryParse(c.Value, out var fresh))
                 return Remember(fresh, c.UpdatedAt);
 
-            try
+            if (!FailedRecently)
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, SourceUrl);
-                using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
-                resp.EnsureSuccessStatusCode();
-                var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                if (TryParse(json, out var parsed))
+                try
                 {
-                    kv.Set(KvKey, json);
-                    _log.LogInformation("PR expected values updated: {Count} ships", parsed.Count);
-                    return Remember(parsed, DateTimeOffset.UtcNow);
+                    using var req = new HttpRequestMessage(HttpMethod.Get, SourceUrl);
+                    using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
+                    resp.EnsureSuccessStatusCode();
+                    var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    if (TryParse(json, out var parsed))
+                    {
+                        kv.Set(KvKey, json);
+                        Volatile.Write(ref _failedAtTicks, 0);
+                        _log.LogInformation("PR expected values updated: {Count} ships", parsed.Count);
+                        return Remember(parsed, _time.GetUtcNow());
+                    }
+                    _log.LogWarning("PR expected values response could not be parsed; not asking again for {Minutes} minutes",
+                        (int)RetryAfterFailure.TotalMinutes);
                 }
-                _log.LogWarning("PR expected values response could not be parsed");
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-            {
-                _log.LogWarning(ex, "Could not download PR expected values; using cached copy if any");
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+                {
+                    _log.LogWarning(ex, "Could not download PR expected values; using cached copy if any, not asking again for {Minutes} minutes",
+                        (int)RetryAfterFailure.TotalMinutes);
+                }
+                // Reached only after a failed download (a caller that gave up leaves through its own exception).
+                Volatile.Write(ref _failedAtTicks, _time.GetUtcNow().UtcTicks);
             }
 
             if (cached is { } stale && TryParse(stale.Value, out var old)) return Remember(old, stale.UpdatedAt);

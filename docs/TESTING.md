@@ -1,7 +1,7 @@
 # Real-game test checklist
 
-The one thing not yet tested is a real World of Warships client (the development PC
-has no game). Run this once on the PC you play on. It takes about three battles.
+A checklist for a session with a real World of Warships client. The automated tests and the checks listed below do
+not replace it: run it on the PC you play on after a larger change. It takes about three battles.
 
 ## Already verified without the game
 
@@ -12,10 +12,51 @@ has no game). Run this once on the PC you play on. It takes about three battles.
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 341 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
-  diagnostics, results, replays, game data, settings, database, updates) and 19 of the app layer in
-  `tests\Foretop.App.Tests` (update service, the Analytics battle table, replay headings, the start-failure log
-  entry). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on every push.
+- 404 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+  diagnostics, results, replays, game data, settings, database, updates, log archive, privacy cleanup) and 54 of the
+  app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
+  keyboard, theme colours). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
+  every push.
+- With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
+  real 24-player replay parsed with all players linked, and the pages rendered at 1080×600 and at 150 % text size
+  with a build that has the development switches.
+
+## Not yet checked by hand (December 2026 audit, P2)
+
+These changes are covered by automated tests or were built and inspected, but nobody has done them in the real
+setting yet:
+
+| What | How to check |
+|---|---|
+| Ranked statistics as the sum of solo and division battles: the requests were tried against the live API (see below), but the account used has no ranked battles in a division, so a sum with division battles in it was only seen in the automated tests | Open the profile of a player who plays Ranked in a division: the Ranked battle count must be the player's whole Ranked total (solo and division together), as the game's own profile shows it |
+| Uninstall removes the "Start with Windows" entry | Install the MSI, turn on *Start with Windows*, uninstall, look for `Foretop` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| A newer MSI run by hand closes the running Foretop | Install, start Foretop, run a newer MSI: Foretop closes and the install finishes without a "files in use" question |
+| A battle that starts while the API is unreachable gets its result later | Start a battle with the network cable out for the first minute |
+| A real Windows time-zone change between recording a battle and opening its replay | Change the time zone, open the replay, check Battle History for a second entry |
+| Error box, repeated errors, "Back to current battle", Enter on tables, theme switch colours | By hand in the running app |
+
+## Checked against the live API (2026-12-03, EU)
+
+The requests of `WgApiClient` for the other game modes, sent with a real application ID for one account:
+
+| Request | Answer |
+|---|---|
+| `account/info` with `extra=statistics.rank_solo,statistics.rank_div2,statistics.rank_div3,statistics.pve,statistics.oper_solo,statistics.oper_div,statistics.oper_div_hard` | `ok`; every block is in `statistics` under its bare name (`rank_div2`, ...) with `battles`, `wins`, `damage_dealt`, `xp`, `frags`, `survived_battles` |
+| `account/info` with the shorter `extra` of the battle results | `ok`, the four blocks besides `pvp` |
+| `account/info` without `extra` | `ok`, but no `rank_solo`, `rank_div2` or `rank_div3`: they come only when asked for |
+| `ships/stats` with the app's `fields` and `extra=rank_solo,rank_div2,rank_div3,pve,oper_solo,oper_div,oper_div_hard` | `ok`; every ship carries all seven blocks with the requested fields |
+| Controls: `account/info` with `extra=statistics.rank_div9` or the bare `rank_div2`; `ships/stats` with `rank_div9` or the prefixed `statistics.rank_div2` | `407 INVALID_EXTRA` (`INVALID_FIELDS` for the unknown ship block): the API does reject a name it does not know, and the two methods do spell their extras differently |
+
+## Release build
+
+`build\build.ps1` (see the README) stops when there are uncommitted changes, when the recorded package versions do not
+match (`packages.release.lock.json`) or when the built exe does not carry the version in `Directory.Build.props`.
+After changing a package version or the .NET SDK (`global.json`), write the lock files again and commit them:
+
+```
+dotnet restore Foretop.slnx -p:Configuration=Release --force-evaluate
+dotnet restore tools\Foretop.Probe -p:Configuration=Release --force-evaluate
+```
 
 ## On the gaming PC
 

@@ -56,7 +56,15 @@
                             </Grid>
                         </DockPanel>
                         <StackPanel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Text="{Binding TestResult}" Style="{StaticResource Hint}" />
+                            <TextBlock Text="{Binding TestResult}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding TestFailed}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StatusRed}" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             <TextBlock Style="{StaticResource Hint}"
                                        Visibility="{Binding IsEditingApplicationId, Converter={StaticResource BoolVis}}">
                                 Free: sign in at developers.wargaming.net, create an application of type “Mobile / Standalone”, paste its ID here.
@@ -65,12 +73,12 @@
                             </TextBlock>
                         </StackPanel>
                         <TextBlock x:Name="RateLabel" Grid.Row="3" Text="Requests per second" Style="{StaticResource Label}" />
-                        <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,6">
+                        <WrapPanel Grid.Row="3" Grid.Column="1" Margin="0,6">
                             <Slider Minimum="1" Maximum="10" Width="200" Value="{Binding ApiRatePerSecond}" TickFrequency="1"
                                     IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=RateLabel}" />
                             <TextBlock Text="{Binding ApiRatePerSecond}" Margin="10,0,0,0" VerticalAlignment="Center" />
                             <TextBlock Text="  (Wargaming allows about 10)" Style="{StaticResource Dim}" VerticalAlignment="Center" />
-                        </StackPanel>
+                        </WrapPanel>
                     </Grid>
                 </StackPanel>
             </Border>

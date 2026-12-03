@@ -1,5 +1,6 @@
 using System.Globalization;
 using Foretop.Core.Api;
+using Foretop.Core.Game;
 using Foretop.Core.Stats;
 using Microsoft.Data.Sqlite;
 
@@ -206,6 +207,7 @@ public sealed class BattleHistoryStore(Database db)
         string? playerName, string arenaJson, string? summaryJson, string source = "live")
     {
         using var c = db.Open();
+        battleKey = StoredKey(c, battleKey, arenaJson);
         using var cmd = c.CreateCommand();
         cmd.CommandText = """
             INSERT INTO battles(battle_key, region, started_at, detected_at, match_group, map, player_name, arena_json, summary_json, summary_z, source)
@@ -230,6 +232,30 @@ public sealed class BattleHistoryStore(Database db)
         cmd.Parameters.AddWithValue("$z", summaryJson is null ? DBNull.Value : Compression.Pack(summaryJson));
         cmd.Parameters.AddWithValue("$src", source);
         cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// The key the battle is already stored under, or <paramref name="battleKey"/> for a new one. The key holds the
+    /// PC's UTC offset, so a battle recorded before a time-zone change has another key when its replay is opened
+    /// afterwards, and was stored a second time. Stored keys are left as they are; the roster says which other keys
+    /// are the same battle (<see cref="ArenaInfo.KeysForAnyOffset"/>). Only a battle not found under its own key
+    /// costs the extra look.
+    /// </summary>
+    private static string StoredKey(SqliteConnection c, string battleKey, string arenaJson)
+    {
+        using (var own = c.CreateCommand())
+        {
+            own.CommandText = "SELECT 1 FROM battles WHERE battle_key = $k";
+            own.Parameters.AddWithValue("$k", battleKey);
+            if (own.ExecuteScalar() is not null) return battleKey;
+        }
+        // Only when the key really is the one of this roster (callers may use keys of their own).
+        if (!ArenaInfoParser.TryParse(arenaJson, out var info, out _) || info!.BattleKey != battleKey) return battleKey;
+        var keys = info.KeysForAnyOffset();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = $"SELECT battle_key FROM battles WHERE battle_key IN ({string.Join(',', keys.Select((_, i) => "$k" + i))}) ORDER BY id LIMIT 1";
+        for (var i = 0; i < keys.Count; i++) cmd.Parameters.AddWithValue("$k" + i, keys[i]);
+        return cmd.ExecuteScalar() as string ?? battleKey;
     }
 
     public List<BattleRecord> List(int limit = 500)

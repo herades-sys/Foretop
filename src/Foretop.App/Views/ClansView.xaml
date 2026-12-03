@@ -140,7 +140,7 @@
                         <TextBlock Text="MEMBERS" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
                         <TextBlock Text="Random battles and win rate: official account totals. Double-click a member for their profile."
                                    Style="{StaticResource Dim}" FontSize="11.5" Margin="0,0,0,10" />
-                        <DataGrid x:Name="MembersGrid" ItemsSource="{Binding Members}" IsReadOnly="True" MouseDoubleClick="OnMemberDoubleClick"
+                        <DataGrid x:Name="MembersGrid" ItemsSource="{Binding Members}" IsReadOnly="True" MouseDoubleClick="OnMemberDoubleClick" views:GridKeys.EnterOpens="True"
                                   MaxHeight="700" CanUserSortColumns="True" AutomationProperties.Name="Members">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="PLAYER" Binding="{Binding Name}" Width="*" MinWidth="160" />

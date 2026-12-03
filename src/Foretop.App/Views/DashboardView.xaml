@@ -58,6 +58,8 @@
         <StackPanel Margin="22,18,22,22">
             <TextBlock Text="Dashboard" Style="{StaticResource H1}" />
             <TextBlock Text="{Binding HistorySummary}" Style="{StaticResource Dim}" Margin="0,2,0,16" />
+            <TextBlock Text="{Binding LoadError}" Foreground="{DynamicResource StatusRed}" TextWrapping="Wrap" Margin="0,-8,0,16"
+                       Visibility="{Binding LoadError, Converter={StaticResource NullVis}}" />
 
             <!-- Status -->
             <Grid Margin="0,0,0,14">
@@ -113,7 +115,7 @@
                         <ContentControl Content="{Binding SessionResults}" ContentTemplate="{StaticResource ResultBlock}" />
                         <ContentControl Grid.Column="2" Content="{Binding TodayResults}" ContentTemplate="{StaticResource ResultBlock}" />
                     </Grid>
-                    <DataGrid ItemsSource="{Binding OwnBattles}" Margin="-16,14,-16,-16" MouseDoubleClick="OnOwnBattleDoubleClick" x:Name="Own"
+                    <DataGrid ItemsSource="{Binding OwnBattles}" Margin="-16,14,-16,-16" MouseDoubleClick="OnOwnBattleDoubleClick" views:GridKeys.EnterOpens="True" x:Name="Own"
                               AutomationProperties.Name="Your results">
                         <DataGrid.RowStyle>
                             <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -214,7 +216,7 @@
                 <Border Style="{StaticResource Card}" Padding="0">
                     <StackPanel>
                         <TextBlock Text="RECENT BATTLES" Style="{StaticResource SectionLabel}" Margin="16,14,16,8" />
-                        <DataGrid ItemsSource="{Binding RecentBattles}" MouseDoubleClick="OnBattleDoubleClick" x:Name="Recent"
+                        <DataGrid ItemsSource="{Binding RecentBattles}" MouseDoubleClick="OnBattleDoubleClick" views:GridKeys.EnterOpens="True" x:Name="Recent"
                                   AutomationProperties.Name="Recent battles">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="DATE" Binding="{Binding WhenText}" SortMemberPath="When" Width="130" />

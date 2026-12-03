@@ -23,8 +23,13 @@ public sealed partial class StatisticsViewModel : ObservableObject
     public ObservableCollection<StatCard> Cards { get; } = [];
     public ObservableCollection<EncounteredPlayer> TopPlayers { get; } = [];
 
-    [ObservableProperty] private bool _isLoading;
-    [ObservableProperty] private bool _hasData;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowEmpty))] private bool _isLoading;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowEmpty))] private bool _hasData;
+    /// <summary>Why the page could not be built (shown in red); null when it could.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowEmpty))] private string? _loadError;
+
+    /// <summary>"No battles recorded yet" is true only once loading has finished without an error.</summary>
+    public bool ShowEmpty => !HasData && !IsLoading && LoadError is null;
     [ObservableProperty] private IReadOnlyList<ChartBar> _byType = [];
     [ObservableProperty] private IReadOnlyList<ChartBar> _byMap = [];
     [ObservableProperty] private IReadOnlyList<ChartBar> _ownShips = [];
@@ -39,6 +44,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         if (!_dirty || IsLoading) return;
         _dirty = false;
         IsLoading = true;
+        LoadError = null;
         try
         {
             var rows = await Task.Run(() => HistoryViewModel.LoadRows(_host));
@@ -47,6 +53,8 @@ public sealed partial class StatisticsViewModel : ObservableObject
         catch (Exception ex)
         {
             _host.Log.LogError(ex, "Building statistics failed");
+            _dirty = true; // the next visit, or Reload, tries again
+            LoadError = "The statistics could not be built: " + Services.FriendlyError.Of(ex) + " Details are in the log (Settings → About → Open log folder).";
         }
         finally
         {

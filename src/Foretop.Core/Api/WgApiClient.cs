@@ -15,17 +15,29 @@ namespace Foretop.Core.Api;
 public sealed class WgApiClient
 {
     private const int MaxAttempts = 4;
+    /// <summary>
+    /// After one request has used up its retries on network failures, the API host is taken as unreachable: for this
+    /// long every request gets one attempt only. Without it each request of an offline battle (one per player) spends
+    /// its whole retry budget before the cached data is shown. Each further network failure renews it; the first
+    /// answer ends it.
+    /// </summary>
+    internal static readonly TimeSpan SingleAttemptFor = TimeSpan.FromMinutes(1);
     private readonly HttpClient _http;
     private readonly RequestScheduler _scheduler;
     private readonly Func<string?> _applicationId;
     private readonly ILogger _log;
+    private readonly TimeProvider _time;
+    /// <summary>UTC ticks until which requests are not retried after a network failure; 0 while the API answers.</summary>
+    private long _singleAttemptUntilTicks;
 
-    public WgApiClient(HttpClient http, RequestScheduler scheduler, Func<string?> applicationId, ILogger<WgApiClient>? log = null)
+    public WgApiClient(HttpClient http, RequestScheduler scheduler, Func<string?> applicationId, ILogger<WgApiClient>? log = null,
+        TimeProvider? time = null)
     {
         _http = http;
         _scheduler = scheduler;
         _applicationId = applicationId;
         _log = (ILogger?)log ?? NullLogger.Instance;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>Total HTTP requests sent this session (for the status bar).</summary>
@@ -64,7 +76,18 @@ public sealed class WgApiClient
                 _log.LogWarning("Batched account/list rejected ({Error}); resolving names one by one", ex.Message);
                 found = [];
                 foreach (var name in chunk)
-                    found.AddRange(await ListExactAsync(region, [name], priority, ct).ConfigureAwait(false));
+                {
+                    try
+                    {
+                        found.AddRange(await ListExactAsync(region, [name], priority, ct).ConfigureAwait(false));
+                    }
+                    catch (WgApiException one) when (one.Kind == WgErrorKind.Request)
+                    {
+                        // A name the API does not accept (a character outside its set) is one player not found. It
+                        // must not fail the lookup of everyone else in the battle.
+                        _log.LogWarning("account/list rejected the name {Name} ({Error}); treated as not found", name, one.Message);
+                    }
+                }
             }
             foreach (var e in found) result[e.Nickname] = e;
         }
@@ -116,16 +139,23 @@ public sealed class WgApiClient
         return result;
     }
 
-    /// <summary>Per-ship fields of the other game modes (Ranked, Co-op, Operations), kept small: totals only.</summary>
+    /// <summary>
+    /// Per-ship fields of the other game modes (Ranked, Co-op, Operations), kept small: totals only. Ranked is split
+    /// into solo and the two division sizes, like Operations into solo and division.
+    /// </summary>
     private static readonly string ModeShipFields = string.Join(",",
-        new[] { "rank_solo", "pve" }
+        new[] { "rank_solo", "rank_div2", "rank_div3", "pve" }
             .SelectMany(b => new[] { "battles", "wins", "losses", "draws", "damage_dealt", "xp", "frags", "survived_battles", "planes_killed" }
                 .Select(f => b + "." + f))
             .Concat(new[] { "oper_solo", "oper_div", "oper_div_hard" }
                 .SelectMany(b => new[] { "battles", "wins", "losses", "xp", "survived_battles" }.Select(f => b + "." + f))));
 
     /// <summary>Account statistics blocks besides Random (statistics.pvp), for the game-mode switch.</summary>
-    public const string ModeAccountExtra = "statistics.rank_solo,statistics.pve,statistics.oper_solo,statistics.oper_div,statistics.oper_div_hard";
+    public const string ModeAccountExtra = "statistics.rank_solo,statistics.rank_div2,statistics.rank_div3,statistics.pve," +
+                                           "statistics.oper_solo,statistics.oper_div,statistics.oper_div_hard";
+
+    /// <summary>The account blocks own battle results are measured from: Ranked (all three blocks) and Co-op, besides Random.</summary>
+    public const string ResultAccountExtra = "statistics.rank_solo,statistics.rank_div2,statistics.rank_div3,statistics.pve";
 
     /// <summary>Raw ships/stats array for one account (null = hidden profile or no data).</summary>
     public async Task<JsonElement?> GetShipStatsRawAsync(Region region, long accountId, RequestPriority priority, CancellationToken ct)
@@ -136,7 +166,7 @@ public sealed class WgApiClient
             ["fields"] = "ship_id,battles,last_battle_time,pvp.battles,pvp.wins,pvp.losses,pvp.draws,pvp.damage_dealt,pvp.xp," +
                          "pvp.frags,pvp.survived_battles,pvp.planes_killed,pvp.max_damage_dealt,pvp.max_frags_battle," +
                          ModeShipFields,
-            ["extra"] = "rank_solo,pve,oper_solo,oper_div,oper_div_hard",
+            ["extra"] = "rank_solo,rank_div2,rank_div3,pve,oper_solo,oper_div,oper_div_hard",
         }, priority, ct).ConfigureAwait(false);
         return TryGetKeyed(r.Data, accountId);
     }
@@ -249,10 +279,33 @@ public sealed class WgApiClient
         {
             try
             {
-                return await _scheduler.Enqueue(token => SendOnceAsync(url, safeUrl, token), priority, ct).ConfigureAwait(false);
+                var response = await _scheduler.Enqueue(token => SendOnceAsync(url, safeUrl, token), priority, ct).ConfigureAwait(false);
+                if (Volatile.Read(ref _singleAttemptUntilTicks) != 0)
+                {
+                    Volatile.Write(ref _singleAttemptUntilTicks, 0);
+                    _log.LogInformation("The API answers again; requests are retried as usual");
+                }
+                return response;
             }
-            catch (WgApiException ex) when (ex.Kind == WgErrorKind.Transient && attempt < MaxAttempts)
+            catch (WgApiException ex) when (ex.Kind == WgErrorKind.Transient)
             {
+                // Network failures and timeouts only: a server error or a rate limit is an answer, and waiting helps there.
+                var network = ex.InnerException is HttpRequestException or TaskCanceledException;
+                if (network && _time.GetUtcNow().UtcTicks < Volatile.Read(ref _singleAttemptUntilTicks))
+                {
+                    Volatile.Write(ref _singleAttemptUntilTicks, (_time.GetUtcNow() + SingleAttemptFor).UtcTicks);
+                    throw;
+                }
+                if (attempt >= MaxAttempts)
+                {
+                    if (network)
+                    {
+                        Volatile.Write(ref _singleAttemptUntilTicks, (_time.GetUtcNow() + SingleAttemptFor).UtcTicks);
+                        _log.LogWarning("{Method} failed {Attempts} times ({Error}); for the next {Seconds} s requests are tried once only",
+                            method, attempt, ex.Message, (int)SingleAttemptFor.TotalSeconds);
+                    }
+                    throw;
+                }
                 if (ex.Message.Contains("REQUEST_LIMIT_EXCEEDED")) _scheduler.Limiter.Pause(TimeSpan.FromSeconds(1));
                 var delay = Backoff(attempt);
                 _log.LogWarning("{Method} attempt {Attempt} failed ({Error}); retrying in {Delay} ms",

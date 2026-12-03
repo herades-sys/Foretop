@@ -21,6 +21,11 @@ public static class ReplayParser
     private const uint PlayerPosition = 0x2C;
     private const uint BattleResults = 0x22;
 
+    // Player lists kept for one replay. A 24-player battle of client 15.x holds 97 of them, 36 KB together (the
+    // largest 28 KB); a crafted file could otherwise fill the memory with them. About 100 times the real need.
+    internal const int MaxPlayerLists = 10_000;
+    internal const int MaxPlayerListBytes = 4 << 20;
+
     /// <param name="note">Shown first among the warnings (e.g. that the replay comes from another game version).</param>
     public static ReplayData Parse(ReplayFile file, EntityDefs defs, string? note = null)
     {
@@ -60,6 +65,7 @@ public static class ReplayParser
         var smokes = new Dictionary<int, SmokeBuilder>();
         var timeLeft = new List<ValuePoint>();
         var playerBlobs = new List<byte[]>();
+        var playerBlobBytes = 0;
         var chat = new List<(float T, long Sender, string Channel, string Text)>();
         string? resultsJson = null;
         var avatarId = -1;
@@ -223,7 +229,12 @@ public static class ReplayParser
                             foreach (var arg in avatarDef.ClientMethods[index].Args)
                             {
                                 var v = r.Read(arg.Type);
-                                if (arg.Name is "playersStates" or "playersData" && v is byte[] blob) playerBlobs.Add(blob);
+                                if (arg.Name is not ("playersStates" or "playersData") || v is not byte[] blob) continue;
+                                // Counted with the packets that could not be decoded; the lists read so far are used.
+                                if (playerBlobs.Count >= MaxPlayerLists || blob.Length > MaxPlayerListBytes - playerBlobBytes)
+                                    throw new InvalidDataException("more player lists than a real battle has");
+                                playerBlobs.Add(blob);
+                                playerBlobBytes += blob.Length;
                             }
                         }
                         break;
@@ -355,7 +366,8 @@ public static class ReplayParser
         foreach (var blob in blobs)
         {
             object? obj;
-            try { obj = Unpickler.Load(blob); }
+            // The list comes from the file: its size is bounded, and going past the bounds is one more unreadable list.
+            try { obj = Unpickler.Load(blob, UnpicklerLimits.ReplayPlayerList); }
             catch (Exception) { warnings.Add("The player list in the replay could not be read."); continue; }
             if (obj is not IList<object?> list) continue;
             foreach (var entry in list)

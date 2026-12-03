@@ -335,6 +335,57 @@ public class ReplayTests
         Assert.Equal("Bob", Assert.Single(data.Players).Name);
     }
 
+    /// <summary>An onArenaStateReceived call whose player list is <paramref name="list"/> (any length up to 16 MB).</summary>
+    private static void PlayerList(BinaryWriter w, EntityDef avatar, int avatarId, byte[] list)
+    {
+        var args = new MemoryStream();
+        var a = new BinaryWriter(args);
+        a.Write(42L); a.Write((byte)0); a.Write((byte)0);
+        if (list.Length < 0xFF) a.Write((byte)list.Length);
+        else { a.Write((byte)0xFF); a.Write((ushort)(list.Length & 0xFFFF)); a.Write((byte)(list.Length >> 16)); }
+        a.Write(list);
+        w.Write(avatarId); w.Write(avatar.MethodIndex("onArenaStateReceived")); w.Write((int)args.Length); w.Write(args.ToArray());
+    }
+
+    private const string BobArena = "{\"mapName\":\"spaces/x\",\"playerName\":\"Bob\",\"vehicles\":[{\"name\":\"Bob\",\"shipId\":11,\"relation\":0}]}";
+
+    [Fact]
+    public void A_player_list_that_claims_two_gigabytes_is_an_unreadable_list_not_two_gigabytes_of_memory()
+    {
+        // Five bytes: "a text of 2,147,483,591 bytes follows". Before, each such list reserved that much before failing.
+        var defs = Defs();
+        var avatar = defs.Entity("Avatar")!;
+        const int avatarId = 1000;
+        var p = new Packets().Add(0x00, 0, w => { w.Write(avatarId); w.Write((short)1); });
+        for (var i = 0; i < 3; i++) p.Add(0x08, 0.1f, w => PlayerList(w, avatar, avatarId, [0x42, 0xC7, 0xFF, 0xFF, 0x7F]));
+        var file = ReplayFile.Parse(BuildReplay(BobArena, p.Bytes));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var data = ReplayParser.Parse(file, defs);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Contains("The player list in the replay could not be read.", data.Warnings);
+        Assert.Equal("Bob", Assert.Single(data.Players).Name); // the roster of the header is still shown
+        Assert.True(allocated < 64 << 20, $"{allocated:N0} bytes allocated");
+    }
+
+    [Fact]
+    public void Player_lists_beyond_what_a_battle_holds_are_left_out()
+    {
+        // A megabyte per list, eight lists: a real battle has 36 KB of them in all. Four megabytes are kept.
+        var defs = Defs();
+        var avatar = defs.Entity("Avatar")!;
+        const int avatarId = 1000;
+        var list = new byte[1 << 20];
+        var p = new Packets().Add(0x00, 0, w => { w.Write(avatarId); w.Write((short)1); });
+        for (var i = 0; i < 8; i++) p.Add(0x08, 0.1f, w => PlayerList(w, avatar, avatarId, list));
+
+        var data = ReplayParser.Parse(ReplayFile.Parse(BuildReplay(BobArena, p.Bytes)), defs);
+
+        Assert.Contains(data.Warnings, w => w.StartsWith("4 packet(s) not decoded") && w.Contains("more player lists than a real battle has"));
+        Assert.Equal("Bob", Assert.Single(data.Players).Name);
+    }
+
     private static void ArenaState(BinaryWriter w, EntityDef avatar, int avatarId)
     {
         var garbage = new byte[] { 0xFF, 0xFE, 0x00, 0x13 };

@@ -66,16 +66,45 @@ public sealed class PlayerStatsService
     {
         var state = new Dictionary<string, PlayerSummary>(StringComparer.OrdinalIgnoreCase);
         var gate = new object();
+        // Changes not announced yet, oldest first, and whether a thread is announcing them right now.
+        var unsent = new Queue<PlayerSummary>();
+        var sending = false;
 
         void Set(string name, Func<PlayerSummary, PlayerSummary> change)
         {
-            PlayerSummary updated;
             lock (gate)
             {
-                updated = change(state[name]);
+                var updated = change(state[name]);
                 state[name] = updated;
+                unsent.Enqueue(updated);
+                if (sending) return; // the thread announcing right now takes this one too, after the ones before it
+                sending = true;
             }
-            PlayerUpdated?.Invoke(sessionKey, updated);
+            // Announced outside the lock (subscribers run their own code), but one at a time and in the order the changes
+            // were made. With every caller announcing its own change, two changes to one player (clan tag and ship
+            // statistics, say) could arrive the wrong way round and leave the row on the older state for good.
+            try
+            {
+                while (true)
+                {
+                    PlayerSummary next;
+                    lock (gate)
+                    {
+                        if (unsent.Count == 0)
+                        {
+                            sending = false;
+                            return;
+                        }
+                        next = unsent.Dequeue();
+                    }
+                    PlayerUpdated?.Invoke(sessionKey, next);
+                }
+            }
+            catch
+            {
+                lock (gate) sending = false; // a subscriber threw: the next change announces what is still waiting
+                throw;
+            }
         }
 
         foreach (var p in players)
@@ -162,7 +191,7 @@ public sealed class PlayerStatsService
                     ServiceLevel = info.Dto.LevelingTier > 0 ? info.Dto.LevelingTier : null,
                     Hidden = info.Dto.HiddenProfile,
                     Overall = overall,
-                    Ranked = StatTotals.From(info.Dto.Statistics?.RankSolo),
+                    Ranked = GameModes.AccountTotals(info.Dto.Statistics, GameMode.Ranked),
                     StatsFetchedAt = info.FetchedAt,
                     StaleData = info.Stale,
                     State = info.Dto.HiddenProfile ? LoadState.Hidden : LoadState.LoadingShips,
@@ -170,7 +199,9 @@ public sealed class PlayerStatsService
                 });
             }
 
-            var visible = known.Where(h => infos.TryGetValue(ids[h.Name], out var i) && i is not null && !i.Dto.HiddenProfile).ToList();
+            // Not the players marked unavailable above: with the API unreachable their ship statistics would only cost a
+            // failed request each, and replace the explanation in the row by a bare error text.
+            var visible = known.Where(h => infos.TryGetValue(ids[h.Name], out var i) && i is { Unavailable: false } && !i.Dto.HiddenProfile).ToList();
 
             // 3 ‖ 4. Clans (one batched call) in parallel with per-player ship stats.
             var clanTask = LoadClansAsync(region, known.Select(h => ids[h.Name]).ToList(), priority, ct)
