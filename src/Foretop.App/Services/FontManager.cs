@@ -55,8 +55,10 @@ public static class FontManager
     public static double ClampScale(double scale) => scale is >= 0.8 and <= 2.0 ? scale : 1.0;
 
     /// <summary>
-    /// The text size for everything outside the main window's own content: tooltips, right-click menus, drop-down
-    /// lists and the startup window take <c>UiScaleTransform</c> from the application's resources.
+    /// The text size for everything outside the main window's own content: tooltips, right-click menus, the message
+    /// box and the startup window take <c>UiScaleTransform</c> from the application's resources. A list that opens
+    /// from a control (a drop-down, the column list of Live Battle) must not take it: WPF gives a Popup in the tree of
+    /// a scaled window that window's scale already, and with both such a list was 225 % at a text size of 150 %.
     /// </summary>
     public static void ApplyScale(double scale)
     {

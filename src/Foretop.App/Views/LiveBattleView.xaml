@@ -54,8 +54,7 @@
                                   ToolTip="Choose which statistics the team tables show (also: right-click a column header)" />
                     <Popup IsOpen="{Binding IsColumnPickerOpen}" PlacementTarget="{Binding ElementName=ColumnPickerButton}" Placement="Bottom" StaysOpen="False"
                            AllowsTransparency="True">
-                        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,8" MinWidth="230"
-                                LayoutTransform="{DynamicResource UiScaleTransform}">
+                        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,8" MinWidth="230">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,6">
                                     <Button DockPanel.Dock="Right" Content="Show all" Command="{Binding ShowAllColumnsCommand}" Padding="8,1" Margin="10,0,0,0" />

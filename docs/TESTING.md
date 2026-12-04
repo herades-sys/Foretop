@@ -14,9 +14,10 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
 - 474 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup, tier and class texts, clan leagues) and 74 of the
+  cleanup, tier and class texts, clan leagues) and 79 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
-  keyboard, theme colours, the question window, value converters, league colours in every theme). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
+  keyboard, theme colours, the question window, value converters, league colours in every theme, the text size of
+  every kind of list, tooltip and menu). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
   every push.
 - With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
   real 24-player replay parsed with all players linked, and the pages rendered at 1080×600 and at 150 % text size
@@ -30,6 +31,12 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   from its replay file and looked up live. 20 clans asked at Wargaming's clan site, 10 of them in a league; the
   league of each of the 20 was compared with the colour the clan site's own search gives the clan, and Live Battle
   was rendered in all six themes. The same battle again: no request, from the cache.
+- Lists at a text size of 150 % (2026-12-04, a development build, one 1920×1080 screen at 100 % Windows scaling):
+  `TextScaleTests` opens the column list of Live Battle, a drop-down list, the ship list of Analytics, the name
+  suggestions of the profile search, a tooltip and a right-click menu in a window scaled like the main window and
+  measures each. Before the fix the first four measured 2.25, afterwards all six 1.5. On screen: the column list and
+  the Mode drop-down of Live Battle were opened at 150 % and have the size of the text around them; with the window
+  reaching past the right edge of the screen, the column list moved left and stayed whole.
 
 ## Not yet checked by hand (December 2026 audit, P2)
 
@@ -50,6 +57,7 @@ setting yet:
 | Choosing another replay while one is still being opened stops the first | Covered by `ReplayTests` for the parser; by hand it needs two replays in the folder (the development PC has one): click one, then the other at once |
 | The questions in Foretop's own window (closing during a battle to install an update, opening a file, saving the CSV) | The window was rendered at 100 % and 150 % and its answers are tested; by hand: answer each with the mouse, Enter and Esc |
 | Battle types Co-op and Operation are named correctly (audit B-08) | Needs a `tempArenaInfo.json` or replay of one real Co-op battle and one Operation; the development PC has only a Random battle |
+| Lists at a large text size on the PC that reported it (1.13.0: the column list of Live Battle too large and cut off at 150 %) | With the fixed version on that PC: Settings → Text size 150 %, window maximised, open **Columns** in Live Battle, a drop-down list, **Ships** in the Analytics filters and type three letters in Player Profiles. Each list must have the size of the text around it and be whole. The last two were measured by `TextScaleTests` only, not looked at on screen; a screen with Windows scaling above 100 % was not available |
 | Clan tag colours during a battle in the game, and beside the game's own colours | Play a battle and compare a few tags with the game's team list (Tab); the tooltip of a coloured tag must name the league. Checked so far from a replay file's roster, not while a battle ran. A clan in the Hurricane League was not in that battle; its colour is covered by the tests and the theme check only |
 | Clan tag colours while a Clan Battles season runs | The check of 2026-12-04 fell between two seasons. During a season, compare a clan that has just changed league: the colour follows within 12 hours (Refresh after "Mark cache stale" at once) |
 

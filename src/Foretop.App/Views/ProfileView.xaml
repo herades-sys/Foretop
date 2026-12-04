@@ -33,7 +33,7 @@
             <Popup IsOpen="{Binding ShowSuggestions}" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
                 <Border Background="{StaticResource Panel2}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
-                        Width="300" Margin="0,2,0,0" LayoutTransform="{DynamicResource UiScaleTransform}">
+                        Width="300" Margin="0,2,0,0">
                     <ItemsControl ItemsSource="{Binding Suggestions}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

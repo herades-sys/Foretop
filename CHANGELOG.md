@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: lists that open from a button were too large at a text size above 100 %.** Since 1.12.0 the column list of
+  Live Battle, every drop-down list, the ship list of the Analytics filters and the name suggestions of the profile
+  search took the text size twice: at 150 % they came out at 225 %, larger than the rest of the interface, and the
+  column list no longer fitted the screen (the "Show all" button and the note below the list were cut off). They now
+  have the text size of the window they open in. Tooltips and right-click menus were not affected.
+
 ## 1.13.0 — 2026-12-04
 
 - **Clan tags in the colour of the clan's Clan Battles league.** In the team tables of Live Battle, a clan tag now
