@@ -106,6 +106,9 @@ public sealed class PlayerRowViewModel : ObservableObject
     // ---- identity
     public string Name => Services.Anonymizer.Name(Summary.Name);
     public string? ClanTag => Services.Anonymizer.Clan(Summary.ClanTag) is { } tag ? $"[{tag}]" : null;
+
+    /// <summary>The clan's league in Clan Battles: the colour of the tag, as in the game. Null without a league.</summary>
+    public Core.Clans.ClanLeague? ClanLeague => ClanTag is null ? null : Summary.ClanLeague;
     public bool IsSelf => Summary.Relation == 0;
     public bool IsBot => Summary.IsBot;
     public bool IsFriendly => Summary.IsFriendly;
@@ -218,6 +221,8 @@ public sealed class PlayerRowViewModel : ObservableObject
             var s = Moded; // the picked game mode; identity, dates and karma are the same in every mode
             var sb = new StringBuilder();
             sb.Append(ClanTag is null ? "" : ClanTag + " ").AppendLine(Name);
+            if (ClanLeague is { } league)
+                sb.AppendLine($"{ClanTag} plays Clan Battles in the {Core.Clans.ClanLeagues.Label(league)} (the tag's colour; from Wargaming's clan site)");
             sb.AppendLine($"{ShipName} · {ClassShort} {TierText}");   // in full, also when the table has to shorten it
             if (s.StatusText is not null) sb.AppendLine(s.StatusText);
             if (s.CreatedAt is { } c) sb.AppendLine($"Account created {c.LocalDateTime:d}");

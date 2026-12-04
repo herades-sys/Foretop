@@ -45,6 +45,12 @@ public sealed class AppSettings
     /// then keeps it on (<see cref="SettingsStore"/>).
     /// </summary>
     public bool ShowWowsKarma { get; set; }
+    /// <summary>
+    /// Colour clan tags by the clan's league in Clan Battles. Asks Wargaming's clan site (clans.worldofwarships.eu,
+    /// .com, .asia) for the clans of the players in the battle; only clan IDs are sent, and to Wargaming, where the
+    /// statistics come from too, so it is on unless turned off.
+    /// </summary>
+    public bool ShowClanLeagues { get; set; } = true;
     /// <summary>Live Battle team table columns the user turned off, by header ("XP", "SHIP PR"). Player and ship always show.</summary>
     public List<string> HiddenLiveColumns { get; set; } = [];
 

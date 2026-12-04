@@ -112,6 +112,8 @@
                     <CheckBox Content="Switch to Live Battle when a battle starts" IsChecked="{Binding SwitchToLiveOnBattle}" />
                     <CheckBox Content="Show bots in co-op and operations" IsChecked="{Binding ShowBots}" />
                     <CheckBox Content="Show karma from WoWS Karma (sends the battle's account IDs to wows-karma.com)" IsChecked="{Binding ShowWowsKarma}" />
+                    <CheckBox Content="Colour clan tags by Clan Battles league (asks Wargaming's clan site about the clans in your battle)" IsChecked="{Binding ShowClanLeagues}"
+                              ToolTip="Hurricane, Typhoon, Storm, Gale and Squall League in the colours the game gives the tags; a clan without Clan Battles stays grey. Applies from the next battle or Refresh." />
                 </StackPanel>
             </Border>
 
@@ -205,7 +207,8 @@
                     </TextBlock>
                     <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
                         <Run FontWeight="SemiBold" Text="Sent over the internet:" />
-                        only requests to the Wargaming API (statistics), wows-numbers.com (expected values), wows-karma.com
+                        only requests to the Wargaming API (statistics), Wargaming's clan site (the clan IDs of the players in
+                        your battle, only while the league colours are turned on), wows-numbers.com (expected values), wows-karma.com
                         (the account IDs of the players in your battle, only while karma is turned on) and GitHub (the update check).
                     </TextBlock>
                     <TextBlock Text="{Binding PrivacyCleanupInfo}" Style="{StaticResource Hint}" TextWrapping="Wrap" />

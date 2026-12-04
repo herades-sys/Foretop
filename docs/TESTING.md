@@ -12,11 +12,11 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 443 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+- 474 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup, tier and class texts) and 65 of the
+  cleanup, tier and class texts, clan leagues) and 74 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
-  keyboard, theme colours, the question window, value converters). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
+  keyboard, theme colours, the question window, value converters, league colours in every theme). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
   every push.
 - With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
   real 24-player replay parsed with all players linked, and the pages rendered at 1080×600 and at 150 % text size
@@ -26,6 +26,10 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
 - An update from one signed release to the next, from an installed copy (2026-12-03): Foretop 1.12.0, installed with
   the MSI, found 1.12.1, downloaded the installer, checked its signature, installed it and started again as 1.12.1.
   The log has the lines "downloaded and verified" and "Update to 1.12.1 installed" four seconds apart.
+- Clan tags in league colours (2026-12-04, EU, a development build): the roster of a real 24-player battle opened
+  from its replay file and looked up live. 20 clans asked at Wargaming's clan site, 10 of them in a league; the
+  league of each of the 20 was compared with the colour the clan site's own search gives the clan, and Live Battle
+  was rendered in all six themes. The same battle again: no request, from the cache.
 
 ## Not yet checked by hand (December 2026 audit, P2)
 
@@ -46,6 +50,8 @@ setting yet:
 | Choosing another replay while one is still being opened stops the first | Covered by `ReplayTests` for the parser; by hand it needs two replays in the folder (the development PC has one): click one, then the other at once |
 | The questions in Foretop's own window (closing during a battle to install an update, opening a file, saving the CSV) | The window was rendered at 100 % and 150 % and its answers are tested; by hand: answer each with the mouse, Enter and Esc |
 | Battle types Co-op and Operation are named correctly (audit B-08) | Needs a `tempArenaInfo.json` or replay of one real Co-op battle and one Operation; the development PC has only a Random battle |
+| Clan tag colours during a battle in the game, and beside the game's own colours | Play a battle and compare a few tags with the game's team list (Tab); the tooltip of a coloured tag must name the league. Checked so far from a replay file's roster, not while a battle ran. A clan in the Hurricane League was not in that battle; its colour is covered by the tests and the theme check only |
+| Clan tag colours while a Clan Battles season runs | The check of 2026-12-04 fell between two seasons. During a season, compare a clan that has just changed league: the colour follows within 12 hours (Refresh after "Mark cache stale" at once) |
 
 ## Checked against the live API (2026-12-03, EU)
 

@@ -12,7 +12,7 @@ public sealed record PlayerRequest(string Name, int Relation, long ShipId, bool 
 
 /// <summary>
 /// Loads statistics for a set of players, cache first, and publishes each player's state as it
-/// changes so the UI can fill rows progressively. Order: IDs → account totals → (clans ‖ ship
+/// changes so the UI can fill rows progressively. Order: IDs → account totals → (clans and their leagues ‖ ship
 /// stats + PR) → recent activity.
 /// </summary>
 public sealed class PlayerStatsService
@@ -56,6 +56,12 @@ public sealed class PlayerStatsService
     /// every known player, hidden profiles too, in parallel with the statistics.
     /// </summary>
     public Func<Region, IReadOnlyCollection<long>, CancellationToken, Task<IReadOnlyDictionary<long, Karma.KarmaInfo>>>? KarmaLookup { get; set; }
+
+    /// <summary>
+    /// Clan Battles leagues for clan IDs (Wargaming's clan site); null or <see cref="AppSettings.ShowClanLeagues"/> off:
+    /// not asked. Asked once the clans of the players are known; it never fails the load.
+    /// </summary>
+    public Func<Region, IReadOnlyCollection<long>, CancellationToken, Task<IReadOnlyDictionary<long, Clans.ClanLeague>>>? ClanLeagueLookup { get; set; }
 
     /// <summary>(session key, new state). Raised from background threads.</summary>
     public event Action<string, PlayerSummary>? PlayerUpdated;
@@ -203,23 +209,8 @@ public sealed class PlayerStatsService
             // failed request each, and replace the explanation in the row by a bare error text.
             var visible = known.Where(h => infos.TryGetValue(ids[h.Name], out var i) && i is { Unavailable: false } && !i.Dto.HiddenProfile).ToList();
 
-            // 3 ‖ 4. Clans (one batched call) in parallel with per-player ship stats.
-            var clanTask = LoadClansAsync(region, known.Select(h => ids[h.Name]).ToList(), priority, ct)
-                .ContinueWith(t =>
-                {
-                    if (t.IsCompletedSuccessfully)
-                    {
-                        foreach (var h in known)
-                        {
-                            if (t.Result.TryGetValue(ids[h.Name], out var tag) && tag is not null)
-                                Set(h.Name, s => s with { ClanTag = tag });
-                        }
-                    }
-                    else if (t.IsFaulted)
-                    {
-                        _log.LogWarning(t.Exception?.GetBaseException(), "Clan lookup failed");
-                    }
-                }, TaskScheduler.Default);
+            // 3 ‖ 4. Clans (one batched call, then the clans' leagues) in parallel with per-player ship stats.
+            var clanTask = ClansAsync(known.Select(h => (h.Name, Id: ids[h.Name])).ToList());
 
             var expected = await _expected.GetAsync(ct).ConfigureAwait(false);
             var shipTasks = visible.Select(async h =>
@@ -288,6 +279,50 @@ public sealed class PlayerStatsService
         IReadOnlyList<PlayerSummary> Snapshot()
         {
             lock (gate) return players.Select(p => state[p.Name]).ToList();
+        }
+
+        // Clan tags, then the Clan Battles league of each clan. Neither fails the load: a failed lookup is logged and
+        // the rows stay without the tag or without its colour.
+        async Task ClansAsync(List<(string Name, long Id)> accounts)
+        {
+            Dictionary<long, ClanRef?> clans;
+            try
+            {
+                clans = await LoadClansAsync(region, accounts.Select(a => a.Id).ToList(), priority, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _log.LogWarning(ex, "Clan lookup failed");
+                return;
+            }
+            foreach (var (name, id) in accounts)
+                if (clans.TryGetValue(id, out var clan) && clan is not null)
+                    Set(name, s => s with { ClanTag = clan.Tag });
+
+            if (ClanLeagueLookup is not { } leagueLookup || !_settings().ShowClanLeagues) return;
+            var clanIds = clans.Values.Where(c => c is { ClanId: > 0 }).Select(c => c!.ClanId).Distinct().ToList();
+            if (clanIds.Count == 0) return;
+            IReadOnlyDictionary<long, Clans.ClanLeague> leagues;
+            try
+            {
+                leagues = await leagueLookup(region, clanIds, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _log.LogWarning(ex, "Clan league lookup failed");
+                return;
+            }
+            foreach (var (name, id) in accounts)
+                if (clans.TryGetValue(id, out var clan) && clan is not null && leagues.TryGetValue(clan.ClanId, out var league))
+                    Set(name, s => s with { ClanLeague = league });
         }
     }
 
@@ -408,15 +443,18 @@ public sealed class PlayerStatsService
         return result;
     }
 
-    private async Task<Dictionary<long, string?>> LoadClansAsync(Region region, List<long> ids, RequestPriority priority, CancellationToken ct)
+    /// <summary>A player's clan: its tag and, for the league lookup, its ID (0 when the API did not give one).</summary>
+    private sealed record ClanRef(string Tag, long ClanId);
+
+    private async Task<Dictionary<long, ClanRef?>> LoadClansAsync(Region region, List<long> ids, RequestPriority priority, CancellationToken ct)
     {
         var maxAge = TimeSpan.FromHours(_settings().ClanCacheHours);
-        var result = new Dictionary<long, string?>();
+        var result = new Dictionary<long, ClanRef?>();
         var missing = new List<long>();
         foreach (var id in ids)
         {
             var c = _cache.Get(region, KindClan, Key(id));
-            if (c is not null && c.Age < maxAge) result[id] = ClanTag(c.Json);
+            if (c is not null && c.Age < maxAge) result[id] = Clan(c.Json);
             else missing.Add(id);
         }
 
@@ -429,16 +467,20 @@ public sealed class PlayerStatsService
             }
             catch (WgApiException ex) when (ex.Kind == WgErrorKind.Transient)
             {
-                foreach (var id in missing) result[id] = ClanTag(_cache.Get(region, KindClan, Key(id))?.Json);
+                foreach (var id in missing) result[id] = Clan(_cache.Get(region, KindClan, Key(id))?.Json);
                 _log.LogInformation("Clan lookup failed ({Error}); using cached tags", ex.Message);
                 return result;
             }
-            foreach (var id in missing) result[id] = ClanTag(Store(region, KindClan, id, raw));
+            foreach (var id in missing) result[id] = Clan(Store(region, KindClan, id, raw));
         }
         return result;
 
-        static string? ClanTag(string? json) =>
-            json is null ? null : Deserialize<ClanAccountInfoDto>(json).Clan?.Tag is { Length: > 0 } tag ? tag : null;
+        static ClanRef? Clan(string? json)
+        {
+            if (json is null) return null;
+            var dto = Deserialize<ClanAccountInfoDto>(json);
+            return dto.Clan?.Tag is { Length: > 0 } tag ? new ClanRef(tag, dto.ClanId ?? dto.Clan.ClanId) : null;
+        }
     }
 
     private async Task<(List<ShipStatsDto> Ships, bool Stale)> GetShipStatsAsync(

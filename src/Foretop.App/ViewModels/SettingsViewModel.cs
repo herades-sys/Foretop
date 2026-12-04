@@ -105,6 +105,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _startMinimized;
     [ObservableProperty] private bool _showBots;
     [ObservableProperty] private bool _showWowsKarma;
+    [ObservableProperty] private bool _showClanLeagues;
     [ObservableProperty] private bool _checkForUpdates;
     public Services.UpdateService Updates => _host.Updates;
     [ObservableProperty] private double _apiRatePerSecond;
@@ -214,6 +215,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         ShowStartupScreen = _draft.ShowStartupScreen;
         ShowBots = _draft.ShowBots;
         ShowWowsKarma = _draft.ShowWowsKarma;
+        ShowClanLeagues = _draft.ShowClanLeagues;
         CheckForUpdates = _draft.CheckForUpdates;
         ApiRatePerSecond = _draft.ApiRatePerSecond;
         PlayerCacheMinutes = _draft.PlayerCacheMinutes;
@@ -240,6 +242,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.ShowStartupScreen = ShowStartupScreen;
         s.ShowBots = ShowBots;
         s.ShowWowsKarma = ShowWowsKarma;
+        s.ShowClanLeagues = ShowClanLeagues;
         s.CheckForUpdates = CheckForUpdates;
         s.ApiRatePerSecond = Math.Clamp(ApiRatePerSecond, 1, 10);
         s.PlayerCacheMinutes = Math.Clamp(PlayerCacheMinutes, 0, 7 * 24 * 60);

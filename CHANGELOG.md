@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Clan tags in the colour of the clan's Clan Battles league.** In the team tables of Live Battle, a clan tag now
+  has the colour the game gives it: purple for the Hurricane League, green for Typhoon, gold for Storm, silver for
+  Gale and bronze for Squall. The tag of a clan that has not played Clan Battles stays grey. The row's tooltip names
+  the league. As in the game, the colour is that of the league the clan reached in its latest season, also between two
+  seasons. The four dark themes use the game's own colours; Light and Chart Room use darker colours of the same hues,
+  which can be read on a light row.
+- **Where the league comes from.** The documented Wargaming API does not give it. Foretop asks Wargaming's clan site
+  (clans.worldofwarships.eu, .com and .asia) once per clan in the battle and reuses the answer for 12 hours. Only
+  clan IDs are sent: no application ID and no account IDs. Wargaming does not document this interface and may change
+  it; when it cannot be reached or answers in another form, the tags stay grey and everything else works as before.
+  Settings → Game → *Colour clan tags by Clan Battles league* turns the lookup off. The league is kept with a recorded
+  battle; battles recorded before this version have no colours.
+
 ## 1.12.1 — 2026-12-03
 
 The remaining items of the December 2026 audit. No new features.

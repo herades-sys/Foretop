@@ -119,6 +119,20 @@ statistics; `ships/stats` omits them and lists them in `meta.hidden`.
 Measured 2026-11-14 on EU with 22 real players: 23 requests, 3.2 s; the same
 battle again from cache: 0 requests, 0.1 s.
 
+**Clan Battles league (not the documented API).** The API above has no league. `ClanLeagueClient` reads it from
+Wargaming's clan site: `GET https://clans.worldofwarships.eu/api/clanbase/<clan id>/claninfo/` (`.com` for NA,
+`.asia`), one request per clan, at most four at a time, no application ID, outside the scheduler and its rate limit
+(another host). The clan IDs come from `clans/accountinfo`. The league is taken from `clanview.clan.color`, the
+colour the game gives the tag (`#cda4ff` Hurricane, `#bee7bd` Typhoon, `#e3d6a0` Storm, `#cce4e4` Gale, `#cc9966`
+Squall, `#b3b3b3` no Clan Battles), not from `clanview.wows_ladder.league`: between two seasons that number is
+already the coming season's (4 for everybody) while the colour stays that of the league reached (verified
+2026-12-04 against last season's ladder). The league is cached per clan for 12 hours (`api_cache`, kind
+`clan_league`; "no league" is cached too) and kept with the battle in `PlayerSummary.ClanLeague`. The interface is
+undocumented and may change, so it cannot fail a battle: the first request that does not reach the site ends the
+asking for that battle, older cached leagues are used, and a colour that is no known league is logged and shown as
+none. Tried 2026-12-04 on EU with the 20 clans of a real battle: 20 requests, all answered within the 4.1 s that
+battle took to load; again from cache: none. `AppSettings.ShowClanLeagues` (on by default) turns it off.
+
 Verified live: `account/list?type=exact` accepts at least 60 comma-separated
 names in one call (the 24-character limit only applies to `startswith`); the same
 application ID works on EU, NA and Asia; hidden profiles come back with `null` in
@@ -223,6 +237,8 @@ foretop/
     Api/       WgApiClient, RequestScheduler (priority + rate limit + retry), DTOs, Region
     Stats/     PersonalRating, ExpectedValuesProvider, ShipCatalog, PlayerStatsService, ShipLabels (the tier and
                class texts every page uses)
+    Clans/     ClanService + ClanStore (clan page, member history), ClanLeagueClient (Clan Battles league of a clan,
+               from Wargaming's clan site)
     Data/      Database (schema/migrations), ApiCache, SnapshotStore, BattleHistoryStore
     Settings/  AppSettings, SettingsStore, ISecretProtector
     GameData/  GameFileSystem (idx/pkg), Unpickler, GameParamsReader, GameTexts, ShipExtractor,
@@ -343,9 +359,10 @@ other players they contain. A database with a higher format number than this ver
 - No memory access, injection, packet capture or automation.
 - No credentials in the source or the repository. The application ID is
   entered by the user and stored with DPAPI.
-- Network traffic: the Wargaming API, the wows-numbers expected-values file, WoWS Karma (the account IDs of the
-  players in a battle; only when turned on in Settings, off in a new installation) and GitHub (the update check and
-  download). All answers are
+- Network traffic: the Wargaming API, Wargaming's clan site (the clan IDs of the players in a battle, for the
+  league colours; on unless turned off in Settings), the wows-numbers expected-values file, WoWS Karma (the account
+  IDs of the players in a battle; only when turned on in Settings, off in a new installation) and GitHub (the update
+  check and download). All answers are
   treated as untrusted input: a wrong type or shape means "not available", never an exception to the user.
 
 ### Updates: what is trusted

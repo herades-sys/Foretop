@@ -60,6 +60,25 @@ it never stands for 0. Values are reused for 6 hours. The lookup sends the accou
 WoWS Karma, so it is off until you turn it on: Settings → Game → *Show karma from WoWS Karma* (an installation from
 1.11.3 or earlier keeps it on unless you turned it off).
 
+**Clan tags** have the colour the game gives them for the clan's league in Clan Battles:
+
+| Tag colour | League |
+|---|---|
+| purple | Hurricane League |
+| green | Typhoon League |
+| gold | Storm League |
+| silver | Gale League |
+| bronze | Squall League |
+| grey | the clan has not played Clan Battles, or the league is not known |
+
+The row's tooltip names the league, so the colour is never the only sign. As in the game, it is the league the clan
+reached in its latest season, also between two seasons. The dark themes use the game's own colours; Light and Chart
+Room use darker colours of the same hues. The league is not part of the documented Wargaming API: Foretop asks
+Wargaming's clan site (clans.worldofwarships.eu, .com, .asia) once per clan in the battle and reuses the answer for
+12 hours. Only the clan IDs are sent. When that site cannot be reached, or Wargaming changes it, the tags stay grey
+and nothing else is affected. Settings → Game → *Colour clan tags by Clan Battles league* turns the lookup off; that
+applies from the next battle or **Refresh**. A recorded battle keeps the colours it had.
+
 **Colours**
 
 | | Red | Yellow | Green | Purple |
@@ -377,6 +396,7 @@ and sends nothing about you; it needs the GitHub repository to be public.
 | Switch to Live Battle | Jump to the battle when one starts. |
 | Show bots | Show AI ships in co-op and operations. |
 | Show karma from WoWS Karma | The KARMA column and its lookup; sends the battle's account IDs to wows-karma.com. Off in a new installation; an installation from 1.11.3 or earlier keeps its setting. |
+| Colour clan tags by Clan Battles league | Clan tags in the colour of the clan's league and its lookup; sends the clan IDs of the players in the battle to Wargaming's clan site (clans.worldofwarships.eu, .com, .asia). On unless you turn it off; applies from the next battle or Refresh. |
 | Theme | System (follows Windows), Dark, Light, Steel (refined dark, higher contrast), Chart Room (light, paper and navy ink) or Combat Information Center (near-black, dense, blue vs orange teams); for the holidays also Neon Christmas (Combat Information Center with a cyan interface, emerald success colours and static lights and snowflakes; nothing moves), a seasonal theme that will be removed again. A theme sets colours, corners, fonts and row height; a font chosen below overrides its fonts. |
 | Font | Any font installed on Windows (the list shows each in its own style); Default is Segoe UI. |
 | Text size | 90–150 %. Scales the whole interface, so tables and charts keep their proportions; tooltips, menus, drop-down lists, the startup window and the questions Foretop asks follow. The message for a start that failed is a Windows message box and keeps its size. |
@@ -409,7 +429,8 @@ Run **Settings → Run check** first; it names the problem in most cases.
 
 Foretop reads one file the game itself writes for replays. It does not read game
 memory, inject code, capture network traffic or automate anything. It talks only to
-the Wargaming API (player statistics), wows-numbers.com (PR expected values), wows-karma.com (karma: the account IDs
+the Wargaming API (player statistics), Wargaming's clan site (the Clan Battles league of the clans in a battle: clan
+IDs only, unless turned off in Settings), wows-numbers.com (PR expected values), wows-karma.com (karma: the account IDs
 of the players in a battle, only when turned on in Settings) and GitHub (the update check, which only reads the public
 release page).
 

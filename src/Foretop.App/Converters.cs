@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
+using Foretop.Core.Clans;
 using Foretop.Core.Stats;
 
 namespace Foretop.App;
@@ -84,6 +85,22 @@ public sealed class ShipClassBrushConverter : IValueConverter
         ShipClass.Battleship => RatingBrushConverter.Res("ClassBB"),
         ShipClass.AirCarrier => RatingBrushConverter.Res("ClassCV"),
         ShipClass.Submarine => RatingBrushConverter.Res("ClassSS"),
+        _ => RatingBrushConverter.Res("TextDim"),
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>A clan's league in Clan Battles to the colour of its tag, as in the game; without a league the dim text colour.</summary>
+public sealed class ClanLeagueBrushConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        ClanLeague.Hurricane => RatingBrushConverter.Res("LeagueHurricane"),
+        ClanLeague.Typhoon => RatingBrushConverter.Res("LeagueTyphoon"),
+        ClanLeague.Storm => RatingBrushConverter.Res("LeagueStorm"),
+        ClanLeague.Gale => RatingBrushConverter.Res("LeagueGale"),
+        ClanLeague.Squall => RatingBrushConverter.Res("LeagueSquall"),
         _ => RatingBrushConverter.Res("TextDim"),
     };
 

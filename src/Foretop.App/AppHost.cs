@@ -54,7 +54,9 @@ public sealed class AppHost : IDisposable
             Loggers.CreateLogger<ShipDataStore>());
         Karma = new Core.Karma.WowsKarmaClient(Http, Cache, Loggers.CreateLogger<Core.Karma.WowsKarmaClient>());
         Clans = new Core.Clans.ClanService(Api, new Core.Clans.ClanStore(Database), Loggers.CreateLogger<Core.Clans.ClanService>());
+        ClanLeagues = new Core.Clans.ClanLeagueClient(Http, Cache, Loggers.CreateLogger<Core.Clans.ClanLeagueClient>());
         Stats.KarmaLookup = Karma.GetAsync;
+        Stats.ClanLeagueLookup = ClanLeagues.GetAsync;
         Stats.IsTestShip = id => ShipData.FindById(id)?.IsTestShip == true;
         Stats.ShipTier = id => Ships.Get(id)?.Tier is int t and > 0 ? t : ShipData.FindById(id)?.Tier is int g and > 0 ? g : null;
         Replays = new Core.Replays.ReplayLibrary(
@@ -98,6 +100,9 @@ public sealed class AppHost : IDisposable
 
     /// <summary>Clan search, clan members and the member history Foretop records.</summary>
     public Core.Clans.ClanService Clans { get; }
+
+    /// <summary>Clans' leagues in Clan Battles, from Wargaming's clan site (the colour of clan tags).</summary>
+    public Core.Clans.ClanLeagueClient ClanLeagues { get; }
     public ShipCatalog Ships { get; }
     public PlayerStatsService Stats { get; }
     public BattleWatcher Watcher { get; }

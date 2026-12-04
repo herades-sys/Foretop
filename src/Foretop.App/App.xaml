@@ -13,6 +13,7 @@
             </ResourceDictionary.MergedDictionaries>
             <local:RatingBrushConverter x:Key="Rating" />
             <local:ShipClassBrushConverter x:Key="ClassBrush" />
+            <local:ClanLeagueBrushConverter x:Key="LeagueBrush" />
             <local:BoolToVisibilityConverter x:Key="BoolVis" />
             <local:BoolToVisibilityConverter x:Key="InvBoolVis" Invert="True" />
             <local:NullToVisibilityConverter x:Key="NullVis" />

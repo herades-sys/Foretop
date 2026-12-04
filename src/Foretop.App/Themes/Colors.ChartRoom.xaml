@@ -42,6 +42,11 @@
     <SolidColorBrush x:Key="ClassBB" Color="#8B5209" />
     <SolidColorBrush x:Key="ClassCV" Color="#7E3DB3" />
     <SolidColorBrush x:Key="ClassSS" Color="#0E6B66" />
+    <SolidColorBrush x:Key="LeagueHurricane" Color="#7B37CD" />
+    <SolidColorBrush x:Key="LeagueTyphoon" Color="#1F6B25" />
+    <SolidColorBrush x:Key="LeagueStorm" Color="#6B5900" />
+    <SolidColorBrush x:Key="LeagueGale" Color="#276468" />
+    <SolidColorBrush x:Key="LeagueSquall" Color="#954618" />
     <SolidColorBrush x:Key="Armour1" Color="#7350B0" />
     <SolidColorBrush x:Key="Armour2" Color="#16897C" />
     <SolidColorBrush x:Key="Armour3" Color="#5E9A20" />

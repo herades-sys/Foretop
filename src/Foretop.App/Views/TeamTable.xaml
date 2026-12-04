@@ -79,7 +79,9 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <DockPanel LastChildFill="True">
+                                    <!-- The tag in the colour of the clan's Clan Battles league, as in the game; dim without one -->
                                     <TextBlock DockPanel.Dock="Left" Text="{Binding ClanTag}" Style="{StaticResource Dim}" Margin="0,0,4,0"
+                                               Foreground="{Binding ClanLeague, Converter={StaticResource LeagueBrush}}"
                                                Visibility="{Binding ClanTag, Converter={StaticResource NullVis}}" />
                                     <TextBlock x:Name="state" DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Dim}" FontSize="11"
                                                FontStyle="Italic" Margin="6,0,4,0" VerticalAlignment="Center" />

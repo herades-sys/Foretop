@@ -101,6 +101,13 @@ public sealed record PlayerSummary
     public long? AccountId { get; init; }
     public string? ClanTag { get; init; }
 
+    /// <summary>
+    /// The clan's league in Clan Battles (from Wargaming's clan site): the colour of the tag, as in the game. Null for
+    /// a clan that has not played Clan Battles, while the lookup is off, and for battles saved before Foretop looked
+    /// leagues up.
+    /// </summary>
+    public Clans.ClanLeague? ClanLeague { get; init; }
+
     /// <summary>Third-party: WoWS Karma (in-game karma and the site's own karma); null when not known there.</summary>
     public Karma.KarmaInfo? Karma { get; init; }
     public DateTimeOffset? CreatedAt { get; init; }

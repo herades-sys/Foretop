@@ -41,6 +41,12 @@
     <SolidColorBrush x:Key="ClassBB" Color="#F0BD5C" />
     <SolidColorBrush x:Key="ClassCV" Color="#C99BF5" />
     <SolidColorBrush x:Key="ClassSS" Color="#6BD8CB" />
+    <!-- Clan Battles leagues (clan tags): the game's own tag colours. -->
+    <SolidColorBrush x:Key="LeagueHurricane" Color="#CDA4FF" />
+    <SolidColorBrush x:Key="LeagueTyphoon" Color="#BEE7BD" />
+    <SolidColorBrush x:Key="LeagueStorm" Color="#E3D6A0" />
+    <SolidColorBrush x:Key="LeagueGale" Color="#CCE4E4" />
+    <SolidColorBrush x:Key="LeagueSquall" Color="#CC9966" />
     <!-- Armour thickness: distinct hues, thin to thick (no blue: that is the selection accent). -->
     <SolidColorBrush x:Key="Armour1" Color="#8E6BC9" />
     <SolidColorBrush x:Key="Armour2" Color="#2FB3A3" />
