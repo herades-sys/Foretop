@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.13.0 — 2026-12-04
 
 - **Clan tags in the colour of the clan's Clan Battles league.** In the team tables of Live Battle, a clan tag now
   has the colour the game gives it: purple for the Hurricane League, green for Typhoon, gold for Storm, silver for
