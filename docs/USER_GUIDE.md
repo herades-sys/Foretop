@@ -99,6 +99,12 @@ The same six steps are used on every page and in every theme. Win rates from few
 week) stay grey, because they say little; so do ship damage and ship PR from fewer than 10 battles in the ship. (Up
 to 1.13 there were four steps, and an account's win rate was coloured only from 50 battles.)
 
+**Find.** The box "Find a player, ship or clan" above the tables keeps only the rows whose player name, clan tag or
+ship contains the text; the team averages and the strength estimate stay those of the whole teams. Beside a name
+there can be one mark: **You** (your own ship), **Hidden** (the profile is hidden) or **Few battles** (fewer than 20
+battles in this ship, so its ship line says little yet). In the strip a small arrow marks the higher of the two
+teams' averages.
+
 **Sort and filters** stand above the tables. In a wide window every control is in view there: **Sort**, the
 **class chips**, **Ship tier**, **Mode**, **Statistics** and **Remember**. Where
 they have no room, all but Sort fold into one **Filters** button that says what is set ("Random · Tier VIII+ ·

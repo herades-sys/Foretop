@@ -136,6 +136,24 @@ public sealed class PlayerRowViewModel : ObservableObject
         _ => "",
     };
 
+    // ---- the mark beside the name
+    /// <summary>Fewer battles in the ship than this: its ship line says little yet.</summary>
+    public const int FewBattles = 20;
+
+    /// <summary>One short mark beside the name: "You", "Hidden" or "Few battles"; none for most players.</summary>
+    public string? Badge => IsSelf ? "You"
+        : Summary.State == LoadState.Hidden ? "Hidden"
+        : Summary.State == LoadState.Ready && !IsTestShip && ModeLoaded && (ShipBattles ?? 0) < FewBattles ? "Few battles"
+        : null;
+
+    public string? BadgeTip => Badge switch
+    {
+        "You" => "Your own ship",
+        "Hidden" => "This player has hidden their profile: Wargaming shares no statistics",
+        "Few battles" => $"Fewer than {FewBattles} battles in this ship: the ship line says little yet",
+        _ => null,
+    };
+
     // ---- overall (official totals, derived averages)
     public int? Battles => Primary.Overall?.Battles;
     public double? WinRate => Primary.Overall?.WinRate;

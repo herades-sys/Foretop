@@ -28,7 +28,8 @@ public sealed record SortOption(string Label, string? Property, bool Descending)
 }
 
 /// <summary>A team's averages as the strip above the team tables shows them.</summary>
-public sealed record TeamStrip(string Pr, string WinRate, string Damage, string Battles, string? Note, string Tip)
+public sealed record TeamStrip(string Pr, string WinRate, string Damage, string Battles, string? Note, string Tip,
+    bool PrAhead = false, bool WinRateAhead = false, bool DamageAhead = false)
 {
     public static TeamStrip Empty { get; } = new("—", "—", "—", "—", null, "");
 }
@@ -178,6 +179,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         new("Ship win rate", nameof(PlayerRowViewModel.ShipWinRate), true),
         new("Ship avg damage", nameof(PlayerRowViewModel.ShipAvgDamage), true),
         new("Recent win rate", nameof(PlayerRowViewModel.RecentWinRate), true),
+        new("Player name", nameof(PlayerRowViewModel.Name), false),
     ];
 
     public IReadOnlyList<string> TierOptions { get; } = ["All tiers", "XI", "X", "IX", "VIII", "VII", "VI", "V", "IV", "III", "II", "I"];
@@ -204,6 +206,21 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     [ObservableProperty] private string _lineupText = "";
     /// <summary>Date, server, client version and, for a recorded battle, when its statistics are from.</summary>
     [ObservableProperty] private string _detailsText = "";
+
+    /// <summary>The game mode ("Domination"); null where the battle's files name none Foretop knows.</summary>
+    [ObservableProperty] private string? _scenarioText;
+
+    /// <summary>The server of the battle on screen, short ("EU").</summary>
+    [ObservableProperty] private string _regionChipText = "";
+
+    /// <summary>The find box above the tables: only rows whose player, clan tag or ship contains this text stay.</summary>
+    [ObservableProperty] private string _findText = "";
+
+    partial void OnFindTextChanged(string value)
+    {
+        FriendlyView.Refresh();
+        EnemyView.Refresh();
+    }
 
     // The strip above the tables: each team's averages around the strength estimate.
     [ObservableProperty] private TeamStrip _friendlyStrip = TeamStrip.Empty;
@@ -504,11 +521,15 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         MapName = info.MapName;
         SourceText = live ? "Live" : stored is null ? "From file" : "From history";
         BattleTypeText = BattleTypes.Label(info.BattleType, info.MatchGroup);
+        ScenarioText = BattleTypes.ScenarioLabel(info.ScenarioName);
+        RegionChipText = battleRegion switch { Region.Eu => "EU", Region.Na => "NA", Region.Asia => "ASIA", _ => battleRegion.ToString() };
+        var self = _rowsByName.Values.FirstOrDefault(r => r.IsSelf);
         DetailsText = string.Join("  ·  ", new[]
         {
+            info.StartedAt?.ToString("g"),
+            self is null ? null : $"{self.Name} in {self.ShipNameShown}",
             stored is null ? null : $"stats as of {stored.DetectedAt.LocalDateTime:g}",
             stored is { OthersRemoved: true } ? $"other players removed after {Core.Data.PrivacyCleanup.RetentionDays} days (privacy)" : null,
-            info.StartedAt?.ToString("g"),
             Regions.Label(battleRegion),
             info.ClientVersion is null ? null : "client " + info.ClientVersion.Replace(", ", "."),
         }.Where(s => !string.IsNullOrEmpty(s)));
@@ -643,12 +664,13 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             : "Strength estimate needs PR for at least 3 players per team";
         FriendlyStrengthText = FriendlyShare is double fs ? Math.Round(fs * 100).ToString("0") : "–";
         EnemyStrengthText = FriendlyShare is double es ? (100 - Math.Round(es * 100)).ToString("0") : "–";
-        FriendlyStrip = Strip(FriendlySummary);
-        EnemyStrip = Strip(EnemySummary);
+        FriendlyStrip = Strip(FriendlySummary, EnemySummary);
+        EnemyStrip = Strip(EnemySummary, FriendlySummary);
         BuildComparison(FriendlySummary, EnemySummary);
     }
 
-    private static TeamStrip Strip(TeamSummary s)
+    /// <summary>A team's averages for the strip; a value higher than the other team's is marked.</summary>
+    private static TeamStrip Strip(TeamSummary s, TeamSummary other)
     {
         var c = System.Globalization.CultureInfo.CurrentCulture;
         var notes = new List<string>();
@@ -660,7 +682,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             s.AvgDamage is double d ? d.ToString("N0", c) : "—",
             s.AvgBattles is double b ? b.ToString("N0", c) : "—",
             notes.Count > 0 ? string.Join(", ", notes) : null,
-            $"Averages over {s.WithStats} of {s.Players} players with public statistics (derived from official API values). PR average over {s.PrCount} players (third-party).");
+            $"Averages over {s.WithStats} of {s.Players} players with public statistics (derived from official API values). PR average over {s.PrCount} players (third-party).",
+            PrAhead: s.AvgPr > other.AvgPr, WinRateAhead: s.AvgWinRate > other.AvgWinRate, DamageAhead: s.AvgDamage > other.AvgDamage);
     }
 
     private void BuildComparison(TeamSummary f, TeamSummary e)
@@ -762,6 +785,10 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     private bool PassesFilter(PlayerRowViewModel r)
     {
+        var find = FindText.Trim();
+        if (find.Length > 0 && !Contains(r.Name) && !Contains(r.ClanTag) && !Contains(r.ShipName)) return false;
+        bool Contains(string? text) => text is not null && text.Contains(find, StringComparison.CurrentCultureIgnoreCase);
+
         if (r.Ship is null && r.GameShip is null) return true; // class and tier unknown: never hidden by a filter
         var classOk = r.ShipClass switch
         {

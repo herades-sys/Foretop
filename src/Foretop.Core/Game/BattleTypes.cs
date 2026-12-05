@@ -42,6 +42,19 @@ public static class BattleTypes
         _ => string.IsNullOrEmpty(rawMatchGroup) ? "Unknown battle type" : $"Battle ({rawMatchGroup})",
     };
 
+    /// <summary>
+    /// The game mode from the "scenario" of the arena file ("domination_3point" → "Domination"). Null for a scenario
+    /// Foretop does not know: a raw internal name would say nothing to the player.
+    /// </summary>
+    public static string? ScenarioLabel(string? scenario)
+    {
+        var s = scenario?.Trim().ToLowerInvariant() ?? "";
+        if (s.StartsWith("domination", StringComparison.Ordinal)) return "Domination";
+        if (s.StartsWith("epicenter", StringComparison.Ordinal)) return "Epicenter";
+        if (s.StartsWith("arms_race", StringComparison.Ordinal) || s.StartsWith("armsrace", StringComparison.Ordinal)) return "Arms Race";
+        return null;
+    }
+
     /// <summary>Map names from the game texts (set once ship data is loaded); keys like "28_naval_mission".</summary>
     public static IReadOnlyDictionary<string, string>? MapNames { get; set; }
 

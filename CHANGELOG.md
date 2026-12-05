@@ -9,6 +9,13 @@
   Rating 1100 / 1550 / 2100, damage 85 / 115 / 150 %), so the same value can now have another colour. An account's
   win rate is coloured from 10 battles, no longer only from 50.
 - **Dark theme:** your team is green, no longer teal, because teal is now a rating colour.
+- **Live Battle: find box.** "Find a player, ship or clan" above the tables keeps only the rows that match; the team
+  averages stay those of the whole teams. **Sort** has a new entry, Player name.
+- **Live Battle: a mark beside the name**: "You" for your own ship, "Hidden" for a hidden profile, "Few battles" for
+  fewer than 20 battles in the ship.
+- **Live Battle header**: the game mode (where the battle's files name one Foretop knows: Domination, Epicenter, Arms
+  Race) and the server are chips of their own; the line behind them names your ship. The strip marks the higher of
+  the two teams' averages with a small arrow.
 - **A dot on "Live Battle" in the sidebar** while the game is in a battle, also when another page or an older battle
   is open.
 - **Live Battle rebuilt so that a whole battle fits on screen.** On a 1920 × 1080 screen at a text size of 150 % the

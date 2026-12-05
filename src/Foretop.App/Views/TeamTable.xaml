@@ -184,6 +184,11 @@
                             <DockPanel x:Name="nameLine" LastChildFill="True" HorizontalAlignment="Left" Height="16">
                                 <TextBlock x:Name="state" DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Dim}" FontSize="11"
                                            FontStyle="Italic" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <!-- "You", "Hidden" or "Few battles" -->
+                                <Border x:Name="badge" DockPanel.Dock="Right" CornerRadius="{DynamicResource RadiusSmall}" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Background="{DynamicResource Selected}" ToolTip="{Binding BadgeTip}" Visibility="{Binding Badge, Converter={StaticResource NullVis}}">
+                                    <TextBlock x:Name="badgeText" Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                </Border>
                                 <!-- The tag in the colour of the clan's Clan Battles league, as in the game; dim without one -->
                                 <TextBlock x:Name="tag" DockPanel.Dock="Left" Text="{Binding ClanTag}" Style="{StaticResource Dim}" Margin="0,0,4,0" VerticalAlignment="Center"
                                            Foreground="{Binding ClanLeague, Converter={StaticResource LeagueBrush}}"
@@ -209,6 +214,18 @@
                             <DataTrigger Binding="{Binding IsSelf}" Value="True">
                                 <Setter TargetName="name" Property="FontWeight" Value="Bold" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding Badge}" Value="You">
+                                <Setter TargetName="badge" Property="Background" Value="{DynamicResource NavActive}" />
+                                <Setter TargetName="badgeText" Property="Foreground" Value="{DynamicResource AccentLight}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Badge}" Value="Few battles">
+                                <Setter TargetName="badge" Property="Background" Value="{DynamicResource NoticeBg}" />
+                                <Setter TargetName="badgeText" Property="Foreground" Value="{DynamicResource StatusAmber}" />
+                            </DataTrigger>
+                            <!-- The badge says it: the italic "hidden" beside the name is not needed as well -->
+                            <DataTrigger Binding="{Binding Badge}" Value="Hidden">
+                                <Setter TargetName="state" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsLoading}" Value="True">
                                 <DataTrigger.EnterActions>
                                     <BeginStoryboard x:Name="pulse" Storyboard="{StaticResource Pulse}" />
@@ -224,6 +241,8 @@
                                 <Setter TargetName="nameLine" Property="HorizontalAlignment" Value="Right" />
                                 <Setter TargetName="state" Property="DockPanel.Dock" Value="Left" />
                                 <Setter TargetName="state" Property="Margin" Value="0,0,6,0" />
+                                <Setter TargetName="badge" Property="DockPanel.Dock" Value="Left" />
+                                <Setter TargetName="badge" Property="Margin" Value="0,0,6,0" />
                                 <Setter TargetName="shipLine" Property="HorizontalAlignment" Value="Right" />
                                 <Setter TargetName="icon" Property="DockPanel.Dock" Value="Right" />
                                 <Setter TargetName="icon" Property="Margin" Value="5,0,0,0" />

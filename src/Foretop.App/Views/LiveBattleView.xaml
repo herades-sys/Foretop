@@ -68,6 +68,13 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
         </Style>
+        <!-- The strip: a mark beside the average that is higher than the other team's -->
+        <Style x:Key="StripAhead" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="8" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip" Value="Higher than the other team's" />
+        </Style>
         <!-- Roster toolbar: the small label before a control ("SORT") -->
         <Style x:Key="BarLabel" TargetType="TextBlock" BasedOn="{StaticResource SectionLabel}">
             <Setter Property="FontSize" Value="10.5" />
@@ -129,6 +136,12 @@
                             <Border Style="{StaticResource HeadChip}">
                                 <TextBlock Text="{Binding BattleTypeText}" Style="{StaticResource HeadChipText}" />
                             </Border>
+                            <Border Style="{StaticResource HeadChip}" Visibility="{Binding ScenarioText, Converter={StaticResource NullVis}}" ToolTip="Game mode">
+                                <TextBlock Text="{Binding ScenarioText}" Style="{StaticResource HeadChipText}" />
+                            </Border>
+                            <Border Style="{StaticResource HeadChip}" ToolTip="Server of this battle">
+                                <TextBlock Text="{Binding RegionChipText}" Style="{StaticResource HeadChipText}" />
+                            </Border>
                             <Border Style="{StaticResource HeadChip}" Visibility="{Binding LineupText, Converter={StaticResource NullVis}}">
                                 <TextBlock Text="{Binding LineupText}" Style="{StaticResource HeadChipText}" />
                             </Border>
@@ -174,14 +187,20 @@
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="PR" Style="{StaticResource StripLabel}" />
                             <TextBlock Text="{Binding FriendlyStrip.Pr}" Style="{StaticResource StripValue}" />
+                            <TextBlock Text="▲" Style="{StaticResource StripAhead}" Foreground="{StaticResource Friendly}"
+                                       Visibility="{Binding FriendlyStrip.PrAhead, Converter={StaticResource BoolVis}}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="WR" Style="{StaticResource StripLabel}" />
                             <TextBlock Text="{Binding FriendlyStrip.WinRate}" Style="{StaticResource StripValue}" />
+                            <TextBlock Text="▲" Style="{StaticResource StripAhead}" Foreground="{StaticResource Friendly}"
+                                       Visibility="{Binding FriendlyStrip.WinRateAhead, Converter={StaticResource BoolVis}}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="Dmg" Style="{StaticResource StripLabel}" />
                             <TextBlock Text="{Binding FriendlyStrip.Damage}" Style="{StaticResource StripValue}" />
+                            <TextBlock Text="▲" Style="{StaticResource StripAhead}" Foreground="{StaticResource Friendly}"
+                                       Visibility="{Binding FriendlyStrip.DamageAhead, Converter={StaticResource BoolVis}}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="Battles" Style="{StaticResource StripLabel}" />
@@ -218,14 +237,20 @@
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="PR" Style="{StaticResource StripLabel}" />
                             <TextBlock Text="{Binding EnemyStrip.Pr}" Style="{StaticResource StripValue}" />
+                            <TextBlock Text="▲" Style="{StaticResource StripAhead}" Foreground="{StaticResource Enemy}"
+                                       Visibility="{Binding EnemyStrip.PrAhead, Converter={StaticResource BoolVis}}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="WR" Style="{StaticResource StripLabel}" />
                             <TextBlock Text="{Binding EnemyStrip.WinRate}" Style="{StaticResource StripValue}" />
+                            <TextBlock Text="▲" Style="{StaticResource StripAhead}" Foreground="{StaticResource Enemy}"
+                                       Visibility="{Binding EnemyStrip.WinRateAhead, Converter={StaticResource BoolVis}}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="Dmg" Style="{StaticResource StripLabel}" />
                             <TextBlock Text="{Binding EnemyStrip.Damage}" Style="{StaticResource StripValue}" />
+                            <TextBlock Text="▲" Style="{StaticResource StripAhead}" Foreground="{StaticResource Enemy}"
+                                       Visibility="{Binding EnemyStrip.DamageAhead, Converter={StaticResource BoolVis}}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource StripItem}">
                             <TextBlock Text="Battles" Style="{StaticResource StripLabel}" />
@@ -286,6 +311,9 @@
                     </Border>
                 </Popup>
             </Grid>
+            <TextBox DockPanel.Dock="Left" Style="{StaticResource FilterBox}" Tag="Find a player, ship or clan" Width="200" Margin="0,0,10,0" VerticalAlignment="Center"
+                     Text="{Binding FindText, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Show only the rows whose player name, clan tag or ship contains this text. Team averages stay those of the whole teams." />
             <Grid x:Name="FilterBar" VerticalAlignment="Center">
                 <views:FitOrFallback>
                     <StackPanel Orientation="Horizontal">
