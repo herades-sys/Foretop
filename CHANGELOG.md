@@ -20,6 +20,13 @@
   show. The file is outside Foretop's own clean-up of other players' data.
 - **Live Battle: sources and colour key** behind the small "i" button beside Columns, and a thin bar under the team
   strip while statistics are being fetched.
+- **Live Battle between battles** says what the game is doing: waiting for a battle, the game is not running, the
+  game folder was not found (with a button to Settings to choose it), or battle detection is switched off (with a
+  button to Settings). Below it, the last recorded battle (map, battle type, how long ago, strength estimate) with
+  **Open**. In a short window or at a large text size the explanation of how detection works steps out, so the page
+  does not scroll.
+- **Live Battle without an application ID**: the notice has an **Add application ID** button that opens Settings.
+  With a roster on screen it says that ships and players are shown and only the statistics are missing.
 - **A dot on "Live Battle" in the sidebar** while the game is in a battle, also when another page or an older battle
   is open.
 - **Live Battle rebuilt so that a whole battle fits on screen.** On a 1920 × 1080 screen at a text size of 150 % the

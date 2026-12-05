@@ -117,11 +117,8 @@
             </StackPanel>
             <Grid VerticalAlignment="Center">
                 <!-- Between battles -->
-                <StackPanel Visibility="{Binding HasBattle, Converter={StaticResource InvBoolVis}}">
-                    <TextBlock Text="Waiting for a battle" Style="{StaticResource H1}" />
-                    <TextBlock Text="Battles are detected automatically while World of Warships runs. You can also open a replay." Style="{StaticResource Dim}" Margin="0,3,0,0"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                <TextBlock Text="Live Battle" Style="{StaticResource H1}" TextTrimming="CharacterEllipsis"
+                           Visibility="{Binding HasBattle, Converter={StaticResource InvBoolVis}}" />
                 <!-- A battle: map, where the roster is from, type, tiers; what has no room steps out from the right -->
                 <DockPanel LastChildFill="True" Visibility="{Binding HasBattle, Converter={StaticResource BoolVis}}">
                     <TextBlock DockPanel.Dock="Left" Text="{Binding MapName}" FontFamily="{DynamicResource HeadingFont}" FontSize="18" FontWeight="SemiBold"
@@ -173,10 +170,17 @@
             </Grid>
         </DockPanel>
 
-        <!-- Notice -->
-        <Border Grid.Row="1" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource NoticeBg}" BorderBrush="{StaticResource RateYellow}"
+        <!-- Notice. With its button it is as high as the one line of text was without (the rows below need the room
+             in a short window). -->
+        <Border Grid.Row="1" Margin="0,8,0,0" MinHeight="34" Padding="12,2,6,2" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource NoticeBg}" BorderBrush="{StaticResource RateYellow}"
                 BorderThickness="1" Visibility="{Binding Notice, Converter={StaticResource NullVis}}">
-            <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+            <DockPanel LastChildFill="True">
+                <!-- The notice is about the application ID: the way to Settings is one click -->
+                <Button DockPanel.Dock="Right" Content="{Binding NoticeAction}" Command="{Binding OpenSettingsCommand}" Style="{StaticResource AccentButton}"
+                        Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Opens Settings, where the application ID is entered"
+                        Visibility="{Binding NoticeAction, Converter={StaticResource NullVis}}" />
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,6" />
+            </DockPanel>
         </Border>
 
         <StackPanel Grid.Row="2" Visibility="{Binding HasBattle, Converter={StaticResource BoolVis}}">
@@ -554,9 +558,38 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Empty state -->
-        <Border Grid.Row="3" Style="{StaticResource Card}" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="640" Margin="0,16,0,0"
-                Visibility="{Binding HasBattle, Converter={StaticResource InvBoolVis}}">
+        <!-- Between battles: what the game is doing, the last battle, how detection works. The page does not scroll:
+             what has no room at the bottom steps out whole (FitStack). -->
+        <views:FitStack Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="640" Margin="0,16,0,0"
+                        Visibility="{Binding HasBattle, Converter={StaticResource InvBoolVis}}">
+        <Border Style="{StaticResource Card}" Padding="24,22">
+            <StackPanel HorizontalAlignment="Center">
+                <Path Data="{StaticResource IconLive}" Stroke="{DynamicResource Accent}" StrokeThickness="1.7" Width="30" Height="30" Stretch="Uniform"
+                      HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding WaitingTitle}" Style="{StaticResource H1}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                           Margin="0,10,0,0" />
+                <TextBlock Text="{Binding WaitingText}" Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="20"
+                           MaxWidth="440" Margin="0,8,0,0" />
+                <Button Content="{Binding WaitingAction}" Command="{Binding OpenSettingsCommand}" Style="{StaticResource AccentButton}"
+                        HorizontalAlignment="Center" Margin="0,14,0,0" ToolTip="Opens Settings, where this is set"
+                        Visibility="{Binding WaitingAction, Converter={StaticResource NullVis}}" />
+            </StackPanel>
+        </Border>
+        <Border>
+            <Border Style="{StaticResource Card}" Padding="14,8" Margin="0,8,0,0"
+                    Visibility="{Binding LastBattleText, Converter={StaticResource NullVis}}">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Content="Open" Command="{Binding OpenLastBattleCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+                            ToolTip="Show the teams of this battle with the statistics recorded at the time" />
+                    <Path DockPanel.Dock="Left" Data="{StaticResource IconHistory}" Stroke="{DynamicResource TextDim}" StrokeThickness="1.7" Width="16" Height="16"
+                          Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock DockPanel.Dock="Left" Text="Last battle" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding LastBattleText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               ToolTip="Map, battle type, when Foretop saw it, and the strength estimate (your team : enemy team) where statistics were recorded" />
+                </DockPanel>
+            </Border>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,8,0,0">
             <StackPanel>
                 <TextBlock Text="How battle detection works" Style="{StaticResource H2}" />
                 <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="20">
@@ -570,5 +603,6 @@
                 </TextBlock>
             </StackPanel>
         </Border>
+        </views:FitStack>
     </Grid>
 </UserControl>

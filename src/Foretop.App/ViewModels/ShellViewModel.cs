@@ -103,6 +103,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Personal.BattleRequested += OpenRecorded;
         Personal.PageRequested += p => SelectedPage = p;
         Dashboard.PageRequested += p => SelectedPage = p;
+        Live.PageRequested += p => SelectedPage = p;
         Ships.SettingsRequested += () => SelectedPage = Page.Settings;
         Profiles.BattleRequested += id =>
         {
@@ -249,6 +250,7 @@ public sealed partial class ShellViewModel : ObservableObject
         if (newValue == Page.Analytics) Analytics.EnsureLoadedAsync().LogFailure(_host.Log, "Loading Analytics");
         if (newValue == Page.Dashboard) Dashboard.EnsureLoadedAsync().LogFailure(_host.Log, "Loading the Dashboard");
         Dashboard.SetShown(_windowShown && newValue == Page.Dashboard);
+        if (newValue == Page.Live) Live.OnShown();
         if (newValue == Page.PlayerSearch) PlayerSearch.OnShown();
         if (newValue == Page.Clans) Clans.OnShown();
         if (newValue == Page.Ships) Ships.OnShown();

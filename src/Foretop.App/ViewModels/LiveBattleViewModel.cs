@@ -101,6 +101,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         host.Stats.PlayerUpdated += OnPlayerUpdated;
         host.Watcher.BattleStarted += info => _ui.BeginInvoke(() => OnBattleStarted(info));
         host.Watcher.BattleEnded += () => _ui.BeginInvoke(OnBattleEnded);
+        host.Watcher.StatusChanged += _ => _ui.BeginInvoke(UpdateWaiting);
         host.Ships.Updated += () => _ui.BeginInvoke(RefreshShipInfo);
         host.ShipData.Changed += () => _ui.BeginInvoke(RefreshShipInfo); // test ships and ships the API omits
         // Every settings save comes through here (window size, sidebar, columns too): the tables are redone only when
@@ -109,6 +110,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         host.Settings.Changed += s => _ui.BeginInvoke(() =>
         {
             UpdateNotice();
+            UpdateWaiting();
             if (s.CompactMode == compact && s.ShowWowsKarma == karma) return;
             (compact, karma) = (s.CompactMode, s.ShowWowsKarma);
             OnPropertyChanged(nameof(CompactMode));
@@ -117,6 +119,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             EnemyView.Refresh();
         });
         UpdateNotice();
+        UpdateWaiting();
     }
 
     // ------------------------------------------------------------------ the running battle
@@ -140,7 +143,112 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         if (_isLive) IsInBattle = false;
         OnPropertyChanged(nameof(CanReturnToLive));
         OnPropertyChanged(nameof(HasRunningBattle));
+        UpdateWaiting();
     }
+
+    // ------------------------------------------------------------------ between battles
+
+    /// <summary>Raised when a button of this page asks for another page (Settings).</summary>
+    public event Action<Page>? PageRequested;
+
+    /// <summary>What the page says while no roster is shown; it follows what the game is doing.</summary>
+    [ObservableProperty] private string _waitingTitle = "";
+    [ObservableProperty] private string _waitingText = "";
+
+    /// <summary>The button under the waiting text; null for none. It opens Settings, where both things are set.</summary>
+    [ObservableProperty] private string? _waitingAction;
+
+    /// <summary>"Shards · Random Battle · 18 min ago · 51 : 49" for the newest recorded battle; null with an empty history.</summary>
+    [ObservableProperty] private string? _lastBattleText;
+
+    private Core.Data.BattleRecord? _lastBattle;
+
+    /// <summary>Title, text and button of the waiting state. The account is the one in Settings (set there, or taken
+    /// from the last battle seen), so the text does not claim the game is signed in with it.</summary>
+    internal static (string Title, string Text, string? Action) Waiting(bool detect, WatcherState state, string? account) =>
+        !detect
+            ? ("Battle detection is off",
+               "Foretop is not watching the game, so a battle does not appear here by itself. Switch detection on in Settings, or open a replay.",
+               "Open settings")
+            : state switch
+            {
+                WatcherState.GameNotFound =>
+                    ("Game folder not found",
+                     "Foretop could not find World of Warships on this PC, so it cannot see a battle start. Choose the folder the game is installed in.",
+                     "Choose the game folder"),
+                WatcherState.GameNotRunning =>
+                    ("The game is not running",
+                     "Start World of Warships and enter a battle. Both teams appear here the moment the battle finishes loading.",
+                     null),
+                WatcherState.WaitingForBattle or WatcherState.InBattle =>
+                    ("Waiting for a battle",
+                     (string.IsNullOrEmpty(account) ? "The game is running. " : $"The game is running. Your account: {account}. ")
+                     + "Both teams appear here the moment the next battle finishes loading.",
+                     null),
+                _ => ("Looking for the game", "Foretop is checking whether World of Warships is running.", null),
+            };
+
+    /// <summary>"just now", "18 min ago", "3 h ago", "2 days ago", and the date for anything older than a week.</summary>
+    internal static string Ago(DateTimeOffset when, DateTimeOffset now)
+    {
+        var t = now - when;
+        if (t < TimeSpan.FromMinutes(1)) return "just now"; // also a clock that was set back
+        if (t < TimeSpan.FromHours(1)) return $"{(int)t.TotalMinutes} min ago";
+        if (t < TimeSpan.FromDays(1)) return $"{(int)t.TotalHours} h ago";
+        if (t < TimeSpan.FromDays(7)) return (int)t.TotalDays == 1 ? "yesterday" : $"{(int)t.TotalDays} days ago";
+        return when.LocalDateTime.ToString("d");
+    }
+
+    /// <summary>The waiting state again: the game's status, the settings or the history may have changed.</summary>
+    internal void UpdateWaiting()
+    {
+        var st = _host.Settings.Current;
+        var account = string.IsNullOrEmpty(st.PlayerName) ? null : Anonymizer.Name(st.PlayerName);
+        (WaitingTitle, WaitingText, WaitingAction) = Waiting(st.AutoDetectBattles, _host.Watcher.Status.State, account);
+    }
+
+    /// <summary>The page was brought to the front: the newest recorded battle is read again and "18 min ago" counted afresh.</summary>
+    public void OnShown()
+    {
+        UpdateWaiting();
+        if (HasBattle) return; // the line is not on screen
+        try
+        {
+            _lastBattle = _host.History.List(1).FirstOrDefault();
+            LastBattleText = _lastBattle is { } last ? LastBattleLine(last, DateTimeOffset.Now) : null;
+        }
+        catch (Exception ex)
+        {
+            _host.Log.LogWarning(ex, "Reading the last recorded battle failed");
+            (_lastBattle, LastBattleText) = (null, null);
+        }
+    }
+
+    /// <summary>Map, battle type, how long ago and the strength estimate of a recorded battle, as far as each is known.</summary>
+    internal static string? LastBattleLine(Core.Data.BattleRecord record, DateTimeOffset now)
+    {
+        if (!ArenaInfoParser.TryParse(record.ArenaJson, out var arena, out _)) return null;
+        var players = BattleSummaryCodec.Deserialize(record.SummaryJson);
+        var share = TeamComparison.FriendlyShare(TeamSummary.From(players.Where(p => p.IsFriendly).ToList()),
+            TeamSummary.From(players.Where(p => !p.IsFriendly).ToList()));
+        var friendly = share is double s ? (int)Math.Round(s * 100) : (int?)null;
+        return string.Join("  ·  ", new[]
+        {
+            arena!.MapName,
+            BattleTypes.Label(arena.BattleType, arena.MatchGroup),
+            Ago(record.When, now),
+            friendly is int f ? $"{f} : {100 - f}" : null,
+        }.Where(x => !string.IsNullOrEmpty(x)));
+    }
+
+    [RelayCommand]
+    private void OpenLastBattle()
+    {
+        if (_lastBattle is { } record) ShowStored(record);
+    }
+
+    [RelayCommand]
+    private void OpenSettings() => PageRequested?.Invoke(Page.Settings);
 
     /// <summary>True while a battle is running and another roster (a recorded battle, a file) is on screen.</summary>
     public bool CanReturnToLive => _running is { } r && !(_isLive && _arena?.BattleKey == r.BattleKey);
@@ -198,6 +306,9 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     [ObservableProperty] private bool _hasBattle;
     [ObservableProperty] private bool _isInBattle;
     [ObservableProperty] private string? _notice;
+
+    /// <summary>The button beside the notice (it opens Settings); null when the notice is not about the application ID.</summary>
+    [ObservableProperty] private string? _noticeAction;
     [ObservableProperty] private string _progressText = "";
 
     // The battle header, one line: map, where the roster comes from, battle type, tiers and team size, the rest.
@@ -799,10 +910,13 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     private void UpdateNotice()
     {
+        NoticeAction = _host.Api.HasApplicationId ? null : "Add application ID";
         Notice = _host.Settings.LoadNote is not null && !_host.Api.HasApplicationId
             ? "The settings file could not be read, so Foretop started with default settings (details are in the log). Enter your application ID again in Settings."
             : !_host.Api.HasApplicationId
-            ? "No Wargaming application ID set — statistics cannot load. Add one in Settings (free at developers.wargaming.net)."
+            ? HasBattle
+                ? "Ships and players are shown. Their statistics need a Wargaming application ID (free at developers.wargaming.net)."
+                : "No Wargaming application ID set — statistics cannot load. Add one in Settings (free at developers.wargaming.net)."
             : _host.DatabaseArchivedTo is { } dir
                 ? $"The local database could not be read, so it was moved to {dir} and a new one started. Cached statistics and battle history start fresh."
                 : null;

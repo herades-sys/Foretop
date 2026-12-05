@@ -41,7 +41,16 @@ for its name. Foretop remembers the choice.
 ## 3. Live Battle
 
 Start the game and enter a battle. Within a second or two Foretop switches to
-**Live Battle** and fills both teams. The page shows a whole battle without scrolling, also at a large text size:
+**Live Battle** and fills both teams.
+
+Between battles the page says what the game is doing: *Waiting for a battle* (the game runs), *The game is not
+running*, *Game folder not found* (with **Choose the game folder**, which opens Settings) or *Battle detection is
+off* (with **Open settings**). The line below names the last recorded battle (map, battle type, how long ago and,
+where statistics were recorded, the strength estimate as your team : enemy team); **Open** shows its teams again.
+Without an application ID a notice at the top has an **Add application ID** button; a roster is still shown from
+the game's files, only its statistics are missing.
+
+The page shows a whole battle without scrolling, also at a large text size:
 
 - **Header line**: the map, where the roster comes from (LIVE, From file, From history), the battle type, the tiers
   in the battle and the team size, then date, server and client version. On the right: **Comparison**, **Refresh**
