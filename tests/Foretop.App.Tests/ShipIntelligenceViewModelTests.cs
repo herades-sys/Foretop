@@ -51,10 +51,10 @@ public class ShipIntelligenceViewModelTests(AppFixture app)
         vm.ComparisonRows.Single(r => r.Label == "Hit points").Cells.Select(c => c.Text).ToArray();
 
     [Theory]
-    [InlineData(ShipSection.Armour, "Armour Viewer")]
-    [InlineData(ShipSection.Statistics, "Ship Statistics")]
-    [InlineData(ShipSection.Comparison, "Ship Comparison")]
-    [InlineData(ShipSection.Equipment, "Equipment & Upgrades")]
+    [InlineData(ShipSection.Armour, "Armour viewer")]
+    [InlineData(ShipSection.Statistics, "Your ships")]
+    [InlineData(ShipSection.Comparison, "Ship comparison")]
+    [InlineData(ShipSection.Equipment, "Equipment & upgrades")]
     public Task Ship_data_read_again_leaves_the_user_in_the_section_they_are_on(ShipSection section, string title) => app.OnUi(async () =>
     {
         await GameData(60_000, 70_000);

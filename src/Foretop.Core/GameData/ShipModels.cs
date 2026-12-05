@@ -45,6 +45,7 @@ public sealed record ShipData
     public required List<UpgradeSlot> UpgradeSlots { get; init; }
     public required List<ArmourPlate> Armour { get; init; }
     public string? HullModel { get; init; }             // .model path of the top hull, for the armour geometry
+    public HullBox? Hull { get; init; }                 // the box around that model, for drawings from above
 }
 
 public sealed record ModuleData(string Name, string DisplayName, string Type, string? Prev, long? CostXP, long? CostCR, bool InStock, bool InTop);
@@ -84,9 +85,45 @@ public sealed record MainBattery
     public double? Sigma { get; init; }
     public required List<ShellData> Shells { get; init; }
     public required List<ArmourPlate> TurretArmour { get; init; }
+    /// <summary>Every turret with its place and firing sector, in the game's order (HP_…_1, _2, …).</summary>
+    public List<GunMount> Mounts { get; init; } = [];
 }
 
 public sealed record TurretGroup(int Count, int Barrels);
+
+/// <summary>
+/// One mount. The sector is GameParams': degrees from the way the mount faces at rest, positive toward starboard
+/// (clockwise seen from above); <see cref="SectorFrom"/> greater than <see cref="SectorTo"/> runs through 0 (210 to
+/// 150 is 150 to either side), and both 0 is all round. A dead zone is a part of the sector the mount cannot fire
+/// into. Where the mount stands and which way it faces at rest come from the hull model (<see cref="ModelNodes"/>):
+/// metres from the model's origin toward the bow (<see cref="X"/>) and to starboard (<see cref="Z"/>), and degrees from
+/// the bow, positive toward starboard (<see cref="Yaw"/>); all three are missing where the model could not be read.
+/// A direction of fire over the ship is therefore <see cref="Yaw"/> plus an angle of the sector.
+/// </summary>
+public sealed record GunMount(string Id, int Barrels, double SectorFrom, double SectorTo, List<SectorRange> DeadZones)
+{
+    public double? X { get; init; }
+    public double? Z { get; init; }
+    public double? Yaw { get; init; }
+
+    /// <summary>Degrees the mount can train through, dead zones included.</summary>
+    public double Sweep => SectorRange.Width(SectorFrom, SectorTo);
+
+    /// <summary>Degrees the mount can fire into: the sector without its dead zones.</summary>
+    public double Arc => Math.Max(0, Sweep - DeadZones.Sum(z => Math.Min(Sweep, SectorRange.Width(z.From, z.To))));
+}
+
+public sealed record SectorRange(double From, double To)
+{
+    /// <summary>The width of a sector in degrees: 360 for 0 to 0, through 0 where From is the greater.</summary>
+    public static double Width(double from, double to)
+    {
+        if (from == to) return 360;
+        var w = to - from;
+        while (w <= 0) w += 360;
+        return Math.Min(w, 360);
+    }
+}
 
 public sealed record ShellData
 {
@@ -110,9 +147,18 @@ public sealed record ShellData
     public double? SapPenetration { get; init; }        // mm
 }
 
-public sealed record Secondaries(string Summary, double Range, List<GunGroup> Groups);
+public sealed record Secondaries(string Summary, double Range, List<GunGroup> Groups)
+{
+    public double? Sigma { get; init; }
+}
 
-public sealed record GunGroup(int Mounts, int Barrels, double Calibre, string GunName);
+/// <summary>Mounts of one kind of secondary gun. Reload (s), the shell and the dispersion at maximum range (m) are null where the data has none.</summary>
+public sealed record GunGroup(int Mounts, int Barrels, double Calibre, string GunName)
+{
+    public double? Reload { get; init; }
+    public ShellData? Shell { get; init; }
+    public double? Dispersion { get; init; }
+}
 
 public sealed record TorpedoArmament
 {
@@ -124,9 +170,20 @@ public sealed record TorpedoArmament
     public double Range { get; init; }                  // km
     public double? Detectability { get; init; }         // km
     public double? FloodChance { get; init; }           // %
+    public List<GunMount> Mounts { get; init; } = [];
 }
 
-public sealed record AntiAir(double ShortDps, double MediumDps, double LongDps, double MaxRange, int FlakClouds, double FlakDamage);
+public sealed record AntiAir(double ShortDps, double MediumDps, double LongDps, double MaxRange, int FlakClouds, double FlakDamage)
+{
+    /// <summary>The continuous-damage zones, the outermost first.</summary>
+    public List<AaZone> Zones { get; init; } = [];
+    /// <summary>The distances between which flak bursts appear, km.</summary>
+    public double? FlakFrom { get; init; }
+    public double? FlakTo { get; init; }
+}
+
+/// <summary>One zone of continuous anti-aircraft damage: "far", "medium" or "near", damage per second, hit chance 0..1, distances in km.</summary>
+public sealed record AaZone(string Band, double Dps, double HitChance, double MinRange, double MaxRange);
 
 public sealed record ConsumableSlot(int Slot, List<ConsumableOption> Options);
 

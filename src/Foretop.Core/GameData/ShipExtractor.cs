@@ -9,10 +9,11 @@ namespace Foretop.Core.GameData;
 /// </summary>
 public static class ShipExtractor
 {
-    public const int FormatVersion = 6; // 6: "special" group counted as Premium
+    public const int FormatVersion = 7; // 7: mounts with sectors and places, secondary reload and shells, anti-aircraft zones
 
+    /// <param name="nodes">The client's model nodes, for where the mounts stand; without them mounts have sectors only.</param>
     public static ShipDataSet Extract(string build, Dictionary<object, object?> gp, GameTexts texts, IProgress<(int Done, int Total)>? progress = null,
-        Action<string>? warn = null)
+        Action<string>? warn = null, ModelNodes? nodes = null)
     {
         var upgrades = gp.Values.Where(e => TypeOf(e) == "Modernization").Select(e => ReadUpgrade(e, texts)).Where(u => u is not null)
             .ToDictionary(u => u!.Name, u => u!);
@@ -24,7 +25,7 @@ public static class ShipExtractor
         {
             try
             {
-                ships.Add(ReadShip(shipEntities[i], gp, texts, upgradeRules));
+                ships.Add(ReadShip(shipEntities[i], gp, texts, upgradeRules, nodes));
             }
             catch (Exception ex)
             {
@@ -52,7 +53,7 @@ public static class ShipExtractor
 
     // ------------------------------------------------------------------ ship
 
-    private static ShipData ReadShip(object? e, Dictionary<object, object?> gp, GameTexts texts, List<object?> upgradeRules)
+    private static ShipData ReadShip(object? e, Dictionary<object, object?> gp, GameTexts texts, List<object?> upgradeRules, ModelNodes? nodes)
     {
         var name = Str(e, "name")!;
         var index = Str(e, "index") ?? name.Split('_')[0];
@@ -104,9 +105,10 @@ public static class ShipExtractor
                 Long(Num(unit, "costXP")), Long(Num(unit, "costCR")), stock.Contains(m.Name), top.Contains(m.Name));
         }).OrderBy(m => ModuleOrder(m.Type)).ThenBy(m => m.CostXP ?? 0).ToList();
 
-        var stockConfig = BuildConfig(e, rawModules.Where(m => stock.Contains(m.Name)).ToList(), gp, texts, species);
-        var topConfig = BuildConfig(e, rawModules.Where(m => top.Contains(m.Name)).ToList(), gp, texts, species);
+        var stockConfig = BuildConfig(e, rawModules.Where(m => stock.Contains(m.Name)).ToList(), gp, texts, species, nodes);
+        var topConfig = BuildConfig(e, rawModules.Where(m => top.Contains(m.Name)).ToList(), gp, texts, species, nodes);
         var topHull = ComponentOf(e, rawModules.Where(m => top.Contains(m.Name)).ToList(), "hull");
+        var hullModel = Str(topHull, "model");
         var consumables = ReadConsumables(e, gp, texts);
 
         return new ShipData
@@ -133,7 +135,8 @@ public static class ShipExtractor
             UpgradeSlots = ApplicableUpgrades(name, group, nation, species, tier,
                 consumables.SelectMany(c => c.Options).Select(o => o.Type).OfType<string>().ToHashSet(), upgradeRules),
             Armour = Plates(Get(topHull, "armor"), texts),
-            HullModel = Str(topHull, "model"),
+            HullModel = hullModel,
+            Hull = string.IsNullOrEmpty(hullModel) ? null : nodes?.Box(hullModel),
         };
     }
 
@@ -185,7 +188,8 @@ public static class ShipExtractor
     private static object? ComponentOf(object? ship, List<(string Name, object? Node)> config, string compType) =>
         ComponentKey(config, compType) is { } key ? Get(ship, key) : null;
 
-    private static ShipConfig BuildConfig(object? ship, List<(string Name, object? Node)> config, Dictionary<object, object?> gp, GameTexts texts, string species)
+    private static ShipConfig BuildConfig(object? ship, List<(string Name, object? Node)> config, Dictionary<object, object?> gp, GameTexts texts, string species,
+        ModelNodes? nodes)
     {
         var hull = ComponentOf(ship, config, "hull");
         var artillery = ComponentOf(ship, config, "artillery");
@@ -200,6 +204,11 @@ public static class ShipExtractor
         var flood = Items(Get(hull, "floodNodes")).FirstOrDefault();
         var floodCoef = Items(flood).Select(ToDouble).FirstOrDefault();
 
+        var main = ReadMain(artillery, fireControl, gp, texts);
+        var torpedoArmament = ReadTorpedoes(torpedoes, gp, texts);
+        if (nodes is not null && Str(hull, "model") is { Length: > 0 } model)
+            Place(nodes, model, [.. main?.Mounts ?? [], .. torpedoArmament?.Mounts ?? []], main?.Mounts, torpedoArmament?.Mounts);
+
         return new ShipConfig
         {
             HitPoints = Num(hull, "health"),
@@ -213,9 +222,9 @@ public static class ShipExtractor
             EnginePower = Num(engine, "histEnginePower"),
             ArmourMin = plates.Count > 0 ? plates.Min(p => p.Thickness) : null,
             ArmourMax = plates.Count > 0 ? plates.Max(p => p.Thickness) : null,
-            Main = ReadMain(artillery, fireControl, gp, texts),
-            Secondary = ReadSecondaries(atba, texts),
-            Torpedoes = ReadTorpedoes(torpedoes, gp, texts),
+            Main = main,
+            Secondary = ReadSecondaries(atba, gp, texts),
+            Torpedoes = torpedoArmament,
             AntiAir = ReadAntiAir([artillery, atba, .. airDefense]),
             HasAircraft = species == "AirCarrier",
             ModuleNames = config.Select(m => m.Name).ToList(),
@@ -224,9 +233,44 @@ public static class ShipExtractor
 
     // ------------------------------------------------------------------ armament
 
-    private static IEnumerable<object?> Mounts(object? component, string speciesName) =>
+    private static IEnumerable<KeyValuePair<object, object?>> NamedMounts(object? component, string speciesName) =>
         Entries(component).Where(kv => kv.Key is string k && k.StartsWith("HP_", StringComparison.Ordinal) &&
-                                       Str(Get(kv.Value, "typeinfo"), "species") == speciesName).Select(kv => kv.Value);
+                                       Str(Get(kv.Value, "typeinfo"), "species") == speciesName);
+
+    private static IEnumerable<object?> Mounts(object? component, string speciesName) => NamedMounts(component, speciesName).Select(kv => kv.Value);
+
+    /// <summary>The mounts in the game's order: HP_JGM_2 before HP_JGM_10.</summary>
+    internal static List<GunMount> ReadMounts(object? component, string speciesName) =>
+        NamedMounts(component, speciesName).Select(kv => ReadMount((string)kv.Key, kv.Value))
+            .OrderBy(m => MountNumber(m.Id)).ThenBy(m => m.Id, StringComparer.Ordinal).ToList();
+
+    /// <summary>Gives the mounts of a configuration their places on its hull's model; one the model does not have stays without.</summary>
+    private static void Place(ModelNodes nodes, string hullModel, List<GunMount> all, params List<GunMount>?[] lists)
+    {
+        if (all.Count == 0) return;
+        var places = nodes.Find(hullModel, all.Select(m => m.Id));
+        foreach (var list in lists)
+            for (var i = 0; i < (list?.Count ?? 0); i++)
+                if (places.TryGetValue(list![i].Id, out var p))
+                    list[i] = list[i] with { X = Math.Round(p.X, 2), Z = Math.Round(p.Z, 2), Yaw = Math.Round(p.Yaw, 1) };
+    }
+
+    private static int MountNumber(string id) =>
+        int.TryParse(id[(id.LastIndexOf('_') + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue;
+
+    private static GunMount ReadMount(string id, object? mount)
+    {
+        var sector = Items(Get(mount, "horizSector")).Select(ToDouble).ToList();
+        var dead = Items(Get(mount, "deadZone")).Select(z => Items(z).Select(ToDouble).ToList())
+            .Where(z => z.Count == 2 && z[0] is not null && z[1] is not null).Select(z => new SectorRange(z[0]!.Value, z[1]!.Value)).ToList();
+        return new GunMount(id, (int)(Num(mount, "numBarrels") ?? 1), sector.Count == 2 ? sector[0] ?? 0 : 0, sector.Count == 2 ? sector[1] ?? 0 : 0, dead);
+    }
+
+    /// <summary>Horizontal dispersion at a range in km, in metres, from a gun's dispersion figures (the port's formula).</summary>
+    private static double? Dispersion(object? gun, double rangeKm) =>
+        Num(gun, "minRadius") is double minR && Num(gun, "idealRadius") is double idealR && Num(gun, "idealDistance") is double idealD && idealD > 0
+            ? (minR + rangeKm / 30.0 * 1000 * (idealR - minR) / idealD) * 30
+            : null;
 
     private static MainBattery? ReadMain(object? artillery, object? fireControl, Dictionary<object, object?> gp, GameTexts texts)
     {
@@ -234,9 +278,7 @@ public static class ShipExtractor
         if (guns.Count == 0) return null;
         var first = guns[0];
         var range = (Num(artillery, "maxDist") ?? 0) * (Num(fireControl, "maxDistCoef") ?? 1) / 1000.0;
-        double? dispersion = null;
-        if (Num(first, "minRadius") is double minR && Num(first, "idealRadius") is double idealR && Num(first, "idealDistance") is double idealD && idealD > 0)
-            dispersion = (minR + range / 30.0 * 1000 * (idealR - minR) / idealD) * 30;
+        var dispersion = Dispersion(first, range);
         var rotation = Items(Get(first, "rotationSpeed")).Select(ToDouble).FirstOrDefault();
         var shells = guns.SelectMany(g => Items(Get(g, "ammoList")).OfType<string>()).Distinct()
             .Select(n => gp.TryGetValue(n, out var p) ? ReadShell(n, p, texts) : null).OfType<ShellData>()
@@ -256,6 +298,7 @@ public static class ShipExtractor
             Sigma = Num(artillery, "sigmaCount") is double sc ? sc * (Num(fireControl, "sigmaCountCoef") ?? 1) : null,
             Shells = shells,
             TurretArmour = Plates(Get(first, "armor"), texts).Where(p => p.Thickness > 0).ToList(),
+            Mounts = ReadMounts(artillery, "Main"),
         };
     }
 
@@ -286,16 +329,30 @@ public static class ShipExtractor
         };
     }
 
-    private static Secondaries? ReadSecondaries(object? atba, GameTexts texts)
+    private static Secondaries? ReadSecondaries(object? atba, Dictionary<object, object?> gp, GameTexts texts)
     {
         var guns = Mounts(atba, "Secondary").ToList();
         if (guns.Count == 0) return null;
+        var range = (Num(atba, "maxDist") ?? 0) / 1000.0;
+        // Mounts of one calibre and barrel count are one line, as in the port; their reload is that of the slowest of
+        // them where they differ (Yamato's 127 mm mounts reload in 5 or 6 s).
         var groups = guns.GroupBy(g => (Calibre: Math.Round((Num(g, "barrelDiameter") ?? 0) * 1000), Barrels: (int)(Num(g, "numBarrels") ?? 1)))
             .OrderByDescending(g => g.Key.Calibre)
-            .Select(g => new GunGroup(g.Count(), g.Key.Barrels, g.Key.Calibre, Str(g.First(), "name") is { } n ? texts.Ids(n) ?? n : ""))
+            .Select(g =>
+            {
+                var first = g.First();
+                var shellName = Items(Get(first, "ammoList")).OfType<string>().FirstOrDefault();
+                var reloads = g.Select(x => Num(x, "shotDelay")).OfType<double>().Where(r => r > 0).ToList();
+                return new GunGroup(g.Count(), g.Key.Barrels, g.Key.Calibre, Str(first, "name") is { } n ? texts.Ids(n) ?? n : "")
+                {
+                    Reload = reloads.Count > 0 ? reloads.Max() : null,
+                    Shell = shellName is not null && gp.TryGetValue(shellName, out var p) ? ReadShell(shellName, p, texts) : null,
+                    Dispersion = range > 0 ? Dispersion(first, range) : null,
+                };
+            })
             .ToList();
         var summary = string.Join(" · ", groups.Select(g => $"{g.Mounts} × {g.Barrels} {g.Calibre.ToString("0", CultureInfo.InvariantCulture)} mm"));
-        return new Secondaries(summary, (Num(atba, "maxDist") ?? 0) / 1000.0, groups);
+        return new Secondaries(summary, range, groups) { Sigma = Num(atba, "sigmaCount") };
     }
 
     private static TorpedoArmament? ReadTorpedoes(object? component, Dictionary<object, object?> gp, GameTexts texts)
@@ -315,14 +372,18 @@ public static class ShipExtractor
             Range = (Num(torp, "maxDist") ?? 0) * 30 / 1000.0,
             Detectability = Num(torp, "visibilityFactor"),
             FloodChance = Num(torp, "uwCritical") is double u ? Math.Round(u * 100) : null,
+            Mounts = ReadMounts(component, "Torpedo"),
         };
     }
 
-    private static AntiAir? ReadAntiAir(IEnumerable<object?> components)
+    internal static AntiAir? ReadAntiAir(IEnumerable<object?> components)
     {
         double near = 0, medium = 0, far = 0, maxRange = 0, flakDamage = 0;
+        double? flakFrom = null, flakTo = null;
         var flak = 0;
         var any = false;
+        // Several auras can feed one zone (Yamato has two "near" ones); a zone's hit chance is that of its strongest aura.
+        var zones = new Dictionary<string, (double Dps, double Hit, double Strongest, double Min, double Max)>(StringComparer.Ordinal);
         foreach (var c in components)
         foreach (var (k, aura) in Entries(c))
         {
@@ -330,20 +391,36 @@ public static class ShipExtractor
             any = true;
             var period = Num(aura, "areaDamagePeriod") ?? 0;
             var dps = period > 0 ? (Num(aura, "areaDamage") ?? 0) / period : 0;
-            switch (Str(aura, "type"))
+            var band = Str(aura, "type") switch { "near" => "near", "medium" => "medium", _ => "far" };
+            switch (band)
             {
                 case "near": near += dps; break;
                 case "medium": medium += dps; break;
                 default: far += dps; break;
             }
+            var from = (Num(aura, "minDistance") ?? 0) / 1000.0;
+            var to = (Num(aura, "maxDistance") ?? 0) / 1000.0;
+            if (dps > 0)
+            {
+                var z = zones.TryGetValue(band, out var had) ? had : (Dps: 0, Hit: 0, Strongest: 0, Min: from, Max: to);
+                zones[band] = (z.Dps + dps, dps > z.Strongest ? Num(aura, "hitChance") ?? 0 : z.Hit, Math.Max(z.Strongest, dps), Math.Min(z.Min, from), Math.Max(z.Max, to));
+            }
             if ((Num(aura, "innerBubbleCount") ?? 0) > 0)
             {
                 flak += (int)((Num(aura, "innerBubbleCount") ?? 0) + (Num(aura, "outerBubbleCount") ?? 0));
                 flakDamage = Math.Max(flakDamage, (Num(aura, "bubbleDamage") ?? 0) * 7);
+                flakFrom = Math.Min(flakFrom ?? from, from);
+                flakTo = Math.Max(flakTo ?? to, to);
             }
-            maxRange = Math.Max(maxRange, (Num(aura, "maxDistance") ?? 0) / 1000.0);
+            maxRange = Math.Max(maxRange, to);
         }
-        return any ? new AntiAir(Math.Round(near), Math.Round(medium), Math.Round(far), maxRange, flak, flakDamage) : null;
+        if (!any) return null;
+        return new AntiAir(Math.Round(near), Math.Round(medium), Math.Round(far), maxRange, flak, flakDamage)
+        {
+            Zones = zones.OrderByDescending(z => z.Value.Max).Select(z => new AaZone(z.Key, Math.Round(z.Value.Dps), z.Value.Hit, z.Value.Min, z.Value.Max)).ToList(),
+            FlakFrom = flakFrom,
+            FlakTo = flakTo,
+        };
     }
 
     // ------------------------------------------------------------------ consumables and upgrades

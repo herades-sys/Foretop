@@ -3,53 +3,242 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Foretop.App.Views">
     <UserControl.Resources>
-        <Style x:Key="SectionPanel" TargetType="FrameworkElement">
-            <Setter Property="Visibility" Value="Collapsed" />
+        <!-- Stock or fully upgraded: the configuration every figure of the ship pages is for. -->
+        <ControlTemplate x:Key="ConfigChoice" TargetType="ContentControl">
+            <Border Style="{StaticResource SegmentedHost}" VerticalAlignment="Center"
+                    ToolTip="The modules the figures are for: as the ship is bought, or with everything researched. Upgrades and commander skills are not counted in either.">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segment}" Content="Stock" IsChecked="{Binding UseTop, Converter={x:Static views:InvertBool.Instance}}" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Fully upgraded" IsChecked="{Binding UseTop}" />
+                </StackPanel>
+            </Border>
+        </ControlTemplate>
+        <Style x:Key="HeadChip" TargetType="Border" BasedOn="{StaticResource ServerChip}">
+            <Setter Property="Margin" Value="0,1,6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </UserControl.Resources>
-    <Grid>
+
+    <Grid Margin="16,10,16,10">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Section bar -->
-        <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="22,8" MinHeight="52">
-            <!-- The section tabs take the room they need; the source line gets the rest and is shortened in a narrow window
-                 (it used to be laid out first and cut the last tabs off). -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="1" Text="{Binding SourceText}" ToolTip="{Binding SourceText}" Style="{StaticResource Dim}" FontSize="12"
-                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
-                <Border Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" GroupName="ships" Content="Ship Database"
-                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Database}" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="ships" Content="Armour Viewer"
-                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Armour}" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="ships" Content="Ship Statistics"
-                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Statistics}" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="ships" Content="Ship Comparison"
-                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Comparison}" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="ships" Content="Equipment &amp; Upgrades"
-                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Equipment}" />
+        <!-- Head: one line a page. The note behind the name takes the room that is left and asks for none. -->
+        <Grid MinHeight="32">
+            <!-- Ship database -->
+            <DockPanel LastChildFill="True" Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=List}">
+                <TextBlock DockPanel.Dock="Left" Text="Ship database" Style="{StaticResource H1}" VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,10,0"
+                               Visibility="{Binding SelectedCount, Converter={x:Static views:NonZeroToVisible.Instance}}">
+                        <Run Text="{Binding SelectedCount, Mode=OneWay}" /> selected
+                    </TextBlock>
+                    <Button Content="Clear" Command="{Binding ClearSelectionCommand}" Margin="0,0,6,0" ToolTip="Takes the ticks off all ships"
+                            Visibility="{Binding SelectedCount, Converter={x:Static views:NonZeroToVisible.Instance}}" />
+                    <Button Content="Compare ships" Style="{StaticResource AccentButton}" Command="{Binding CompareSelectedCommand}"
+                            ToolTip="Puts the ticked ships side by side (two to four)" />
+                </StackPanel>
+                <Canvas x:Name="ListNoteHost" Height="18" Margin="14,3,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                    <TextBlock Text="{Binding ListNote}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Width="{Binding ActualWidth, ElementName=ListNoteHost}" />
+                </Canvas>
+            </DockPanel>
+
+            <!-- An open ship -->
+            <views:FitOrFallback Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Ship}">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding BackToListCommand}" VerticalAlignment="Center" Margin="-4,0,4,0"
+                            ToolTip="Back to the ship database" AutomationProperties.Name="Back to the ship database">
+                        <Path Data="{StaticResource IconBack}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" />
+                    </Button>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Current.DisplayName}" Style="{StaticResource H1}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ContentControl Template="{StaticResource ConfigChoice}" Focusable="False" />
+                        <Button Content="Add to comparison" Command="{Binding AddCurrentToComparisonCommand}" Margin="8,0,0,0"
+                                ToolTip="Puts this ship beside the others in Ship comparison (four at most)" />
+                        <Button Content="Armour viewer" Command="{Binding ShowArmourCommand}" Margin="6,0,0,0" ToolTip="The armour model of this ship on a page of its own" />
                     </StackPanel>
-                </Border>
-            </Grid>
-        </Border>
+                    <!-- The chips are shown where there is room for all of them, and take none from the buttons. -->
+                    <Canvas x:Name="ChipHost" Height="24" VerticalAlignment="Center" ClipToBounds="True" Margin="0,0,10,0">
+                        <views:FitOrFallback Width="{Binding ActualWidth, ElementName=ChipHost}" Height="24">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Style="{StaticResource HeadChip}"><TextBlock Text="{Binding TierChip}" Style="{StaticResource ChipText}" /></Border>
+                                <Border Style="{StaticResource HeadChip}">
+                                    <TextBlock Text="{Binding ClassChip}" Style="{StaticResource ChipText}"
+                                               Foreground="{Binding CurrentClass, Converter={StaticResource ClassBrush}}" />
+                                </Border>
+                                <Border Style="{StaticResource HeadChip}"><TextBlock Text="{Binding Current.NationName}" Style="{StaticResource ChipText}" /></Border>
+                                <Border Style="{StaticResource HeadChip}"><TextBlock Text="{Binding Current.Availability}" Style="{StaticResource ChipText}" /></Border>
+                                <TextBlock Text="{Binding CommissionedText}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Style="{StaticResource HeadChip}"><TextBlock Text="{Binding TierChip}" Style="{StaticResource ChipText}" /></Border>
+                                <Border Style="{StaticResource HeadChip}">
+                                    <TextBlock Text="{Binding ClassChip}" Style="{StaticResource ChipText}"
+                                               Foreground="{Binding CurrentClass, Converter={StaticResource ClassBrush}}" />
+                                </Border>
+                            </StackPanel>
+                        </views:FitOrFallback>
+                    </Canvas>
+                </DockPanel>
+
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding BackToListCommand}" VerticalAlignment="Center" Margin="-4,0,4,0"
+                            ToolTip="Back to the ship database" AutomationProperties.Name="Back to the ship database">
+                        <Path Data="{StaticResource IconBack}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" />
+                    </Button>
+                    <Button DockPanel.Dock="Right" Content="More" Click="OnMoreClick" VerticalAlignment="Center" Margin="8,0,0,0"
+                            ToolTip="Stock or fully upgraded, add to the comparison, armour viewer">
+                        <Button.ContextMenu>
+                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                <MenuItem Header="Stock" IsCheckable="True" IsChecked="{Binding UseTop, Converter={x:Static views:InvertBool.Instance}}" />
+                                <MenuItem Header="Fully upgraded" IsCheckable="True" IsChecked="{Binding UseTop}" />
+                                <Separator />
+                                <MenuItem Header="Add to comparison" Command="{Binding AddCurrentToComparisonCommand}" />
+                                <MenuItem Header="Armour viewer" Command="{Binding ShowArmourCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <TextBlock Text="{Binding Current.DisplayName}" Style="{StaticResource H1}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </views:FitOrFallback>
+
+            <!-- Armour viewer, Equipment & upgrades: the ship is chosen here -->
+            <DockPanel LastChildFill="True" Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Picker}">
+                <TextBlock DockPanel.Dock="Left" Text="{Binding SectionTitle}" Style="{StaticResource H1}" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Open ship profile" Command="{Binding ShowProfileSectionCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding HasCurrent, Converter={StaticResource BoolVis}}" />
+                <Popup IsOpen="{Binding HasPickSuggestions, Mode=OneWay}" PlacementTarget="{Binding ElementName=PickBox}" Placement="Bottom" StaysOpen="True"
+                       AllowsTransparency="True">
+                    <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                            MinWidth="{Binding ActualWidth, ElementName=PickBox}" Margin="0,2,0,0">
+                        <ItemsControl ItemsSource="{Binding PickSuggestions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button HorizontalContentAlignment="Stretch" BorderThickness="0" Background="Transparent" Padding="10,5" Focusable="False"
+                                            Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Dim}" FontSize="11.5" Margin="16,0,0,0" VerticalAlignment="Center">
+                                                <Run Text="{Binding NationName, Mode=OneWay}" /> · <Run Text="{Binding Availability, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding DisplayName}" />
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Popup>
+                <TextBox x:Name="PickBox" DockPanel.Dock="Right" Style="{StaticResource FilterBox}" Tag="{Binding PickHint}" Width="230" VerticalAlignment="Center"
+                         Text="{Binding PickText, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnPickKey" LostKeyboardFocus="OnPickLostFocus"
+                         AutomationProperties.Name="Ship on this page"
+                         ToolTip="The ship on this page. Type a name (two letters at least) to show another one; Enter takes the first match." />
+                <Canvas x:Name="PickNoteHost" Height="18" Margin="14,3,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                    <TextBlock Text="{Binding HeadNote}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" ToolTip="{Binding HeadNote}"
+                               Width="{Binding ActualWidth, ElementName=PickNoteHost}" />
+                </Canvas>
+            </DockPanel>
+
+            <!-- Ship comparison -->
+            <DockPanel LastChildFill="True" Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Comparison}">
+                <TextBlock DockPanel.Dock="Left" Text="Ship comparison" Style="{StaticResource H1}" VerticalAlignment="Center" />
+                <ContentControl DockPanel.Dock="Right" Template="{StaticResource ConfigChoice}" Focusable="False" />
+                <Canvas x:Name="CompareNoteHost" Height="18" Margin="14,3,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                    <TextBlock Text="{Binding ComparisonTitle}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
+                               Width="{Binding ActualWidth, ElementName=CompareNoteHost}" />
+                </Canvas>
+            </DockPanel>
+
+            <!-- Your ships -->
+            <DockPanel LastChildFill="True" Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Statistics}">
+                <TextBlock DockPanel.Dock="Left" Text="Your ships" Style="{StaticResource H1}" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Reload" Command="{Binding ReloadStatsCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                        ToolTip="Fetch your results again, ignoring the cache" />
+                <TextBox DockPanel.Dock="Right" Style="{StaticResource FilterBox}" Tag="Find ship" Width="160" VerticalAlignment="Center"
+                         Text="{Binding OwnFind, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Find one of your ships" />
+                <Canvas x:Name="OwnNoteHost" Height="18" Margin="14,3,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                    <TextBlock Text="{Binding StatsTitle}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatsTitle}"
+                               Width="{Binding ActualWidth, ElementName=OwnNoteHost}" />
+                </Canvas>
+            </DockPanel>
+        </Grid>
+
+        <!-- Tabs: the pages of Ship Intelligence, or the tabs of the open ship; beside them where the data comes from -->
+        <Grid Grid.Row="1" Margin="0,4,0,0">
+            <Border VerticalAlignment="Bottom" Height="1" Background="{DynamicResource Border}" />
+            <views:FitOrFallback Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Ship}">
+                <DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SourceText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="16,0,0,4" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <RadioButton GroupName="shipTab" Style="{StaticResource Tab}" Content="Overview"
+                                     IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Overview}" />
+                        <RadioButton GroupName="shipTab" Style="{StaticResource Tab}" Content="Armament"
+                                     IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Armament}" />
+                        <RadioButton GroupName="shipTab" Style="{StaticResource Tab}" Content="Armour"
+                                     IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Armour}" />
+                        <RadioButton GroupName="shipTab" Style="{StaticResource Tab}" Content="Equipment &amp; upgrades"
+                                     IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Equipment}" />
+                        <RadioButton GroupName="shipTab" Style="{StaticResource Tab}" Content="Player performance"
+                                     IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Performance}" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <RadioButton GroupName="shipTabShort" Style="{StaticResource Tab}" Content="Overview"
+                                 IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Overview}" />
+                    <RadioButton GroupName="shipTabShort" Style="{StaticResource Tab}" Content="Armament"
+                                 IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Armament}" />
+                    <RadioButton GroupName="shipTabShort" Style="{StaticResource Tab}" Content="Armour"
+                                 IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Armour}" />
+                    <RadioButton GroupName="shipTabShort" Style="{StaticResource Tab}" Content="Equipment" ToolTip="Equipment &amp; upgrades"
+                                 IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Equipment}" />
+                    <RadioButton GroupName="shipTabShort" Style="{StaticResource Tab}" Content="Performance" ToolTip="Player performance"
+                                 IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Performance}" />
+                </StackPanel>
+            </views:FitOrFallback>
+            <views:FitOrFallback Visibility="{Binding ShowSectionTabs, Converter={StaticResource BoolVis}}">
+                <DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SourceText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="16,0,0,4" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <RadioButton GroupName="shipSection" Style="{StaticResource Tab}" Content="Ship database"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Database}" />
+                        <RadioButton GroupName="shipSection" Style="{StaticResource Tab}" Content="Armour viewer"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Armour}" />
+                        <RadioButton GroupName="shipSection" Style="{StaticResource Tab}" Content="Ship comparison"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Comparison}" />
+                        <RadioButton GroupName="shipSection" Style="{StaticResource Tab}" Content="Equipment &amp; upgrades"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Equipment}" />
+                        <RadioButton GroupName="shipSection" Style="{StaticResource Tab}" Content="Your ships" ToolTip="Your own results in every ship you have played"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Statistics}" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <RadioButton GroupName="shipSectionShort" Style="{StaticResource Tab}" Content="Database" ToolTip="Ship database"
+                                 IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Database}" />
+                    <RadioButton GroupName="shipSectionShort" Style="{StaticResource Tab}" Content="Armour" ToolTip="Armour viewer"
+                                 IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Armour}" />
+                    <RadioButton GroupName="shipSectionShort" Style="{StaticResource Tab}" Content="Comparison" ToolTip="Ship comparison"
+                                 IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Comparison}" />
+                    <RadioButton GroupName="shipSectionShort" Style="{StaticResource Tab}" Content="Equipment" ToolTip="Equipment &amp; upgrades"
+                                 IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Equipment}" />
+                    <RadioButton GroupName="shipSectionShort" Style="{StaticResource Tab}" Content="Your ships"
+                                 IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Statistics}" />
+                </StackPanel>
+            </views:FitOrFallback>
+        </Grid>
 
         <!-- After a game update -->
-        <Border Grid.Row="1" Margin="22,12,22,0" Padding="12,8" CornerRadius="{DynamicResource RadiusCard}" Background="{DynamicResource NoticeBg}"
+        <Border Grid.Row="2" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource NoticeBg}"
                 BorderBrush="{DynamicResource Accent}" BorderThickness="1" Visibility="{Binding Banner, Converter={StaticResource NullVis}}">
             <TextBlock Text="{Binding Banner}" TextWrapping="Wrap" />
         </Border>
 
-        <!-- States (design 6) -->
-        <Grid Grid.Row="2" Margin="22,18">
+        <!-- No ship data yet: reading, no game, or the reading failed -->
+        <Grid Grid.Row="3" Margin="0,18,0,0">
             <Grid.Style>
                 <Style TargetType="Grid">
                     <Setter Property="Visibility" Value="Visible" />
@@ -60,8 +249,7 @@
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
-            <!-- Reading -->
-            <Border Width="560" VerticalAlignment="Top" Padding="28">
+            <Border MaxWidth="560" VerticalAlignment="Top" Padding="28">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -76,7 +264,7 @@
                     <TextBlock Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,6,0,12" TextAlignment="Center" TextWrapping="Wrap">
                         <Run Text="{Binding ProgressText, Mode=OneWay}" />. This takes a few seconds and happens once per game update.
                     </TextBlock>
-                    <Grid Width="300" Height="4">
+                    <Grid MaxWidth="300" Height="4">
                         <Border Background="{DynamicResource Border2}" CornerRadius="2" />
                         <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Maximum="1" Background="Transparent" BorderThickness="0"
                                      AutomationProperties.Name="Reading ship data from the game client"
@@ -84,8 +272,7 @@
                     </Grid>
                 </StackPanel>
             </Border>
-            <!-- No game -->
-            <Border Width="560" VerticalAlignment="Top" Padding="28">
+            <Border MaxWidth="560" VerticalAlignment="Top" Padding="28">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -107,8 +294,7 @@
                             HorizontalAlignment="Center" Margin="0,14,0,0" />
                 </StackPanel>
             </Border>
-            <!-- Failed -->
-            <Border Width="560" VerticalAlignment="Top" Padding="28">
+            <Border MaxWidth="560" VerticalAlignment="Top" Padding="28">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -127,17 +313,19 @@
             </Border>
         </Grid>
 
-        <!-- Sections -->
-        <Grid Grid.Row="2" Visibility="{Binding StateKind, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Ready}">
-            <views:ShipDatabaseView Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Database}" />
-            <views:ShipArmourView Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Armour}" />
-            <views:ShipStatisticsView Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Statistics}" />
-            <views:ShipComparisonView Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Comparison}" />
-            <views:ShipEquipmentView Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Equipment}" />
+        <!-- The pages -->
+        <Grid Grid.Row="3" Margin="0,8,0,0" Visibility="{Binding StateKind, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Ready}">
+            <!-- The armour and the equipment of a ship are one view each: a page of their own, and a tab of an open ship. -->
+            <views:ShipDatabaseView Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=List}" />
+            <views:ShipProfileView Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Profile}" />
+            <views:ShipArmourView Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Armour}" />
+            <views:ShipStatisticsView Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Statistics}" />
+            <views:ShipComparisonView Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Comparison}" />
+            <views:ShipEquipmentView Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Equipment}" />
 
             <!-- Test ship: covers the profile, armour and equipment (the comparison does not accept test ships) -->
             <Border Background="{DynamicResource Bg}" Visibility="{Binding ShowTestShipNotice, Converter={StaticResource BoolVis}}">
-                <Border Width="580" VerticalAlignment="Top" Margin="0,40,0,0" Padding="28" Style="{StaticResource Card}">
+                <Border MaxWidth="580" VerticalAlignment="Top" Margin="0,30,0,0" Padding="28" Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="TEST SHIP" Foreground="{DynamicResource StatusAmber}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
                         <TextBlock Text="{Binding Current.DisplayName}" Style="{StaticResource H1}" HorizontalAlignment="Center" Margin="0,4,0,10" />

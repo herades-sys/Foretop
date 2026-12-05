@@ -1,176 +1,482 @@
 <UserControl x:Class="Foretop.App.Views.ShipProfileView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="clr-namespace:Foretop.App.Views">
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             xmlns:charts="clr-namespace:Foretop.App.Charts"
+             xmlns:vm="clr-namespace:Foretop.App.ViewModels">
+    <!-- An open ship: the Overview, Armament and Player performance tabs. The page's head (name, chips, Stock / Fully
+         upgraded) and the tabs themselves belong to ShipIntelligenceView, and so do the Armour and Equipment tabs: they
+         are the views of those pages. Nothing here scrolls: lists turn pages, cards turn pages of whole blocks
+         (FitDeck) and columns step out in a narrow window (FitRow). -->
     <UserControl.Resources>
-        <!-- Label / value rows with an optional origin tag. -->
-        <DataTemplate x:Key="FactRowTemplate">
-            <DockPanel Margin="0,4">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Border Style="{StaticResource Tag}" Margin="0,0,8,0" Visibility="{Binding Tag, Converter={StaticResource NullVis}}">
-                        <TextBlock Text="{Binding Tag}" FontSize="10" Foreground="{DynamicResource StatusAmber}" />
-                    </Border>
-                    <TextBlock Text="{Binding Value}" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" TextAlignment="Right" />
-                </StackPanel>
-                <TextBlock Text="{Binding Label}" Style="{StaticResource Dim}" />
-            </DockPanel>
-        </DataTemplate>
-        <DataTemplate x:Key="KeyFigure">
-            <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="14,10" Margin="0,0,10,0">
+        <!-- The averages of all players in the ship, on the overview and on the results tab. -->
+        <DataTemplate x:Key="ServerResults">
+            <Border Style="{StaticResource Card}" Padding="14,8,14,10">
                 <StackPanel>
-                    <TextBlock Text="{Binding Label}" Style="{StaticResource Dim}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
-                    <!-- Six cards share the width: a long value ("9 × 460 mm") is drawn smaller in a narrow window, not cut. -->
-                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,4,0,0">
-                        <TextBlock Text="{Binding Value}" FontSize="21" FontWeight="SemiBold" />
-                    </Viewbox>
+                    <DockPanel Height="26">
+                        <TextBlock DockPanel.Dock="Right" Text="Random battles" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <TextBlock Text="SERVER-WIDE PERFORMANCE" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding ServerTiles}" ItemTemplate="{StaticResource StatTile}" Margin="0,2,-8,0" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding ServerNote}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- The user's own results in the ship. -->
+        <DataTemplate x:Key="OwnResults">
+            <Border Style="{StaticResource Card}" Padding="14,8,14,10">
+                <StackPanel>
+                    <DockPanel Height="26">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding OwnTitle}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <TextBlock Text="YOUR RESULTS IN THIS SHIP" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding OwnTiles}" ItemTemplate="{StaticResource StatTile}" Margin="0,2,-8,0" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding OwnNote}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Content="Open your battles in this ship" Style="{StaticResource LinkButton}" Command="{Binding OpenBattlesCommand}"
+                                ToolTip="Battle History, with this ship's name in its find box" />
+                        <Button Content="All your ships" Style="{StaticResource LinkButton}" Command="{Binding ShowOwnShipsCommand}" Margin="14,0,0,0"
+                                ToolTip="Your results in every ship of your account" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </DataTemplate>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="22,14,22,22">
-            <Button Content="‹  All ships" Style="{StaticResource ListRowButton}" HorizontalAlignment="Left" Command="{Binding BackToListCommand}"
-                    Foreground="{DynamicResource TextDim}" Margin="-8,0,0,8" />
-
-            <!-- Header -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="300" Height="176" CornerRadius="{DynamicResource RadiusCard}" Background="{DynamicResource Input}" Margin="0,0,20,0">
-                        <Grid>
-                            <Image Source="{Binding Preview}" Stretch="Uniform" Margin="6" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <TextBlock Text="No artwork in the game files" Style="{StaticResource Dim}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Visibility="{Binding Preview, Converter={StaticResource InvNullVis}}" />
-                        </Grid>
-                    </Border>
-                    <StackPanel>
-                        <TextBlock Text="{Binding ShipTags}" Style="{StaticResource Dim}" FontSize="12" />
-                        <TextBlock Text="{Binding Current.DisplayName}" FontSize="28" FontWeight="SemiBold" Margin="0,4,0,6" />
-                        <TextBlock Text="{Binding Current.Description}" Style="{StaticResource Dim}" TextWrapping="Wrap" MaxHeight="60" TextTrimming="WordEllipsis"
-                                   ToolTip="{Binding Current.Description}" MaxWidth="820" HorizontalAlignment="Left" />
-                        <WrapPanel Margin="0,14,0,-6">
-                            <Border Style="{StaticResource SegmentedHost}" Margin="0,0,10,6">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="config" Content="Stock"
-                                                 IsChecked="{Binding UseTop, Converter={x:Static views:InvertBool.Instance}}" />
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="config" Content="Fully upgraded" IsChecked="{Binding UseTop}" />
+    <Grid>
+        <!-- ============================================================ Overview -->
+        <Grid Visibility="{Binding Tab, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Overview}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource Card}" Padding="0">
+                <ItemsControl ItemsSource="{Binding Tiles}" AlternationCount="100" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><views:FitRow MinItemWidth="130" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="views:FitRow.StepOut" Value="{Binding StepOut}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="tile" Style="{StaticResource Tile}" ToolTip="{Binding Tip}" Background="Transparent">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Label}" Style="{StaticResource SectionLabel}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Value}" Style="{StaticResource TileValue}" Typography.NumeralAlignment="Tabular" />
+                                    <TextBlock Text="{Binding Sub}" Style="{StaticResource TileDetail}" />
                                 </StackPanel>
                             </Border>
-                            <Button Content="+ Add to comparison" Command="{Binding AddCurrentToComparisonCommand}" Margin="0,0,6,6" />
-                            <Button Content="Equipment &amp; upgrades" Command="{Binding ShowEquipmentCommand}" Margin="0,0,6,6" />
-                            <Button Content="Armour" Command="{Binding ShowArmourCommand}" Margin="0,0,0,6" />
-                        </WrapPanel>
-                    </StackPanel>
-                </DockPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="0">
+                                    <Setter TargetName="tile" Property="BorderThickness" Value="0" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Border>
 
-            <!-- Key figures -->
-            <ItemsControl ItemsSource="{Binding KeyFigures}" ItemTemplate="{StaticResource KeyFigure}" Margin="0,0,0,14">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
+            <views:FitRow Grid.Row="1" Margin="0,10,-10,0" MinItemWidth="270">
+                <!-- The ship: its picture and what the game says about it -->
+                <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,10,0" views:FitRow.StepOut="2">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource Input}">
+                            <Grid>
+                                <Image Source="{Binding Preview}" Stretch="Uniform" Margin="8" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="No artwork in the game files" Style="{StaticResource Dim}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding Preview, Converter={StaticResource InvNullVis}}" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                            <TextBlock Text="{Binding CommissionedText}" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Current.Description}" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" MaxHeight="82"
+                                       TextTrimming="WordEllipsis" ToolTip="{Binding Current.Description}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
+                <!-- Characteristics, main armament and "more": one list, a page at a time -->
+                <Border Style="{StaticResource Card}" Padding="14,8,14,10" Margin="0,0,10,0" views:FitRow.Weight="1.15">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="26">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding FactPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False"
+                                            Visibility="{Binding FactPages.HasPages, Converter={StaticResource BoolVis}}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding FactPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                       Margin="8,0,8,0" Visibility="{Binding FactPages.HasPages, Converter={StaticResource BoolVis}}" />
+                            <TextBlock Text="CHARACTERISTICS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding ConfigText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip="The figures are for this configuration; Stock / Fully upgraded in the head changes it." />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding FactPages.Rows}" ItemTemplate="{StaticResource FactLine}" Focusable="False"
+                                      views:LineFit.Height="24" views:LineFit.Capacity="{Binding FactPages.PageSize, Mode=OneWayToSource}" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Results in the ship: all players, and the user's own (in full on the Player performance tab) -->
+                <views:FitStack Margin="0,0,10,0" views:FitRow.StepOut="1">
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ServerResults}" Focusable="False" Margin="0,0,0,10" />
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource OwnResults}" Focusable="False" />
+                </views:FitStack>
+            </views:FitRow>
+        </Grid>
+
+        <!-- ============================================================ Armament -->
+        <Grid Visibility="{Binding Tab, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Armament}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <!-- Shown by the code-behind where the window is too narrow for the three columns -->
+            <Border x:Name="ArmamentChoice" Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton GroupName="armamentPart" Style="{StaticResource Segment}" Content="Main battery" ToolTip="Firing arcs, figures and turret armour"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Guns}" />
+                    <RadioButton GroupName="armamentPart" Style="{StaticResource Segment}" Content="Shells" ToolTip="The shells and their penetration by range"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Shells}" />
+                    <RadioButton GroupName="armamentPart" Style="{StaticResource Segment}" Content="Secondaries &amp; AA" ToolTip="Torpedoes, secondary battery and anti-aircraft guns"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Defences}" />
+                </StackPanel>
+            </Border>
+
+            <views:FitRow x:Name="ArmamentRow" Grid.Row="1" Margin="0,0,-10,0" MinItemWidth="300">
+                <!-- Main battery: where the turrets stand and bear, the figures, the turret armour -->
+                <Border Padding="14,8,14,10" Margin="0,0,10,0">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Setter Property="views:FitRow.StepOut" Value="1" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ArmamentPart.Guns}">
+                                    <Setter Property="views:FitRow.StepOut" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="30">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding ElementName=GunDeck}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False"
+                                            Margin="8,0,0,0" Visibility="{Binding HasPages, ElementName=GunDeck, Converter={StaticResource BoolVis}}" />
+                            <TextBlock Text="MAIN BATTERY" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding GunTitle}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                       Margin="10,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding GunTitle}" />
+                        </DockPanel>
+                        <views:FitDeck x:Name="GunDeck">
+                            <Grid views:FitDeck.Fill="True" MinHeight="130">
+                                <Grid Visibility="{Binding HasArcs, Converter={StaticResource BoolVis}}">
+                                    <views:FiringArcs Mounts="{Binding ArcMounts}" Hull="{Binding HullBox}" MountName="{Binding ArcMountName}" />
+                                    <Border Style="{StaticResource SegmentedHost}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            Visibility="{Binding CanChooseArcs, Converter={StaticResource BoolVis}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton GroupName="arcsOf" Style="{StaticResource Segment}" Content="Guns" ToolTip="The firing arcs of the main battery"
+                                                         IsChecked="{Binding ArcsOfTorpedoes, Converter={x:Static views:InvertBool.Instance}}" />
+                                            <RadioButton GroupName="arcsOf" Style="{StaticResource Segment}" Content="Torpedoes" ToolTip="The firing arcs of the torpedo launchers"
+                                                         IsChecked="{Binding ArcsOfTorpedoes}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                                <TextBlock Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="12,0"
+                                           Text="No drawing of the firing arcs: the game files give no places for the mounts of this ship."
+                                           Visibility="{Binding HasArcs, Converter={StaticResource InvBoolVis}}" />
+                            </Grid>
+                            <Grid>
+                                <ItemsControl ItemsSource="{Binding MainFacts}" ItemTemplate="{StaticResource FactLine}" Focusable="False"
+                                              Visibility="{Binding HasMainBattery, Converter={StaticResource BoolVis}}" />
+                                <TextBlock Text="This ship has no main battery guns." Style="{StaticResource Dim}" Margin="0,4"
+                                           Visibility="{Binding HasMainBattery, Converter={StaticResource InvBoolVis}}" />
+                            </Grid>
+                            <Grid>
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding HasTurretArmour, Converter={StaticResource BoolVis}}">
+                                    <TextBlock Text="TURRET ARMOUR" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding TurretChips}" Focusable="False" Margin="0,0,-6,-6">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource Input}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                                                        CornerRadius="{DynamicResource RadiusSmall}" Padding="8,3,9,3" Margin="0,0,6,6"
+                                                        ToolTip="Thickness in mm; the colour is the one the armour viewer gives this thickness.">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Rectangle Width="8" Height="8" RadiusX="2" RadiusY="2" Fill="{Binding Swatch}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                                        <TextBlock Text="{Binding Label}" FontSize="12" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Thickness}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="7,0,0,0"
+                                                                   Typography.NumeralAlignment="Tabular" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+                        </views:FitDeck>
+                    </DockPanel>
+                </Border>
+
+                <!-- Shells: the figures of one, and how much armour it goes through by range -->
+                <Border Padding="14,8,14,10" Margin="0,0,10,0" views:FitRow.Weight="1.1">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Setter Property="views:FitRow.StepOut" Value="2" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ArmamentPart.Shells}">
+                                    <Setter Property="views:FitRow.StepOut" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="30">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding ElementName=ShellDeck}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False"
+                                            Margin="8,0,0,0" Visibility="{Binding HasPages, ElementName=ShellDeck, Converter={StaticResource BoolVis}}" />
+                            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedHost}" VerticalAlignment="Center"
+                                    Visibility="{Binding HasMainBattery, Converter={StaticResource BoolVis}}">
+                                <ItemsControl ItemsSource="{Binding Shells}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="shellKind" Content="{Binding Kind}" ToolTip="{Binding Name}"
+                                                         Command="{Binding DataContext.ShowShellCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                         CommandParameter="{Binding}">
+                                                <RadioButton.IsChecked>
+                                                    <MultiBinding Converter="{x:Static views:AllEqual.Instance}" Mode="OneWay">
+                                                        <Binding />
+                                                        <Binding Path="DataContext.Shell" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                    </MultiBinding>
+                                                </RadioButton.IsChecked>
+                                            </RadioButton>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                            <TextBlock Text="SHELLS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Grid>
+                            <TextBlock Text="This ship has no main battery guns, so it fires no shells of its own." Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,4"
+                                       Visibility="{Binding HasMainBattery, Converter={StaticResource InvBoolVis}}" />
+                            <views:FitDeck x:Name="ShellDeck" Visibility="{Binding HasMainBattery, Converter={StaticResource BoolVis}}">
+                                <StackPanel>
+                                    <DockPanel Height="26">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Shell.Headline}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                   Typography.NumeralAlignment="Tabular" />
+                                        <Border Style="{StaticResource Tag}" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Shell.Kind}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Shell.Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Shell.Name}" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding Shell.Rows}" ItemTemplate="{StaticResource FactLine}" Focusable="False" Margin="0,0,-16,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Margin" Value="0,0,16,0" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding TheoryNote}" Style="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding TheoryNote}" Margin="0,3,0,0" />
+                                </StackPanel>
+                                <Grid views:FitDeck.Fill="True">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" MinHeight="110" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Height="30">
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Tag}" VerticalAlignment="Bottom" Margin="0,0,0,3"
+                                                ToolTip="Not read from the game: worked out from the shell's data with a ballistic model, for vertical armour hit at the angle of fall."
+                                                Visibility="{Binding HasCurve, Converter={StaticResource BoolVis}}">
+                                            <TextBlock Text="calculated" FontSize="10" Foreground="{DynamicResource TextDim}" />
+                                        </Border>
+                                        <TextBlock Text="PENETRATION BY RANGE" Style="{StaticResource SectionLabel}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                                    </DockPanel>
+                                    <charts:LineChart Grid.Row="1" Series="{Binding Curve}" Reference="{Binding CurveReference}" ReferenceText="{Binding CurveReferenceText}"
+                                                      XTicks="6" Format="N0" Visibility="{Binding HasCurve, Converter={StaticResource BoolVis}}" />
+                                    <TextBlock Grid.Row="1" Text="{Binding CurveNote}" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" Margin="12,0" Visibility="{Binding HasCurve, Converter={StaticResource InvBoolVis}}" />
+                                </Grid>
+                                <Grid>
+                                    <StackPanel Margin="0,6,0,0" Visibility="{Binding HasCurve, Converter={StaticResource BoolVis}}">
+                                        <Grid Height="22">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="1.3*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.ColumnSpan="3" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" />
+                                            <TextBlock Text="RANGE" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="BELT PEN." Style="{StaticResource SectionLabel}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                       ToolTip="Vertical armour the shell goes through at this range, hit at its angle of fall" />
+                                            <TextBlock Grid.Column="2" Text="FLIGHT · FALL" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                       ToolTip="Time of flight, and the angle at which the shell comes down" />
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding Shell.Penetration}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Height="21">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="1.3*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.ColumnSpan="3" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Opacity="0.55" />
+                                                        <TextBlock Text="{Binding Range}" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Belt}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                                   Typography.NumeralAlignment="Tabular" />
+                                                        <TextBlock Grid.Column="2" Style="{StaticResource Dim}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                                   Typography.NumeralAlignment="Tabular">
+                                                            <Run Text="{Binding Time, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Angle, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Grid>
+                            </views:FitDeck>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+
+                <!-- Torpedoes, secondary battery, anti-aircraft guns and what to know about the guns -->
+                <Grid Margin="0,0,10,0">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="views:FitRow.StepOut" Value="3" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ArmamentPart.Defences}">
+                                    <Setter Property="views:FitRow.StepOut" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <views:FitDeck x:Name="DefenceDeck">
+                        <Grid>
+                            <Border Style="{StaticResource Card}" Padding="14,8,14,10" Margin="0,0,0,10" Visibility="{Binding HasTorpedoes, Converter={StaticResource BoolVis}}">
+                                <StackPanel>
+                                    <DockPanel Height="26">
+                                        <TextBlock Text="TORPEDOES" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding TorpedoFacts}" ItemTemplate="{StaticResource FactLine}" Focusable="False" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Border Style="{StaticResource Card}" Padding="14,8,14,10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel Height="26">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SecondaryTitle}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                               ToolTip="The range of the secondary battery" />
+                                    <TextBlock Text="SECONDARY BATTERY" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding SecondaryFacts}" ItemTemplate="{StaticResource FactLine}" Focusable="False" />
+                                <TextBlock Text="This ship has no secondary battery." Style="{StaticResource Dim}" Margin="0,4"
+                                           Visibility="{Binding HasSecondaries, Converter={StaticResource InvBoolVis}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Padding="14,8,14,10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel Height="26">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding AaTitle}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                               ToolTip="The range of the anti-aircraft guns" />
+                                    <TextBlock Text="ANTI-AIRCRAFT" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding AaLines}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Height="24" Background="Transparent" ToolTip="{Binding Tip}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" MinWidth="108" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock VerticalAlignment="Center">
+                                                    <Run Text="{Binding Label, Mode=OneWay}" Foreground="{DynamicResource TextDim}" /><Run Text=" " /><Run
+                                                        Text="{Binding Reach, Mode=OneWay}" Foreground="{DynamicResource TextFaint}" />
+                                                </TextBlock>
+                                                <Border Grid.Column="1" Height="4" CornerRadius="2" Background="{DynamicResource Input}" VerticalAlignment="Center" Margin="6,0,12,0"
+                                                        Width="90" HorizontalAlignment="Left">
+                                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource Accent}" HorizontalAlignment="Left"
+                                                            Width="{Binding BarScale, Converter={x:Static views:RatioToWidth.Instance}, ConverterParameter=90}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="2" Text="{Binding Figures}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding AaFacts}" ItemTemplate="{StaticResource FactLine}" Focusable="False" />
+                                <TextBlock Text="This ship has no anti-aircraft guns." Style="{StaticResource Dim}" Margin="0,4"
+                                           Visibility="{Binding HasAntiAir, Converter={StaticResource InvBoolVis}}" />
+                            </StackPanel>
+                        </Border>
+                        <Grid views:FitDeck.Fill="True">
+                            <Border Style="{StaticResource Card}" Padding="14,8,14,10" Visibility="{Binding HasGunNotes, Converter={StaticResource BoolVis}}">
+                                <StackPanel>
+                                    <DockPanel Height="26">
+                                        <TextBlock Text="GOOD TO KNOW ABOUT THE GUNS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding GunNotes}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,0,7" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </views:FitDeck>
+                    <DockPanel Grid.Row="1" Height="26" Visibility="{Binding HasPages, ElementName=DefenceDeck, Converter={StaticResource BoolVis}}">
+                        <ContentControl DockPanel.Dock="Right" Content="{Binding ElementName=DefenceDeck}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                        <TextBlock Text="{Binding PageText, ElementName=DefenceDeck}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                   HorizontalAlignment="Right" Margin="0,0,8,0" />
+                    </DockPanel>
+                </Grid>
+            </views:FitRow>
+        </Grid>
+
+        <!-- ============================================================ Player performance -->
+        <views:FitOrFallback Visibility="{Binding Tab, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Performance}">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="14" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" MinWidth="330" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" MinWidth="330" />
                 </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <TextBlock Text="{Binding General.Title}" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                            <ItemsControl ItemsSource="{Binding General.Rows}" ItemTemplate="{StaticResource FactRowTemplate}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <TextBlock Text="Turret armour" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                            <ItemsControl ItemsSource="{Binding TurretArmour}" ItemTemplate="{StaticResource FactRowTemplate}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                        <StackPanel>
-                            <TextBlock Text="More" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                            <ItemsControl ItemsSource="{Binding Summary}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,5">
-                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding Value}" Style="{StaticResource Dim}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <StackPanel Grid.Column="2">
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,14" Visibility="{Binding MainArmament, Converter={StaticResource NullVis}}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding MainArmament.Title}" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                            <ItemsControl ItemsSource="{Binding MainArmament.Rows}" ItemTemplate="{StaticResource FactRowTemplate}" />
-                            <TextBlock Text="{Binding MainArmament.Note}" Style="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-                    <ItemsControl ItemsSource="{Binding Shells}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Headline}" FontWeight="SemiBold" />
-                                            <Border Style="{StaticResource Tag}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Kind}" FontSize="11" FontWeight="SemiBold" />
-                                            </Border>
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource H2}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
-                                        </DockPanel>
-                                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource FactRowTemplate}" />
-                                        <StackPanel Margin="0,10,0,0" Visibility="{Binding Penetration.Count, Converter={x:Static views:NonZeroToVisible.Instance}}">
-                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                <TextBlock Text="PENETRATION BY RANGE" Style="{StaticResource SectionLabel}" />
-                                                <Border Style="{StaticResource Tag}" Margin="8,0,0,0">
-                                                    <TextBlock Text="calculated" FontSize="10" Foreground="{DynamicResource StatusAmber}" />
-                                                </Border>
-                                            </StackPanel>
-                                            <Grid Margin="0,2">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="Range" Style="{StaticResource Dim}" FontSize="12" />
-                                                <TextBlock Grid.Column="1" Text="Belt penetration" Style="{StaticResource Dim}" FontSize="12" />
-                                                <TextBlock Grid.Column="2" Text="Flight time" Style="{StaticResource Dim}" FontSize="12" />
-                                                <TextBlock Grid.Column="3" Text="Angle of fall" Style="{StaticResource Dim}" FontSize="12" />
-                                            </Grid>
-                                            <ItemsControl ItemsSource="{Binding Penetration}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Grid Margin="0,2">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition />
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Range}" />
-                                                            <TextBlock Grid.Column="1" Text="{Binding Belt}" FontWeight="SemiBold" />
-                                                            <TextBlock Grid.Column="2" Text="{Binding Time}" />
-                                                            <TextBlock Grid.Column="3" Text="{Binding Angle}" />
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ServerResults}" Focusable="False" VerticalAlignment="Top" />
+                <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource OwnResults}" Focusable="False" VerticalAlignment="Top" />
             </Grid>
-            <TextBlock Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap">
-                Characteristics, armour and shells are read from the installed game client. "calculated" values come from a ballistic model and
-                "theoretical" ones assume every shell hits and deals full damage. Player results from the Wargaming API are kept apart, under Player Profiles.
-            </TextBlock>
-        </StackPanel>
-    </ScrollViewer>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <views:FitDeck x:Name="ResultDeck">
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ServerResults}" Focusable="False" Margin="0,0,0,10" />
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource OwnResults}" Focusable="False" />
+                </views:FitDeck>
+                <DockPanel Grid.Row="1" Height="26" Visibility="{Binding HasPages, ElementName=ResultDeck, Converter={StaticResource BoolVis}}">
+                    <ContentControl DockPanel.Dock="Right" Content="{Binding ElementName=ResultDeck}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                    <TextBlock Text="{Binding PageText, ElementName=ResultDeck}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" Margin="0,0,8,0" />
+                </DockPanel>
+            </Grid>
+        </views:FitOrFallback>
+    </Grid>
 </UserControl>

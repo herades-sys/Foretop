@@ -10,7 +10,12 @@ public sealed record FactSection(string Title, IReadOnlyList<FactRow> Rows, stri
 
 public sealed record PenetrationRow(string Range, string Belt, string Time, string Angle);
 
-public sealed record ShellCard(string Kind, string Name, string Headline, IReadOnlyList<FactRow> Rows, IReadOnlyList<PenetrationRow> Penetration);
+public sealed record ShellCard(string Kind, string Name, string Headline, IReadOnlyList<FactRow> Rows, IReadOnlyList<PenetrationRow> Penetration)
+{
+    /// <summary>The shell itself and the range of its guns in km, for the penetration curve.</summary>
+    public ShellData? Data { get; init; }
+    public double Range { get; init; }
+}
 
 /// <summary>Formats ship data for display. Missing values come out as "—" text, never as 0.</summary>
 public static class ShipFacts
@@ -82,31 +87,35 @@ public static class ShipFacts
         foreach (var s in m.Shells)
         {
             var dpm = m.Reload > 0 ? s.Damage * salvo * 60 / m.Reload : (double?)null;
+            // Short labels: the lines stand two beside each other in the card of the shell, in this order. The damage
+            // of one shell is the card's headline. Salvo and per minute are theoretical (every shell hits for full
+            // damage) and overmatch is calculated; the card says so in a line of its own.
             var rows = new List<FactRow>
             {
-                new("Maximum damage", N0(s.Damage)),
                 new("Muzzle velocity", s.Velocity.ToString("N0", C) + " m/s"),
+                new("Shell mass", s.Mass.ToString("N0", C) + " kg"),
             };
-            if (s.Type == "HE") rows.Add(new("Chance to start a fire", s.FireChance is double f ? (f * 100).ToString("0.#", C) + "%" : Missing));
+            if (s.Type == "HE") rows.Add(new("Fire chance", s.FireChance is double f ? (f * 100).ToString("0.#", C) + "%" : Missing));
             if (s.Type == "HE") rows.Add(new("HE penetration", Mm(s.HePenetration)));
             if (s.Type == "CS") rows.Add(new("SAP penetration", Mm(s.SapPenetration)));
-            rows.Add(new("Overmatches plates under", Mm(Math.Round(Ballistics.OvermatchThreshold(m.Calibre), 1)), "calculated"));
-            rows.Add(new("Damage per minute", dpm is double dd ? dd.ToString("N0", C) : Missing, "theoretical"));
             if (s.Type != "HE")
             {
-                rows.Add(new("Shell mass", s.Mass.ToString("N0", C) + " kg"));
-                rows.Add(new("Ricochet angles", s.RicochetAt is double r && s.AlwaysRicochetAt is double ar ? $"{r:0}°–{ar:0}°" : Missing));
+                // HE shells do not overmatch and do not ricochet: what they damage is their penetration alone.
+                rows.Add(new("Overmatch", Mm(Math.Round(Ballistics.OvermatchThreshold(m.Calibre), 1))));
+                rows.Add(new("Ricochet", s.RicochetAt is double r && s.AlwaysRicochetAt is double ar ? $"{r:0}°–{ar:0}°" : Missing));
             }
             if (s.Type == "AP")
             {
                 rows.Add(new("Fuse delay", N(s.FuseDelay, "0.0##") + " s"));
-                rows.Add(new("Fuse arming threshold", Mm(s.FuseThreshold)));
+                rows.Add(new("Fuse arms at", Mm(s.FuseThreshold)));
             }
+            rows.Add(new("Salvo", N0(s.Damage * salvo)));
+            rows.Add(new("Per minute", dpm is double dd ? dd.ToString("N0", C) : Missing));
             var pen = s.Type == "AP" && s.Krupp > 0
                 ? Ballistics.Table(s, m.Range).Select(p => new PenetrationRow(Km(Math.Round(p.RangeKm, 1)), Mm(Math.Round(p.BeltPenetration)),
                     Sec(Math.Round(p.FlightTime, 1)), p.FallAngle.ToString("0.0", C) + "°")).ToList()
                 : [];
-            cards.Add(new ShellCard(s.Type == "CS" ? "SAP" : s.Type, s.DisplayName, N0(s.Damage) + " dmg", rows, pen));
+            cards.Add(new ShellCard(s.Type == "CS" ? "SAP" : s.Type, s.DisplayName, N0(s.Damage) + " dmg", rows, pen) { Data = s, Range = m.Range });
         }
         return cards;
     }

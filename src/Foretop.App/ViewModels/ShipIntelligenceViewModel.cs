@@ -26,9 +26,25 @@ public sealed partial class ShipRow(ShipData ship) : ObservableObject
     public ShipData Ship { get; } = ship;
     [ObservableProperty] private bool _isSelected;
 
+    /// <summary>The averages of all players in this ship (the Personal Rating table), once they are loaded.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AvgDamage), nameof(AvgDamageText), nameof(WinRate), nameof(WinRateText), nameof(Frags), nameof(FragsText))]
+    private Core.Stats.ExpectedValues? _expected;
+
+    public double? AvgDamage => Expected?.AvgDamage;
+    public string AvgDamageText => ShipFacts.N0(AvgDamage);
+    public double? WinRate => Expected?.WinRate;
+    public string WinRateText => WinRate is double w ? w.ToString("0.0", CultureInfo.CurrentCulture) + "%" : ShipFacts.Missing;
+    public double? Frags => Expected?.AvgFrags;
+    public string FragsText => Frags?.ToString("0.00", CultureInfo.CurrentCulture) ?? ShipFacts.Missing;
+
     public string Name => Ship.DisplayName;
     public string Nation => Ship.NationName;
     public string Class => Core.Stats.ShipLabels.ClassName(Ship.Species);
+    public Core.Stats.ShipClass ShipClass { get; } = Core.Stats.ShipInfo.ParseClass(ship.Species);
+    public string ClassShort => Core.Stats.ShipLabels.ClassShort(ShipClass);
+    /// <summary>Premium, special and super ships: their name and availability are set off from the tech tree's.</summary>
+    public bool IsSpecial => Ship.Availability is "Premium" or "Special" or "Supership";
     public int Tier => Ship.Tier;
     public string TierText => Core.Stats.ShipLabels.TierMark(Ship.Tier);
     public string Availability => Ship.Availability;
@@ -71,7 +87,13 @@ public sealed class OwnShipRow(Foretop.Core.Stats.ShipPerformance perf, ShipData
     public string TierText => Ship is null ? "?" : Core.Stats.ShipLabels.TierMark(Ship.Tier);
     public string Class => Ship is null ? "" : Core.Stats.ShipLabels.ClassName(Ship.Species);
     public string Nation => Ship?.NationName ?? "";
+    public Core.Stats.ShipClass ShipClass => Core.Stats.ShipInfo.ParseClass(Ship?.Species);
+    public string ClassShort => Ship is null ? "" : Core.Stats.ShipLabels.ClassShort(ShipClass);
     public int Battles => perf.Totals.Battles;
+    public int Wins => perf.Totals.Wins;
+    /// <summary>The value for the rating colour: none below the battles a rating needs.</summary>
+    public double? WinRateRated => Battles >= Core.Stats.RatingScale.MinBattles ? WinRate : null;
+    public double? PrRated => Battles >= Core.Stats.RatingScale.MinBattles ? Pr : null;
     public double? WinRate => perf.Totals.WinRate;
     public string WinRateText => WinRate is double w ? w.ToString("0.0", CultureInfo.CurrentCulture) + "%" : ShipFacts.Missing;
     public double? AvgDamage => perf.Totals.AvgDamage;
@@ -112,10 +134,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     public ShipIntelligenceViewModel(AppHost host)
     {
         _host = host;
-        View = (ListCollectionView)CollectionViewSource.GetDefaultView(Rows);
-        View.Filter = o => o is ShipRow r && PassesFilter(r);
-        View.SortDescriptions.Add(new SortDescription(nameof(ShipRow.Tier), ListSortDirection.Descending));
-        View.SortDescriptions.Add(new SortDescription(nameof(ShipRow.Name), ListSortDirection.Ascending));
+        ExpectedSource = ct => host.Expected.GetAsync(ct);
         host.ShipData.Changed += () => _ui.BeginInvoke(Refresh);
         Refresh();
     }
@@ -125,7 +144,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     // ------------------------------------------------------------------ section and state
 
     [ObservableProperty] private ShipSection _section = ShipSection.Database;
-    [ObservableProperty] private string _sectionTitle = "Ship Database";
+    [ObservableProperty] private string _sectionTitle = "Ship database";
     [ObservableProperty] private string _sourceText = "";
     [ObservableProperty] private string _stateKind = "Idle"; // NoGame, Reading, Ready, Failed
     [ObservableProperty] private string _progressText = "";
@@ -137,15 +156,52 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     {
         UpdateTitle();
         OnPropertyChanged(nameof(ShowTestShipNotice));
+        OnPropertyChanged(nameof(Head));
+        OnPropertyChanged(nameof(Body));
+        OnPropertyChanged(nameof(ShowSectionTabs));
+        OnPropertyChanged(nameof(HeadNote));
     }
 
     partial void OnCurrentChanged(ShipData? value)
     {
         OnPropertyChanged(nameof(ShowTestShipNotice));
         OnPropertyChanged(nameof(TestShipNotice));
+        OnPropertyChanged(nameof(HasCurrent));
+        OnPropertyChanged(nameof(HeadNote));
+        OnPropertyChanged(nameof(CurrentBrief));
+        OnPropertyChanged(nameof(PickHint));
     }
 
-    partial void OnShowProfileChanged(bool value) => OnPropertyChanged(nameof(ShowTestShipNotice));
+    partial void OnShowProfileChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowTestShipNotice));
+        OnPropertyChanged(nameof(Head));
+        OnPropertyChanged(nameof(Body));
+        OnPropertyChanged(nameof(ShowSectionTabs));
+    }
+
+    /// <summary>
+    /// Which head the page shows: "Ship" for an open ship, "List" for the ship list, "Picker" for the pages about one
+    /// ship that is chosen in the head (armour, equipment), else the section's name.
+    /// </summary>
+    public string Head => Section switch
+    {
+        ShipSection.Database => ShowProfile && Current is not null ? "Ship" : "List",
+        ShipSection.Armour or ShipSection.Equipment => "Picker",
+        _ => Section.ToString(),
+    };
+
+    /// <summary>The line behind the page's name on the armour and equipment pages.</summary>
+    public string HeadNote => Current is null ? "Choose a ship: type its name on the right, or open one from the ship database."
+        : Section == ShipSection.Armour ? ArmourTitle : UpgradesTitle;
+
+    partial void OnArmourTitleChanged(string value) => OnPropertyChanged(nameof(HeadNote));
+    partial void OnUpgradesTitleChanged(string value) => OnPropertyChanged(nameof(HeadNote));
+
+    public bool HasCurrent => Current is not null;
+
+    /// <summary>The tabs of the pages are shown; an open ship has its own tabs in their place.</summary>
+    public bool ShowSectionTabs => Head != "Ship";
 
     /// <summary>
     /// A test ship is opened: its profile, armour and equipment are replaced by a notice. The ship list still shows it
@@ -171,11 +227,11 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     private void UpdateTitle() => SectionTitle = Section switch
     {
         ShipSection.Database when ShowProfile && Current is not null => Current.DisplayName,
-        ShipSection.Database => "Ship Database",
-        ShipSection.Armour => "Armour Viewer",
-        ShipSection.Statistics => "Ship Statistics",
-        ShipSection.Comparison => "Ship Comparison",
-        ShipSection.Equipment => "Equipment & Upgrades",
+        ShipSection.Database => "Ship database",
+        ShipSection.Armour => "Armour viewer",
+        ShipSection.Statistics => "Your ships",
+        ShipSection.Comparison => "Ship comparison",
+        ShipSection.Equipment => "Equipment & upgrades",
         _ => "",
     };
 
@@ -184,6 +240,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         if (_host.ShipData.State is ShipDataState.Idle or ShipDataState.NoGame or ShipDataState.Failed || _host.ShipData.GameBuildChanged)
             App.StartShipData(_host); // also after a game update while Foretop runs
         Refresh();
+        _ = LoadExpectedAsync();
     }
 
     private void Refresh()
@@ -207,7 +264,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
             ? "The game was updated. Ship data is being read again; the data from the previous build stays in use until it is done."
             : null;
         Failure = store.State == ShipDataState.Failed ? store.Message : null;
-        SourceText = store.Data is { } d ? $"Read from your game client · build {d.Build} · {d.Ships.Count:N0} ships" : "";
+        SourceText = store.Data is { } d ? $"Read from your game client · build {d.Build}" : "";
 
         if (store.Data is not null && !ReferenceEquals(store.Data, _loaded)) Load(store.Data);
     }
@@ -221,7 +278,6 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     // ------------------------------------------------------------------ database
 
     public ObservableCollection<ShipRow> Rows { get; } = [];
-    public ListCollectionView View { get; }
     public ObservableCollection<string> NationOptions { get; } = ["All nations"];
     public IReadOnlyList<string> TierOptions { get; } = ["All tiers", "★", "X", "IX", "VIII", "VII", "VI", "V", "IV", "III", "II", "I"];
     public IReadOnlyList<string> AvailabilityOptions { get; } =
@@ -236,7 +292,10 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     [ObservableProperty] private bool _showBB = true;
     [ObservableProperty] private bool _showCV = true;
     [ObservableProperty] private bool _showSS = true;
-    [ObservableProperty] private string _countText = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ListNote))] private string _countText = "";
+
+    /// <summary>The line behind "Ship database": how many ships are listed, and what the figures are for.</summary>
+    public string ListNote => CountText.Length == 0 ? "" : CountText + " · values for the fully upgraded ship";
     [ObservableProperty] private int _selectedCount;
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
@@ -267,7 +326,9 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         NationOptions.Add("All nations");
         foreach (var n in nations) NationOptions.Add(n);
         Nation = keep is not null && NationOptions.Contains(keep) ? keep : "All nations";
+        ApplyExpected();
         ApplyFilter();
+        _ = LoadExpectedAsync();
         // The open ship and the compared ships are shown from the new data, in the section the user is on: a re-read
         // of the game files must not take them from Armour, Comparison or Statistics back to the ship profile.
         if (Current is not null && _host.ShipData.Find(Current.Name) is { } again)
@@ -312,8 +373,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
 
     private void ApplyFilter()
     {
-        View.Refresh();
-        CountText = $"{View.Count:N0} of {Rows.Count:N0} ships";
+        if (!_filtersHeld) ListShips(firstPage: true);
     }
 
     [RelayCommand]
@@ -364,7 +424,10 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         Current = ship;
         ShowProfile = true;
         Section = ShipSection.Database;
+        Tab = ShipTab.Overview;
         BuildCurrent();
+        // The user's own results in the ship: one request for all ships of the account, answered from the cache afterwards.
+        _ = LoadOwnStatsAsync(false);
     }
 
     /// <summary>Profile, equipment and armour of the current ship, without changing the section on screen.</summary>
@@ -374,6 +437,9 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         BuildEquipment();
         BuildArmour();
         UpdateTitle();
+        OnPropertyChanged(nameof(Head));
+        OnPropertyChanged(nameof(Body));
+        OnPropertyChanged(nameof(ShowSectionTabs));
     }
 
     /// <summary>Top-bar search: opens a ship by name when the data is loaded.</summary>
@@ -437,6 +503,9 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
             s.Year is null ? null : "Commissioned " + s.Year, s.IsPaperShip ? "Paper ship" : null,
         }.Where(x => x is not null));
         Preview = LoadImage(_host.ShipData.PreviewPath(s));
+        BuildTiles(s, c);
+        BuildArmament(s, c);
+        BuildPerformance();
         BuildArmour();
     }
 
@@ -585,7 +654,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
             slot.Options.Select(n => up.TryGetValue(n, out var u)
                 ? new UpgradeOption(u.DisplayName.Replace('\n', ' '), u.Effects.Count == 0 ? "No effects listed in the game data" : string.Join(" · ", u.Effects), u.ShipSpecific)
                 : new UpgradeOption(n, "", false)).ToList())).ToList();
-        UpgradesTitle = $"{s.UpgradeSlots.Count} slots · {s.UpgradeSlots.Sum(x => x.Options.Count)} options · every upgrade this ship can mount, with the effects the game data gives it";
+        UpgradesTitle = $"{s.UpgradeSlots.Count} upgrade slots · {s.UpgradeSlots.Sum(x => x.Options.Count)} options · {s.Modules.Count} modules";
         Consumables = s.Consumables.Select(c => new FactRow($"Slot {c.Slot + 1}",
             string.Join("  or  ", c.Options.Select(o => o.DisplayName +
                 (o.Charges is int n ? (n < 0 ? " · unlimited" : $" · {n} charges") : "") +
@@ -626,6 +695,19 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
 
     private async Task LoadOwnStatsAsync(bool force)
     {
+        try
+        {
+            await LoadOwnShipsAsync(force);
+        }
+        finally
+        {
+            ListOwnShips(firstPage: true);
+            BuildPerformance();
+        }
+    }
+
+    private async Task LoadOwnShipsAsync(bool force)
+    {
         var name = _host.Settings.Current.PlayerName;
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -657,7 +739,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
             var battles = ships.Sum(s => s.Totals.Battles);
             var wins = ships.Sum(s => s.Totals.Wins);
             var dmg = ships.Sum(s => s.Totals.Damage);
-            StatsTitle = $"{p.Name} · random battles · {ships.Count:N0} ships played" +
+            StatsTitle = $"{Services.Anonymizer.Name(p.Name)} · Random battles · {ships.Count:N0} ships played" +
                          (p.StatsFetchedAt is { } at ? $" · fetched {at.LocalDateTime:g}" : "") + (p.StaleData ? " · offline copy" : "");
             StatsCards =
             [
@@ -706,7 +788,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
             map[p.Key] = new Views.PlateInfo(p.Key, p.Title, p.Thickness > 0 ? p.Zone : Views.ArmourCanvas.NoThickness, p.Thickness, ArmourColour(p.Thickness));
         PlateMap = map;
         SelectedPlateKey = null;
-        if (Section == ShipSection.Armour) _ = LoadArmourMeshAsync();
+        if (Section == ShipSection.Armour || (ShowProfile && Tab == ShipTab.Armour)) _ = LoadArmourMeshAsync();
     }
 
     // ------------------------------------------------------------------ armour viewer

@@ -209,7 +209,7 @@ public sealed class ShipDataStore
                 $"The game is being updated: build {fs.NewestOnDisk} is not complete yet. The ship data is read once the update has finished.");
         var gp = GameParamsReader.Load(fs);
         var texts = GameTexts.Load(gameRoot, fs.Build);
-        var set = ShipExtractor.Extract(fs.Build, gp, texts, progress, warn);
+        var set = ShipExtractor.Extract(fs.Build, gp, texts, progress, warn, ModelNodes.TryOpen(fs, warn));
         gp.Clear();
         ExportImages(fs, set, ImageDir(Path.GetDirectoryName(file)!, set.Build), warn);
         Save(set, file);

@@ -112,6 +112,14 @@ public sealed class LineChart : ChartBase
         DependencyProperty.Register(nameof(Reference), typeof(double?), typeof(LineChart),
             new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty ReferenceTextProperty =
+        DependencyProperty.Register(nameof(ReferenceText), typeof(string), typeof(LineChart),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty XTicksProperty =
+        DependencyProperty.Register(nameof(XTicks), typeof(int), typeof(LineChart),
+            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty FormatProperty =
         DependencyProperty.Register(nameof(Format), typeof(string), typeof(LineChart),
             new FrameworkPropertyMetadata("0.#", FrameworkPropertyMetadataOptions.AffectsRender));
@@ -129,6 +137,12 @@ public sealed class LineChart : ChartBase
     /// <summary>The space under the line is tinted with its colour (a chart of one series).</summary>
     public bool Area { get => (bool)GetValue(AreaProperty); set => SetValue(AreaProperty, value); }
     public double? Reference { get => (double?)GetValue(ReferenceProperty); set => SetValue(ReferenceProperty, value); }
+
+    /// <summary>What the reference line stands for, written above its right end.</summary>
+    public string? ReferenceText { get => (string?)GetValue(ReferenceTextProperty); set => SetValue(ReferenceTextProperty, value); }
+
+    /// <summary>How many points between the first and the last get their label under the axis too, where there is room (0: none).</summary>
+    public int XTicks { get => (int)GetValue(XTicksProperty); set => SetValue(XTicksProperty, value); }
     public string Format { get => (string)GetValue(FormatProperty); set => SetValue(FormatProperty, value); }
     public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
 
@@ -222,6 +236,12 @@ public sealed class LineChart : ChartBase
         {
             var dash = new Pen(Res("TextDim"), 1) { DashStyle = DashStyles.Dash };
             dc.DrawLine(dash, new Point(left, Y(refY)), new Point(w - right, Y(refY)));
+            if (!string.IsNullOrEmpty(ReferenceText))
+            {
+                var note = Text(ReferenceText, 10.5, Res("RateYellow"));
+                var above = Y(refY) - note.Height - 2;
+                dc.DrawText(note, new Point(Math.Max(left, w - right - note.Width - 4), above >= top ? above : Y(refY) + 2));
+            }
         }
 
         foreach (var s in series)
@@ -264,10 +284,23 @@ public sealed class LineChart : ChartBase
         var last = pts.OrderBy(p => p.X).Last();
         if (first.XLabel is not null)
             dc.DrawText(Text(first.XLabel, 10.5, Res("TextDim")), new Point(left, h - bottom + 4));
-        if (last.XLabel is not null)
+        var lastLabel = last.XLabel is null ? null : Text(last.XLabel, 10.5, Res("TextDim"));
+        if (lastLabel is not null) dc.DrawText(lastLabel, new Point(w - right - lastLabel.Width, h - bottom + 4));
+        if (XTicks <= 0 || first.XLabel is null || lastLabel is null) return;
+
+        // Labels between the two ends: the point nearest each even step, where its label is clear of its neighbours.
+        var free = left + Text(first.XLabel, 10.5, Res("TextDim")).Width + 10;
+        var until = w - right - lastLabel.Width - 10;
+        var ordered = pts.Where(p => p.XLabel is not null).OrderBy(p => p.X).ToList();
+        for (var i = 1; i <= XTicks; i++)
         {
-            var t = Text(last.XLabel, 10.5, Res("TextDim"));
-            dc.DrawText(t, new Point(w - right - t.Width, h - bottom + 4));
+            var at = minX + (maxX - minX) * i / (XTicks + 1);
+            var p = ordered.MinBy(c => Math.Abs(c.X - at))!;
+            var t = Text(p.XLabel!, 10.5, Res("TextDim"));
+            var x = X(p.X) - t.Width / 2;
+            if (x < free || x + t.Width > until) continue;
+            dc.DrawText(t, new Point(x, h - bottom + 4));
+            free = x + t.Width + 10;
         }
     }
 }

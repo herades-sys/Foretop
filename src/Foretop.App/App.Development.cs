@@ -272,7 +272,9 @@ public partial class App
         if (Arg("--account") is { } account && args.Contains("--data-dir") && ((App)Current)._host is { } host)
             host.Settings.Current.PlayerName = account;
         // Ship Intelligence: --ship <name> opens a ship, --compare-ships "A;B;C" fills the comparison,
-        // --ships-section <Database|Armour|Statistics|Comparison|Equipment> picks the section. Applied once the data is loaded.
+        // --ships-section <Database|Armour|Statistics|Comparison|Equipment> picks the section, --ship-tab
+        // <Overview|Armament|Armour|Equipment|Performance> the tab of the open ship, --armament-part <Guns|Shells|Defences>
+        // the part a narrow window shows of the Armament tab, --shell <AP|HE|SAP> the shell. Applied once the data is loaded.
         if (Arg("--ship") is { } shipName || Arg("--compare-ships") is not null || Arg("--ships-section") is not null)
         {
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
@@ -287,6 +289,9 @@ public partial class App
                         if (shell.Ships.TryOpenShip(n)) shell.Ships.AddCurrentToComparisonCommand.Execute(null);
                 }
                 if (Arg("--ship") is { } s) shell.Ships.TryOpenShip(s);
+                if (Arg("--ship-tab") is { } tabName && Enum.TryParse<ShipTab>(tabName, true, out var shipTab)) shell.Ships.Tab = shipTab;
+                if (Arg("--armament-part") is { } partName && Enum.TryParse<ArmamentPart>(partName, true, out var part)) shell.Ships.Part = part;
+                if (Arg("--shell") is { } kind) shell.Ships.ShowShellCommand.Execute(shell.Ships.Shells.FirstOrDefault(x => x.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)));
                 if (Arg("--ships-section") is { } sec && Enum.TryParse<ShipSection>(sec, true, out var section)) shell.Ships.Section = section;
                 if (Arg("--armour-view") is { } view) shell.Ships.SetArmourViewCommand.Execute(view);
                 if (Arg("--plate") is { } plate && int.TryParse(plate, out var key)) shell.Ships.SelectedPlateKey = key;

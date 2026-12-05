@@ -6,88 +6,141 @@
         <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Setter Property="Margin" Value="8,0" />
         </Style>
+        <!-- The class chips, once for the toolbar and once for the filter panel of a narrow window -->
+        <ControlTemplate x:Key="ClassChips" TargetType="ContentControl">
+            <StackPanel Orientation="Horizontal">
+                <ToggleButton Style="{StaticResource Chip}" Content="DD" MinWidth="34" IsChecked="{Binding ShowDD}" ToolTip="Destroyers" AutomationProperties.Name="Destroyers" />
+                <ToggleButton Style="{StaticResource Chip}" Content="CA" MinWidth="34" IsChecked="{Binding ShowCA}" ToolTip="Cruisers" AutomationProperties.Name="Cruisers" />
+                <ToggleButton Style="{StaticResource Chip}" Content="BB" MinWidth="34" IsChecked="{Binding ShowBB}" ToolTip="Battleships" AutomationProperties.Name="Battleships" />
+                <ToggleButton Style="{StaticResource Chip}" Content="CV" MinWidth="34" IsChecked="{Binding ShowCV}" ToolTip="Aircraft carriers" AutomationProperties.Name="Aircraft carriers" />
+                <ToggleButton Style="{StaticResource Chip}" Content="SS" MinWidth="34" IsChecked="{Binding ShowSS}" ToolTip="Submarines" AutomationProperties.Name="Submarines" />
+            </StackPanel>
+        </ControlTemplate>
     </UserControl.Resources>
-    <Grid>
-        <!-- List -->
-        <Grid Margin="22,18,22,12" Visibility="{Binding ShowProfile, Converter={StaticResource InvBoolVis}}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <Run Text="{Binding SelectedCount, Mode=OneWay}" /> selected
-                    </TextBlock>
-                    <Button Content="Clear" Command="{Binding ClearSelectionCommand}" Margin="0,0,6,0" />
-                    <Button Content="Compare ships" Style="{StaticResource AccentButton}" Command="{Binding CompareSelectedCommand}" />
-                </StackPanel>
-                <TextBlock Text="Ship Database" Style="{StaticResource H1}" VerticalAlignment="Center" />
-            </DockPanel>
 
-            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Margin="12,12,12,8">
-                        <WrapPanel>
-                            <TextBox Width="260" Style="{StaticResource FilterBox}" Tag="Search by name, nation, class or tier"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,6" />
-                            <ComboBox ItemsSource="{Binding NationOptions}" SelectedItem="{Binding Nation}" Width="150" Margin="0,0,8,6" AutomationProperties.Name="Nation" />
-                            <Border Style="{StaticResource SegmentedHost}" Margin="0,0,8,6">
-                                <StackPanel Orientation="Horizontal">
-                                    <ToggleButton Style="{StaticResource Chip}" Content="Destroyers" IsChecked="{Binding ShowDD}" />
-                                    <ToggleButton Style="{StaticResource Chip}" Content="Cruisers" IsChecked="{Binding ShowCA}" />
-                                    <ToggleButton Style="{StaticResource Chip}" Content="Battleships" IsChecked="{Binding ShowBB}" />
-                                    <ToggleButton Style="{StaticResource Chip}" Content="Carriers" IsChecked="{Binding ShowCV}" />
-                                    <ToggleButton Style="{StaticResource Chip}" Content="Submarines" IsChecked="{Binding ShowSS}" />
-                                </StackPanel>
-                            </Border>
-                            <ComboBox ItemsSource="{Binding TierOptions}" SelectedItem="{Binding Tier}" Width="100" MinWidth="90" Margin="0,0,8,6" AutomationProperties.Name="Tier" />
-                            <ComboBox ItemsSource="{Binding AvailabilityOptions}" SelectedItem="{Binding Availability}" Width="160" Margin="0,0,8,6" AutomationProperties.Name="Availability" />
-                        </WrapPanel>
-                        <TextBlock Text="{Binding CountText}" Style="{StaticResource Dim}" FontSize="12" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Filters in one line; in a narrow window the find box and one button that opens the rest -->
+        <views:FitOrFallback x:Name="FilterLine">
+            <StackPanel Orientation="Horizontal">
+                <TextBox Style="{StaticResource FilterBox}" Tag="Search ships" Width="200" VerticalAlignment="Center"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search ships"
+                         ToolTip="A ship's name, a nation, a class or a tier (X)" />
+                <ComboBox ItemsSource="{Binding NationOptions}" SelectedItem="{Binding Nation}" Width="140" Margin="10,0,0,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Nation" />
+                <ContentControl Template="{StaticResource ClassChips}" Margin="10,0,0,0" VerticalAlignment="Center" Focusable="False" />
+                <ComboBox ItemsSource="{Binding TierOptions}" SelectedItem="{Binding Tier}" Width="96" Margin="10,0,0,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Tier" />
+                <ComboBox ItemsSource="{Binding AvailabilityOptions}" SelectedItem="{Binding Availability}" Width="150" Margin="10,0,0,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Availability" />
+                <Button Content="Clear" Style="{StaticResource LinkButton}" Command="{Binding ClearFiltersCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding HasFilters, Converter={StaticResource BoolVis}}" />
+            </StackPanel>
+            <DockPanel LastChildFill="True">
+                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" IsChecked="{Binding IsFiltersOpen}" Margin="8,0,0,0" VerticalAlignment="Center"
+                              AutomationProperties.Name="Filters" ToolTip="Nation, class, tier and availability">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource Accent}" Margin="0,0,6,0" VerticalAlignment="Center"
+                                 Visibility="{Binding HasFilters, Converter={StaticResource BoolVis}}" />
+                        <TextBlock Text="Filters" />
                     </StackPanel>
-                    <TextBlock DockPanel.Dock="Bottom" Text="No ship matches the search and filters." Style="{StaticResource Dim}" Margin="16,12,16,16"
-                               Visibility="{Binding HasItems, ElementName=Grid, Converter={StaticResource InvBoolVis}}" />
-                    <DataGrid x:Name="Grid" ItemsSource="{Binding View}" MouseDoubleClick="OnRowOpen" views:GridKeys.EnterOpens="True" RowHeight="30" SelectionMode="Single"
-                              AutomationProperties.Name="Ships">
+                </ToggleButton>
+                <TextBox Style="{StaticResource FilterBox}" Tag="Search ships" VerticalAlignment="Center"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search ships" />
+            </DockPanel>
+        </views:FitOrFallback>
+        <Popup IsOpen="{Binding IsFiltersOpen}" PlacementTarget="{Binding ElementName=FilterLine}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+            <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                    Padding="12,10" Margin="0,2,0,0" MaxWidth="330">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearFiltersCommand}" Padding="8,1" Margin="10,0,0,0" />
+                        <TextBlock Text="FILTERS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="NATION" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding NationOptions}" SelectedItem="{Binding Nation}" Width="170" HorizontalAlignment="Left" Margin="0,0,0,10"
+                              AutomationProperties.Name="Nation" />
+                    <TextBlock Text="CLASS" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                    <ContentControl Template="{StaticResource ClassChips}" Margin="-2,0,0,10" HorizontalAlignment="Left" Focusable="False" />
+                    <TextBlock Text="TIER" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding TierOptions}" SelectedItem="{Binding Tier}" Width="170" HorizontalAlignment="Left" Margin="0,0,0,10"
+                              AutomationProperties.Name="Tier" />
+                    <TextBlock Text="AVAILABILITY" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding AvailabilityOptions}" SelectedItem="{Binding Availability}" Width="170" HorizontalAlignment="Left"
+                              AutomationProperties.Name="Availability" />
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- The ships that pass the filters, as many rows as the window is high -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0,8,0,0" ClipToBounds="True">
+            <DockPanel LastChildFill="True">
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="14,0,8,0" Height="36">
+                    <DockPanel LastChildFill="True">
+                        <ContentControl DockPanel.Dock="Right" Content="{Binding Pages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Pages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                        <views:FitOrFallback VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,10,0">
+                            <TextBlock Text="Double-click a row to open the ship · tick ships to compare them · the last three columns are the averages of all players (wows-numbers)"
+                                       Style="{StaticResource Dim}" FontSize="11.5" Foreground="{DynamicResource TextFaint}" />
+                            <TextBlock Text="Double-click a row to open the ship · tick ships to compare them" Style="{StaticResource Dim}" FontSize="11.5"
+                                       Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis" />
+                        </views:FitOrFallback>
+                    </DockPanel>
+                </Border>
+                <Grid>
+                    <DataGrid x:Name="Grid" ItemsSource="{Binding Pages.Rows}" MouseDoubleClick="OnRowOpen" views:GridKeys.EnterOpens="True" RowHeight="30" SelectionMode="Single"
+                              Sorting="OnSorting" AutomationProperties.Name="Ships" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
+                              views:ColumnFit.Auto="True" views:RowFit.Watch="True" views:RowFit.Capacity="{Binding Pages.PageSize, Mode=OneWayToSource}">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="34" MinWidth="34" CanUserSort="False">
+                            <DataGridTemplateColumn CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Margin="0" HorizontalAlignment="Center"
-                                                  AutomationProperties.Name="Select to compare" />
+                                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,4,0" VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Select to compare" ToolTip="Tick to compare this ship with others" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="SHIP" SortMemberPath="Name" Width="*" MinWidth="150">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="NATION" Binding="{Binding Nation}" Width="110" MinWidth="110" />
-                            <DataGridTextColumn Header="CLASS" Binding="{Binding Class}" Width="120" MinWidth="120" />
-                            <DataGridTemplateColumn Header="TIER" SortMemberPath="Tier" Width="54" MinWidth="54">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><TextBlock Text="{Binding TierText}" HorizontalAlignment="Center" /></DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="AVAILABILITY" SortMemberPath="Availability" Width="110" MinWidth="110">
+                            <DataGridTemplateColumn Header="TIER" SortMemberPath="Tier">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource Tag}" HorizontalAlignment="Left" x:Name="tag">
-                                            <TextBlock Text="{Binding Availability}" FontSize="11" FontWeight="SemiBold" x:Name="text" />
-                                        </Border>
+                                        <StackPanel Orientation="Horizontal" Margin="6,0,6,0">
+                                            <TextBlock Text="{Binding ClassShort}" Foreground="{Binding ShipClass, Converter={StaticResource ClassBrush}}"
+                                                       FontWeight="SemiBold" FontSize="11" Width="26" VerticalAlignment="Center" ToolTip="{Binding Class}" />
+                                            <TextBlock Text="{Binding TierText}" Foreground="{DynamicResource TextDim}" Width="28" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="SHIP" SortMemberPath="Name" views:ColumnFit.Flex="1">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock x:Name="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Availability}" Value="Premium">
-                                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource StatusAmber}" />
+                                            <DataTrigger Binding="{Binding IsSpecial}" Value="True">
+                                                <Setter TargetName="name" Property="Foreground" Value="{DynamicResource RateYellow}" />
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding Availability}" Value="Special">
-                                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource StatusAmber}" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Availability}" Value="Supership">
-                                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource AccentLight}" />
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="NATION" SortMemberPath="Nation" views:ColumnFit.HidePriority="6">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Nation}" VerticalAlignment="Center" Margin="0,0,14,0" /></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="AVAILABILITY" SortMemberPath="Availability" views:ColumnFit.HidePriority="5">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock x:Name="text" Text="{Binding Availability}" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsSpecial}" Value="True">
+                                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource RateYellow}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Availability}" Value="Test ship">
                                                 <Setter TargetName="text" Property="Foreground" Value="{DynamicResource StatusRed}" />
@@ -96,53 +149,65 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="HIT POINTS" SortMemberPath="HitPoints" Width="86" MinWidth="86">
+                            <DataGridTemplateColumn Header="HIT POINTS" SortMemberPath="HitPoints">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding HitPointsText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="MAIN BATTERY" Width="110" MinWidth="110">
+                            <DataGridTemplateColumn Header="MAIN BATTERY" CanUserSort="False" views:ColumnFit.HidePriority="7">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding MainBattery}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="RANGE" SortMemberPath="Range" Width="76" MinWidth="76">
+                            <DataGridTemplateColumn Header="RANGE" SortMemberPath="Range" views:ColumnFit.HidePriority="3">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding RangeText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="RELOAD" SortMemberPath="Reload" Width="64" MinWidth="64">
+                            <DataGridTemplateColumn Header="RELOAD" SortMemberPath="Reload" views:ColumnFit.HidePriority="8">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding ReloadText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="SPEED" SortMemberPath="Speed" Width="64" MinWidth="64">
+                            <DataGridTemplateColumn Header="SPEED" SortMemberPath="Speed" views:ColumnFit.HidePriority="9">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding SpeedText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="DETECTABILITY" SortMemberPath="Detect" Width="100" MinWidth="100">
+                            <DataGridTemplateColumn Header="DETECT" SortMemberPath="Detect" views:ColumnFit.HidePriority="4">
                                 <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate><TextBlock Text="{Binding DetectText}" Style="{StaticResource Num}" /></DataTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding DetectText}" Style="{StaticResource Num}" ToolTip="Surface detectability" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="ARMOUR, MM" SortMemberPath="ArmourMax" Width="90" MinWidth="90">
+                            <DataGridTemplateColumn Header="ARMOUR, MM" SortMemberPath="ArmourMax" views:ColumnFit.HidePriority="10">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding ArmourText}" Style="{StaticResource Num}" /></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="AVG DMG" SortMemberPath="AvgDamage" views:ColumnFit.HidePriority="2">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding AvgDamageText}" Style="{StaticResource Num}" ToolTip="Average damage of all players in this ship, Random battles" /></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="WIN RATE" SortMemberPath="WinRate" views:ColumnFit.HidePriority="1">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding WinRateText}" Style="{StaticResource Num}" FontWeight="SemiBold" ToolTip="Win rate of all players in this ship, Random battles"
+                                                   Foreground="{Binding WinRate, Converter={StaticResource Rating}, ConverterParameter=wr}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="FRAGS" SortMemberPath="Frags" views:ColumnFit.HidePriority="11">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding FragsText}" Style="{StaticResource Num}" Margin="8,0,14,0" ToolTip="Ships destroyed per battle, all players" /></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                </DockPanel>
-            </Border>
-            <DockPanel Grid.Row="2" Margin="2,8,2,0">
-                <TextBlock DockPanel.Dock="Right" Text="Values are for the fully upgraded ship, before upgrades and commander skills."
-                           Style="{StaticResource Dim}" FontSize="12" />
-                <TextBlock Text="Double-click a row to open the ship. Tick ships to compare them." Style="{StaticResource Dim}" FontSize="12" />
+                    <TextBlock Text="No ship matches the search and filters." Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
+                               Visibility="{Binding Pages.HasRows, Converter={StaticResource InvBoolVis}}" />
+                </Grid>
             </DockPanel>
-        </Grid>
-
-        <!-- Profile -->
-        <views:ShipProfileView Visibility="{Binding ShowProfile, Converter={StaticResource BoolVis}}" />
+        </Border>
     </Grid>
 </UserControl>

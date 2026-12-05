@@ -60,6 +60,51 @@
                 </Grid>
             </DataTemplate>
 
+            <!-- A labelled value in a list of facts (FactRow), 24 high: the label, a tag for where the number comes from,
+                 the value. A long value is cut and shown whole in its tooltip. Tag "section" makes the line a heading
+                 inside the list. -->
+            <DataTemplate x:Key="FactLine">
+                <Grid Height="24" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="rule" Grid.ColumnSpan="2" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Opacity="0.55" />
+                    <TextBlock x:Name="label" Text="{Binding Label}" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+                    <!-- A dock, not a stack: the value gets the width that is left, so a long one ends in an ellipsis. -->
+                    <DockPanel x:Name="value" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Border x:Name="tag" DockPanel.Dock="Left" Style="{StaticResource Tag}" Margin="0,0,8,0" Padding="5,0"
+                                Visibility="{Binding Tag, Converter={StaticResource NullVis}}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Tag}" FontSize="10" Foreground="{DynamicResource TextDim}" />
+                        </Border>
+                        <TextBlock Text="{Binding Value}" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis" ToolTip="{Binding Value}"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                </Grid>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Tag}" Value="section">
+                        <Setter TargetName="label" Property="Style" Value="{StaticResource SectionLabel}" />
+                        <Setter TargetName="label" Property="VerticalAlignment" Value="Bottom" />
+                        <Setter TargetName="label" Property="Margin" Value="0,0,0,3" />
+                        <Setter TargetName="rule" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="value" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+
+            <!-- A figure in a box of its own inside a card (ProfileTile): label, value in its rating colour, a line of detail. -->
+            <DataTemplate x:Key="StatTile">
+                <Border Background="{DynamicResource Input}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                        Padding="12,8,12,9" Margin="0,0,8,8" ToolTip="{Binding Tip}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Label}" Style="{StaticResource SectionLabel}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Value}" Style="{StaticResource TileValue}" Typography.NumeralAlignment="Tabular"
+                                   Foreground="{Binding Accent, TargetNullValue={StaticResource Text}}" />
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource TileDetail}" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+
             <!-- The two arrows under a table that shows its list a page at a time (PagedList):
                  <ContentControl Content="{Binding Pages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" /> -->
             <DataTemplate x:Key="PagerButtons">

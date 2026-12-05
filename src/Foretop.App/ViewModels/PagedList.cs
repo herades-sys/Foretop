@@ -35,6 +35,9 @@ public sealed partial class PagedList<T> : ObservableObject
 
     public int PageCount => Math.Max(1, (_items.Count + Size - 1) / Size);
 
+    /// <summary>The list is longer than one page: there is something for the arrows to turn.</summary>
+    public bool HasPages => PageCount > 1;
+
     /// <summary>"1–18 of 96"; empty for an empty list.</summary>
     [ObservableProperty] private string _rangeText = "";
 
@@ -87,6 +90,7 @@ public sealed partial class PagedList<T> : ObservableObject
             foreach (var row in page) Rows.Add(row);
         }
         OnPropertyChanged(nameof(PageCount));
+        OnPropertyChanged(nameof(HasPages));
         OnPropertyChanged(nameof(Count));
         OnPropertyChanged(nameof(HasRows));
         NextCommand.NotifyCanExecuteChanged();
