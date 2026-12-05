@@ -651,5 +651,14 @@ while its entity definitions and its map are read; the decoding of the packets, 
 it, one replay at a time (`ReplayLibrary`). `ReplayParser.Parse` takes a cancellation token and looks at it every
 4,096 packets, and `ReplaysViewModel` cancels the replay that was being opened when another one is chosen.
 
-Not decoded yet: shells, torpedoes, planes, capture progress and ribbons. The large packet at the end of the
+Team points and capture progress come from the nested property updates (packet 0x23, `NestedProperty`): the parser
+keeps the decoded properties of the battle logic and of every capture point and applies each update to them
+(`ReplayData.Scores`, `WinScore`, `WinnerTeam`, `ResultAt`, `ScoreAt`; `ReplayZone.Capture`, `CaptureAt`). An update
+it cannot read is counted and named in the replay's warnings; it never fails the replay.
+
+The page (`ReplaysViewModel`, `ReplaysView`) is three blocks in a `FitRow` (list, map, details) with a choice of
+part (`ReplayPart`) where one has stepped out; the details are a `FitDeck` of cards, and the kill feed, chat and
+ship lists page their own rows. `ReplayTimelineMarks` draws the ships sunk above the slider.
+
+Not decoded yet: shells, torpedoes, planes and ribbons. The large packet at the end of the
 stream (type 0x22) is the battle-results JSON with the recording player's own credits and XP; it is not used yet.

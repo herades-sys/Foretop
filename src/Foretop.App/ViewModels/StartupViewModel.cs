@@ -95,7 +95,7 @@ public sealed partial class StartupViewModel : ObservableObject
         var api = _host.Api;
         if (!api.HasApplicationId)
         {
-            Api.Set(StartupState.Problem, "No application ID — add yours in Settings → Wargaming API");
+            Api.Set(StartupState.Problem, "No application ID — add yours in Settings → API");
             return;
         }
         var region = _host.Region;

@@ -209,6 +209,36 @@
     anti-aircraft zones.
   - Not shown, because the game files give Foretop no verified source for them: the in-game ship ratings (0–100)
     and spotter-aircraft range of the design.
+- **Replays in the new look, on one page that does not scroll.** The list, the map with its timeline and the
+  details stand side by side; a window too narrow for the three shows one and offers **List / Map / Details** in
+  the page head.
+  - **Team points, ships afloat and capture points** for the moment on screen, in a line above the map. The points
+    are read from the replay itself (both teams start at 150 in Domination; a ship sunk gives and takes points).
+    A replay without this data has no such line.
+  - **Capture progress on the map**: an arc on the capture point while a team is taking it; the ring is dashed
+    while both teams are inside.
+  - **Ships sunk as marks above the slider**, in the colour of the side that sank them; a diamond where your own
+    ship was involved.
+  - **Details** as cards: Battle (map, type and mode, your ship, result, length, game build), Kill feed, Chat and
+    Ships (both teams with health). In a low window they turn pages.
+  - **The list** has a filter box (map or ship) and shows the replays that fit, a page at a time; Page Up / Page
+    Down turn the pages.
+  - **The controls under the map** fold in a narrow window: the map layers (Trails, Names, Chat, Debug) into a
+    **View** menu, the speeds into a list. Without a battle clock in the replay, the clock shows the replay time.
+  - **Full view** keeps the details beside the map.
+- **Clans in the new look, on one page that does not scroll.** The search box is in the page head; **Search
+  results** and **Tracked clans** are two tabs with a paged table each. An open clan has its figures in a strip
+  (members, commander, created, joined, left, last check) and four tabs: **Members** (sorted over all members by a
+  click on a column, with a box to find a member, win rate in its rating colour), **Joined**, **Left** and **About**.
+  While a clan loads, **Cancel** stops it; Esc or the arrow beside the name leads back to the lists. A search that
+  failed says so and has **Try again**.
+- **Settings in the new look, in seven sections** listed at the side (a choice in the page head in a narrow
+  window): General, Appearance, API, Interface, Data, Detection check and About. The page does not scroll; a long
+  section turns pages. Every setting of 1.13 is there and **Save** works as before, for all sections at once.
+  Settings opens on API while no application ID is saved. Texts that point into Settings name the new sections.
+- **Fixed: tracked clans were checked in development runs that were meant to leave the network alone.** The timer
+  that checks tracked clans started as soon as the Clans page was created, not when the app asked for it. In
+  normal use nothing changes: the checks start with the app as before.
 - **Changed for existing settings:** a hidden ship column of 1.13 or earlier has no counterpart any more. If all four
   were hidden, the ship line is off; otherwise the ship line shows, hidden ship columns included. A statistics
   filter that was set to Overall or Both now shows filtered values, like Filtered before. The Teams /

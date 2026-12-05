@@ -25,14 +25,16 @@ stay there when you uninstall or update.
    sign in at <https://developers.wargaming.net/applications/> with your game
    account, click *Add application*, choose type **Mobile / Standalone**, save, and
    copy the 32-character ID.
-2. In Foretop open **Settings**, pick your **server region**, paste the ID, click
-   **Test** (it should say "✓ OK — game version …"), then **Save**.
+2. In Foretop open **Settings** (it opens on **API** while no ID is saved), pick
+   your **server region**, paste the ID, click **Test** (it should say "✓ OK — game
+   version …"), then **Save**.
 3. **Replays must be enabled in the game** (it is the default). The game only
    writes the battle roster while replays are on.
-4. Click **Run check** at the bottom of Settings. Every line should be ✓ or "i".
+4. Open **Settings → Detection check** and click **Run check**. Every line should
+   be ✓ or "i".
 
 The game folder is found automatically from the running game. If it is not, set it
-in Settings → Game folder (the folder that contains `WorldOfWarships.exe` and
+in Settings → General → Game folder (the folder that contains `WorldOfWarships.exe` and
 `replays`).
 
 **Sidebar**: **Collapse** at the bottom of the sidebar (or Ctrl+B) shrinks it to the page icons; hover an icon
@@ -74,7 +76,7 @@ The page shows a whole battle without scrolling, also at a large text size:
 is red. The tooltip adds the site's own karma and its performance, teamplay and courtesy ratings, which come from
 players' posts there. "—" means WoWS Karma does not know the player (or they opted out there) or could not be reached;
 it never stands for 0. Values are reused for 6 hours. The lookup sends the account IDs of the players in your battle to
-WoWS Karma, so it is off until you turn it on: Settings → Game → *Show karma from WoWS Karma* (an installation from
+WoWS Karma, so it is off until you turn it on: Settings → Interface → *Show karma from WoWS Karma* (an installation from
 1.11.3 or earlier keeps it on unless you turned it off).
 
 **Clan tags** have the colour the game gives them for the clan's league in Clan Battles:
@@ -93,7 +95,7 @@ reached in its latest season, also between two seasons. The dark themes use the 
 Room use darker colours of the same hues. The league is not part of the documented Wargaming API: Foretop asks
 Wargaming's clan site (clans.worldofwarships.eu, .com, .asia) once per clan in the battle and reuses the answer for
 12 hours. Only the clan IDs are sent. When that site cannot be reached, or Wargaming changes it, the tags stay grey
-and nothing else is affected. Settings → Game → *Colour clan tags by Clan Battles league* turns the lookup off; that
+and nothing else is affected. Settings → Interface → *Colour clan tags by Clan Battles league* turns the lookup off; that
 applies from the next battle or **Refresh**. A recorded battle keeps the colours it had.
 
 **Colours**
@@ -237,7 +239,7 @@ Opening another player starts on Overview; **Refresh** keeps the tab you are on.
 
 While no profile is open, the page shows three lists:
 
-- **Your account**: the name from Settings → Your account, with win rate and Personal Rating from the last time
+- **Your account**: the name from Settings → General → Your account, with win rate and Personal Rating from the last time
   you opened your own profile. **Open** shows it.
 - **Favourites**: the players you gave a star. The star is beside the name of an open profile, beside every
   viewed player and in the right-click menu of a search result; a second click takes it off.
@@ -288,21 +290,25 @@ filters names the active filters and how many ships match; ships without a PR (n
 unknown tier are never ranked and are counted there. **Reset filters** goes back to all tiers and 20+ battles.
 The choice stays while Foretop runs, also when you open another player.
 
-**Clans** (sidebar) finds a clan by tag or name on the server chosen in Settings (two letters are enough; an exact
-tag comes first). In Live Battle, right-click a player → *Open clan* opens their clan. A clan shows:
+**Clans** (sidebar) finds a clan by tag or name on the server chosen in Settings: type in the box at the top right
+(two letters are enough; an exact tag comes first). While no clan is open the page has two tabs, **Search results**
+and **Tracked clans**; double-click a clan (or Enter) to open it. In Live Battle, right-click a player → *Open clan*
+opens their clan. The arrow beside the clan's name, or Esc, leads back. An open clan shows a strip of figures
+(members, commander, created, joined in the last 30 days, left, last check) and four tabs:
 
-- its name and tag, members, creation date, commander and founder, an earlier name or tag after a rename, and the
-  clan description;
-- **Joined in the last 30 days**: current members by their official join date;
-- **Left (seen by Foretop)**: members who were in the clan at one of Foretop's checks and are gone at a later one,
-  with the dates between which they left. The Wargaming API lists only current members and keeps no history, so
-  Foretop can only notice departures from its first look at a clan on; the note above the list says since when.
-  Each time you open or refresh a clan counts as a check. **Track** has Foretop check the clan every 6 hours while it
-  runs (tracked clans are listed under the search box), so departures are noticed without opening the page;
-- **Members**: rank, join date, days in the clan, Random battles, win rate and last battle (official account
-  totals; "hidden" for hidden profiles). Click a column to sort; double-click a member for their profile.
+- **Members**: rank, join date, days in the clan, Random battles, win rate (in its rating colour) and last battle
+  (official account totals; "hidden" for hidden profiles). Click a column to sort all members; the box above the
+  table finds a member by name; double-click a member (or Enter) for their profile.
+- **Joined**: current members who joined in the last 30 days, by their official join date.
+- **Left**: members who were in the clan at one of Foretop's checks and are gone at a later one, with the dates
+  between which they left. The Wargaming API lists only current members and keeps no history, so Foretop can only
+  notice departures from its first look at a clan on; the note under the list says since when. Each time you open
+  or refresh a clan counts as a check. **Track** has Foretop check the clan every 6 hours while it runs, so
+  departures are noticed without opening the page.
+- **About**: creation date, commander and founder, an earlier name or tag after a rename, and the clan description.
 
-*Open on wows-numbers* opens the clan's page there.
+The lists show the rows that fit and turn pages with the two arrows (or Page Up / Page Down). While a clan loads,
+**Cancel** stops it. *Open on wows-numbers* opens the clan's page there.
 
 ## 5. Battle History and Statistics
 
@@ -394,7 +400,7 @@ battle's result.
   ("2 battles"), and the totals stay exact.
 - XP is as the API counts it: including Premium Account, flags and other bonuses. Base XP (before them) comes
   from the replay and is shown under Analytics → My performance.
-- It needs your account name (Settings → Your account, filled in automatically) and a
+- It needs your account name (Settings → General → Your account, filled in automatically) and a
   public profile.
 
 ### Player comparison (Analytics)
@@ -480,8 +486,19 @@ Spotting, potential damage and hits are recorded from Foretop 1.6.0 on; older ba
 
 ### Replays
 
-**Replays** in the sidebar lists the replays the game saved (`<game>\replays`, newest first).
-Double-click one, or select it and press **Open selected**, to watch the battle on the minimap:
+**Replays** in the sidebar lists the replays the game saved (`<game>\replays`, newest first); the box above the
+list filters by map or ship. Double-click one, or select it and press **Open selected**, to watch the battle on the
+minimap. The page has three parts side by side: the list, the map with the timeline under it, and the details
+(battle, kill feed, chat, ships). A window too narrow for all three shows one and offers **List / Map / Details**
+in the page head; the details turn pages where they are too many for the height.
+
+- The line above the map shows, for the moment on screen, each team's ships afloat and its points, and the capture
+  points in the colour of the team that holds them. On the map a capture point draws an arc for the progress of a
+  capture; its ring is dashed while both teams are inside.
+- The marks above the slider are the ships sunk: in the colour of the side that sank them, a diamond where your
+  own ship was involved.
+- The **Battle** card names map, battle type and mode, your ship, the result ("Not in the replay" where the
+  recording ends before the battle does), the length and the game build.
 
 - Ships are arrows pointing where they sail: yours white, allies teal, enemies red, with a
   health bar and the ship name. A hollow arrow is an enemy (or ally) your client could not
@@ -491,12 +508,13 @@ Double-click one, or select it and press **Open selected**, to watch the battle 
   clock is the battle clock (time left), the small one the replay time.
 - **Zoom**: mouse wheel over the map zooms at the pointer (up to 8×), drag to move, double-click (or **Whole map**,
   or 0) shows the whole map; + and − zoom in and out. While zoomed, a small overview shows which part you see.
-- **Full view** (or F; Esc to leave) hides the replay list and the teams so the map gets the room.
+- **Full view** (or F; Esc to leave) hides the replay list so the map gets the room; the details stay.
 - **Debug** draws the map's bounds, the world origin, a grid every 100 units with coordinates and each ship's
   position, plus scale, zoom and camera; for checking that everything is where it should be.
-- Right: both teams with health (faded = sunk, dimmer = not in view), the kill feed and the **chat** up to the
-  current moment. Click a chat line to jump to it. The latest lines also show at the bottom left of the map, as in
-  the game; **Chat** under the map switches that off.
+- Details: the kill feed and the **chat** up to the current moment (newest first; click a chat line to jump to
+  it) and **Ships**, both teams with health (faded = sunk, dimmer = not in view). The latest chat lines also show
+  at the bottom left of the map, as in the game; **Chat** under the map (in a narrow window: in its **View** menu,
+  with Trails, Names and Debug) switches that off.
 
 Only what your game client received is shown: enemies appear while someone on your team
 had them spotted, as in the battle, and the chat has your team's messages and messages to all, not the enemy team's. Replays need replay recording switched on in the game
@@ -560,7 +578,7 @@ side, buttons above them choose the one on screen.
 - **Your ships** (up to 1.13: Ship Statistics): your own random-battle results per
   ship, from the Wargaming API, with the totals above the table. It needs your
   account name, which Foretop picks up from the first battle it sees; you can also
-  enter it in Settings → Your account.
+  enter it in Settings → General → Your account.
 
 Values marked **calculated** come from a ballistic model; **theoretical** ones
 assume every shell hits and deals full damage. Neither is how players actually do;
@@ -610,6 +628,11 @@ and sends nothing about you; it needs the GitHub repository to be public.
 
 ## 9. Settings reference
 
+Settings has seven sections, listed at its left side (in a narrow window: a choice in the page head): **General**,
+**Appearance**, **API**, **Interface**, **Data**, **Detection check** and **About**. The page does not scroll; a
+section too long for the window turns pages with the two arrows in its head (or Page Up / Page Down). Changes of
+all sections take effect when you press **Save**.
+
 | Setting | Meaning |
 |---|---|
 | Server region | Europe, North America or Asia. Must match the server you play on. |
@@ -633,7 +656,7 @@ and sends nothing about you; it needs the GitHub repository to be public.
 
 ## 10. Troubleshooting
 
-Run **Settings → Run check** first; it names the problem in most cases.
+Run **Settings → Detection check → Run check** first; it names the problem in most cases.
 
 | Symptom | What to do |
 |---|---|

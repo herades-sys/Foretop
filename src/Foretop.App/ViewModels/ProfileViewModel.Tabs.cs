@@ -338,7 +338,7 @@ public sealed partial class ProfileViewModel
     {
         if (row?.Ship is null || ShipOpener is null) return;
         if (!ShipOpener(row.ShipName))
-            Message = $"Ship Intelligence has no data for {row.ShipName}. It reads the ships from the installed game (Settings → game folder).";
+            Message = $"Ship Intelligence has no data for {row.ShipName}. It reads the ships from the installed game (Settings → General → Game folder).";
     }
 
     // ------------------------------------------------------------------ battles together

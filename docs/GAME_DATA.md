@@ -120,6 +120,19 @@ Verified on a build 13533378 Random battle (Tears of the Desert, 822 s, 24 playe
   u8 flag first.
 - Yaw: 0 = north, clockwise positive. World X east, Z north; the minimap square is ±(playable half), north up.
 - `InteractiveZone.componentsState.controlPoint.index` 0/1/2 = A/B/C; `captureLogic` holds progress and capture time.
+- `0x23` nested property update: the server sends only the field or array element of a property that changed.
+  Payload: entity id (i32), slice flag (u8), length of the rest (u32), then bits from the high bit of each byte
+  down: a 1 bit and the property index; for every level a 1 bit and the field or element index; a 0 bit, then the
+  index of the field or element that is set. An index takes as many bits as the count it chooses from needs
+  (12 properties: 4 bits, 2 elements: 1 bit). The new value follows at the next whole byte. Slices (a range of
+  array elements at once) are not decoded; `NestedProperty.Apply` reports them as not applied and the replay gets
+  a warning.
+- Team points: `BattleLogic.state.missions.teamsScore` (`[{teamId, score}]`) and `teamWinScore`; the result is
+  `BattleLogic.battleResult` (`winnerTeamId`, sent once). Checked on the same replay (Domination, 3 points; 633
+  nested updates read, none failed): both teams start at 150, every jump of the score lines up with a ship sunk
+  (+40 for the team that sank it, −25 for the one that lost it), the winner reaches 1,000 at 812.5 s and is named
+  at 812.9 s. Capture: `captureLogic.progress` (0…1, about 0.98–0.99 just before a point changes hands),
+  `invaderTeam`, `hasInvaders`, `bothInside`. Other modes and older builds are not checked.
 - There are no game texts for death reasons, so the player shows who sank whom, not the weapon.
 - Battle results (packet 0x22, written at the end): JSON with `privateDataList` (own credits, XP, missions…),
   `commonList` (arena id, duration, map, mode) and `playersPublicInfo` = account id → 550 positional values per player.

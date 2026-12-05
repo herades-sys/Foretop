@@ -72,7 +72,7 @@ You also need:
 - World of Warships with **replays enabled** (the default);
 - a free **Wargaming application ID**: sign in at
   <https://developers.wargaming.net/applications/>, add an application of type
-  *Mobile / Standalone*, paste the ID into Settings → Wargaming API.
+  *Mobile / Standalone*, paste the ID into Settings → API.
 
 ## Licence
 
@@ -172,6 +172,12 @@ Ship Intelligence (applied once the ship data is loaded): `--ship <name>`,
 `--ship-tab <Overview|Armament|Armour|Equipment|Performance>`, `--armament-part <Guns|Shells|Defences>`, `--shell <AP|HE|SAP>`,
 `--armour-view <Profile + plan|Side|Top|Bow|3D>`, `--plate <key|thickest>`, `--citadel-only`, `--armour-table`,
 `--armour-part <Model|Layers|Plate>`, `--equipment-part <Upgrades|Modules>` (the part a narrow window shows),
+Settings: `--settings-section <General|Appearance|Api|Interface|Data|Detection|About>`, `--settings-page <n>`,
+`--settings-checks` (the detection check's lines from the game files alone, without its question to the API).
+Clans: `--clan-sample` (made-up clans in place of the Wargaming API for this run, nothing stored) with
+`--clan-sample-open`, `--clan-sample-tracked`, `--clan-sample-fail`, `--clan-sample-loading`;
+`--clans-list <Results|Tracked>`, `--clan-tab <Members|Joined|Left|About>`. `--clan-search` and `--clan` without
+`--clan-sample` ask the Wargaming API. Replays: `--replay-part <List|Map|Details>`.
 `--account <name>` (session only, not saved).
 Others: `--data-dir <folder>` (use another data folder, so test runs never touch your real settings and database),
 `--anonymize` (player names → "Player 1, 2…", no clan tags; for screenshots), `--stats-filter <min tier>`, `--stats-mode <Random|Ranked|Coop|Operations|Battle>`,

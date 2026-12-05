@@ -347,7 +347,7 @@
                         <StackPanel>
                             <TextBlock Text="Getting started" Style="{StaticResource H2}" />
                             <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,0" MaxWidth="640" HorizontalAlignment="Left">
-                                Start World of Warships and enter a battle: Foretop opens Live Battle on its own. Settings → Run check tells you if
+                                Start World of Warships and enter a battle: Foretop opens Live Battle on its own. Settings → Detection check tells you if
                                 anything is missing (game folder, replays, application ID).
                             </TextBlock>
                         </StackPanel>
