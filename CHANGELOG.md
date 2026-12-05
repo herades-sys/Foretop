@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.1 (pre-release) — 2026-12-05
 
 - **Fixed: with some fonts the last line of a tile was cut off.** A font chosen in Settings whose lines are taller
   than those of the default font (Yu Gothic, Lucida Sans Unicode, Segoe Print and others) pushed the bottom line out
