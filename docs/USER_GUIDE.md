@@ -41,13 +41,21 @@ for its name. Foretop remembers the choice.
 ## 3. Live Battle
 
 Start the game and enter a battle. Within a second or two Foretop switches to
-**Live Battle** and fills both teams:
+**Live Battle** and fills both teams. The page shows a whole battle without scrolling, also at a large text size:
 
-- name and clan, ship (icon, class, tier), battles, win rate, average damage,
-  average XP, Personal Rating, karma (KARMA, from WoWS Karma), then for the ship in this battle its battles
-  (SHIP BTL), win rate, average damage (SHIP DMG) and Personal Rating (SHIP PR), and the last 7 days. DMG is the
-  average over all the player's battles in the selected mode, in every ship; SHIP DMG only in the ship they are
-  playing now;
+- **Header line**: the map, where the roster comes from (LIVE, From file, From history), the battle type, the tiers
+  in the battle and the team size, then date, server and client version. On the right: **Comparison**, **Refresh**
+  and **Open replay…** (and **Back to current battle** while a battle runs and another roster is on screen).
+- **Strip below it**: each team's average PR, win rate, damage and battles on either side of the estimated strength
+  split. Hover a side for how many players the averages count. Figures that have no room step out; PR and win rate
+  go last.
+- **Team tables**: your team on the left, the enemy team on the right as its mirror image, so the statistics of both
+  teams meet in the middle of the page. Each player is one row: name and clan, ship (icon, class, tier, name), then
+  battles (BATTLES), win rate (WR), average damage (DMG), average XP (XP), Personal Rating (PR), karma (KARMA, from
+  WoWS Karma) and the last 7 days.
+- **Two lines in every cell**: the upper line, marked SHIP, is the player in the ship of this battle; the lower line,
+  marked ACCT, is the whole account in the selected mode, in every ship. PR in the ship stands on a tinted field in
+  the colour of its rating. Karma and the last 7 days are one value per player;
 - win rate and battles appear first, then PR and ship stats, then the rest;
 - **hover** a row for the full breakdown and where each number comes from;
 - **double-click** a player for their profile in Foretop; right-click for the
@@ -85,55 +93,70 @@ applies from the next battle or **Refresh**. A recorded battle keeps the colours
 |---|---|---|---|---|
 | Win rate | < 47 % | 47–53 % | 53–60 % | ≥ 60 % |
 | Personal Rating | < 1100 | 1100–1550 | 1550–2100 | ≥ 2100 |
-| Damage vs. expected for the ships played (DMG), or for this ship (SHIP DMG) | < 85 % | 85–115 % | 115–150 % | ≥ 150 % |
+| Damage vs. expected for the ships played (DMG, account line), or for this ship (DMG, ship line) | < 85 % | 85–115 % | 115–150 % | ≥ 150 % |
 
 Win rates from fewer than 50 battles (10 in a ship, 5 in the last week) stay grey,
 because they say little; so do ship damage and ship PR from fewer than 10 battles in the ship.
 
-Use **Sort**, **Ship tier** and the **class chips** above the tables to reorder or
-filter both teams.
+**Sort and filters** stand above the tables. In a wide window every control is in view there: **Sort**, the
+**class chips**, **Ship tier**, **Mode**, **Statistics** and **Remember**. Where
+they have no room, all but Sort fold into one **Filters** button that says what is set ("Random · Tier VIII+ ·
+all classes") and opens them as a menu. A dot on the button means rows are hidden or statistics narrowed;
+**Reset** in the menu clears that (the mode stays).
 
-The columns fit what they show, and both teams use the same widths. In a narrow window the less important columns
-make room for full player and ship names, in this order: 7 days, XP, ship win rate, karma, ship PR, ship
-battles, ship damage, PR, damage. The team header says which are hidden ("XP, SHIP WR hidden"); they return when the window is wider, and their values are always in
-the row's tooltip. If even then a name does not fit, it ends in "…" and the tooltip shows it in full.
+**Everything fits.** The columns take the width they need, both teams use the same widths, and the rows share the
+height of the window: 12 players a team are on screen without scrolling on a 1920 × 1080 screen up to a text size of
+150 %. When the window gets narrower:
 
-**Columns** (top right, next to Refresh) chooses which statistics the tables show: tick or untick battles, win rate,
-damage, XP, PR, karma, ship battles, ship win rate, ship damage, ship PR and the last 7 days. Right-clicking a column
-header opens the same list. Player and ship always show. The choice is kept for the next start; the button reads "Columns (7/11)"
-while some are off, and **Show all** brings them all back. A ticked column can still be left out when it has no data
-(PR outside Random battles, karma with the lookup off, XP and 7 days in compact mode) or when the window is too narrow.
+1. the ship moves under the player's name (the column is then headed PLAYER · SHIP);
+2. statistics step out in this order: 7 days, XP, battles, karma, damage. Win rate and PR always stay.
 
-**Mode** (above the tables): which battles the columns count. **Random** (the default), **Ranked**, **Co-op** or
-**Operations**; **Battle's mode** follows the battle on screen (Ranked statistics in a ranked battle, and so on;
-Random for battle types the API has no statistics for, such as clan battles). The badge next to each team name says
-which mode is shown ("RANKED · ALL TIERS"), and Foretop remembers the choice.
+The **Columns** button then shows a dot, and its list says which ticked columns have no room right now. They return
+when the window is wider, and their values are always in the row's tooltip. If even then a name does not fit, it ends
+in "…" and the tooltip shows it in full. Only in a window too low for 12 rows of two lines (below about 640 units of
+height) do the tables scroll.
 
-- Every column follows the mode: battles, win rate, damage, XP, ship battles, ship win rate, ship damage, the tier filter and the
-  team averages. Ranked counts solo ranked battles; Operations adds up solo, division and hard division.
-- PR, ship PR and the last 7 days exist for Random battles only, so the tables leave those columns out in other modes.
+**Columns** (right, above the tables) chooses what the tables show. *Statistics*: tick or untick battles, win rate,
+damage, XP, PR, karma and the last 7 days. *Lines in each row*: **In this ship** and **Whole account**; one of the
+two always stays. Right-clicking a column header opens the same list. Player and ship always show. The choice is kept
+for the next start; the button reads "Columns 5/7" with five statistics ticked, and **Show all** brings everything
+back. A ticked column can still be left out when it has no data (PR outside Random battles, karma with the lookup
+off, XP and 7 days in compact mode) or when the window is too narrow. Up to 1.13 the ship's statistics were four
+columns of their own (SHIP BTL, SHIP WR, SHIP DMG, SHIP PR): if you had hidden all four, the ship line is off after
+the update; a single hidden one shows again as part of the ship line.
+
+**Mode** (above the tables, or in **Filters**): which battles the columns count. **Random** (the default),
+**Ranked**, **Co-op** or **Operations**; **Battle's mode** follows the battle on screen (Ranked statistics in a ranked
+battle, and so on; Random for battle types the API has no statistics for, such as clan battles). The Filters button
+names the mode, and Foretop remembers the choice.
+
+- Both lines of every column follow the mode, and so do the tier filter and the team averages. Ranked counts solo
+  ranked battles; Operations adds up solo, division and hard division.
+- PR (both lines) and the last 7 days exist for Random battles only, so the tables leave those columns out in other modes.
   The strength estimate stays on Random-battle PR.
 - Operations: the API reports battles, wins, XP and survival, but no damage or kills, so DMG shows "—".
 - Win-rate colours apply to Random and Ranked; in Co-op and Operations nearly everyone wins, so win rates stay grey.
 - Battles saved by older Foretop versions have Random statistics only; Refresh loads the other modes.
 
-**Statistics filter** (above the tables): count only each player's battles in ships of a minimum tier, so accounts
+**Statistics filter** (**Statistics** above the tables, or in **Filters**): count only each player's battles in ships of a minimum tier, so accounts
 with thousands of low-tier battles are not flattered by them. Choose **All tiers**, **Tier V+** … **Tier X+** or
 **Tier XI only**:
 
 - Battles, win rate, damage, XP and PR are recalculated from the player's official per-ship statistics: the totals
   of every eligible ship are added up, then divided (win rate = wins ÷ battles, average damage = damage ÷ battles,
   and so on; never an average of per-ship averages). PR uses the same formula and expected values, over the same ships.
-- **Overall / Filtered / Both** chooses what the columns show; Both puts the filtered value under the overall one.
-  The badge next to each team name says which it is (ALL TIERS, TIER VI+ …). Team averages and the strength
-  estimate follow the columns.
-- Hover a player for both blocks: overall and filtered, with kills, survival and kills/deaths.
+- **A set filter replaces the account line.** The lower line of every cell then shows the filtered values in place
+  of the whole account, and is marked with the filter ("VIII+") in place of ACCT. With **All tiers** it is the whole
+  account again. The ship line is never filtered: it is that one ship. Team averages and the strength estimate follow
+  the account line. (Up to 1.13 a switch chose Overall, Filtered or Both; it is gone, and a filter that was set to
+  Overall or Both now shows filtered values.)
+- Hover a player for both blocks: the whole account and the filtered values, with kills, survival and kills/deaths.
 - The 7-day column has no per-tier split (it comes from Foretop's own snapshots of the account totals) and shows
   "—" while filtered values are shown. Ships whose tier is unknown (removed from the game) are left out and counted
   in the tooltip.
 - Switching is instant and needs no extra requests. **Remember** keeps the choice for the next start; otherwise
   Foretop starts with all tiers.
-- Battles recorded before Foretop 1.5.0 have no filtered values ("—"); **Refresh** loads them. **Comparison** shows the teams' averages side by side, their
+- Battles recorded before Foretop 1.5.0 have no filtered values ("—"); **Refresh** loads them. **Comparison** (top right; click it again for the tables) shows the teams' averages side by side, their
 composition and an estimated strength split. The estimate summarises past
 performance; it is not a prediction of the result.
 

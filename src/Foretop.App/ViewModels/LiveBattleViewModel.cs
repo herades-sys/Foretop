@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Foretop.App.Services;
 using Foretop.Core.Api;
 using Foretop.Core.Game;
+using Foretop.Core.Settings;
 using Foretop.Core.Stats;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -24,6 +25,12 @@ public sealed record ComparisonRow(string Label, string Origin, double? Friendly
 public sealed record SortOption(string Label, string? Property, bool Descending)
 {
     public override string ToString() => Label;
+}
+
+/// <summary>A team's averages as the strip above the team tables shows them.</summary>
+public sealed record TeamStrip(string Pr, string WinRate, string Damage, string Battles, string? Note, string Tip)
+{
+    public static TeamStrip Empty { get; } = new("—", "—", "—", "—", null, "");
 }
 
 /// <summary>A statistics column of the team tables the user can show or hide. Key = the column header.</summary>
@@ -58,7 +65,6 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         var st = host.Settings.Current;
         _rememberStatsFilter = st.RememberStatsFilter;
         _selectedStatsFilter = StatsFilterOptions.FirstOrDefault(o => st.RememberStatsFilter && o.MinTier == st.StatsMinTier) ?? StatsFilterOptions[0];
-        _statsViewMode = Enum.TryParse<StatsView>(st.StatsView, out var sv) ? sv : StatsView.Filtered;
         _selectedGameMode = GameModeOptions.FirstOrDefault(o => o.Key == st.StatsMode) ?? GameModeOptions[1];
         ApplySort();
 
@@ -69,19 +75,21 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             new("DMG", "Average damage", "Average damage per battle"),
             new("XP", "Average experience", "Average base experience per battle (not shown in compact mode)"),
             new("PR", "Personal Rating", "Personal Rating (third-party; Random battles only)"),
-            new("KARMA", "Karma", "In-game karma from WoWS Karma (when the lookup is on in Settings)"),
-            new("SHIP BTL", "Battles in this ship", "The player's battles in the ship of this battle"),
-            new("SHIP WR", "Win rate in this ship", "The player's win rate in the ship of this battle"),
-            new("SHIP DMG", "Damage in this ship", "The player's average damage in the ship of this battle"),
-            new("SHIP PR", "PR in this ship", "Personal Rating in the ship of this battle (Random battles only)"),
-            new("7 DAYS", "Last 7 days", "Win rate over the last 7 days (needs earlier statistics saved by Foretop)"),
+            new("KARMA", "Karma", "In-game karma from WoWS Karma (when the lookup is on in Settings); one value per player"),
+            new("7 DAYS", "Last 7 days", "Win rate of the account over the last 7 days (needs earlier statistics saved by Foretop)"),
         ];
-        var hidden = new HashSet<string>(st.HiddenLiveColumns ?? [], StringComparer.OrdinalIgnoreCase);
-        foreach (var c in ColumnChoices)
+        LineChoices =
+        [
+            new(ShipLineKey, "In this ship", "The first line of every cell: the player's statistics in the ship of this battle"),
+            new(AccountLineKey, "Whole account", "The line below: the player's statistics over all ships, or over the tiers of the statistics filter"),
+        ];
+        var hidden = LiveColumns.Migrate(st.HiddenLiveColumns);
+        foreach (var c in ColumnChoices.Concat(LineChoices))
         {
             c.IsShown = !hidden.Contains(c.Key);
-            c.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LiveColumnChoice.IsShown)) OnColumnChoiceChanged(); };
+            c.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LiveColumnChoice.IsShown)) OnColumnChoiceChanged(c); };
         }
+        if (!LineChoices.Any(c => c.IsShown)) LineChoices[0].IsShown = true; // never a table without values
         _hiddenColumns = HiddenKeys();
 
         _refreshTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background, (_, _) => FlushUpdates(), _ui);
@@ -179,10 +187,25 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     [ObservableProperty] private bool _hasBattle;
     [ObservableProperty] private bool _isInBattle;
-    [ObservableProperty] private string _title = "Waiting for a battle";
-    [ObservableProperty] private string _subtitle = "Battles are detected automatically while World of Warships runs. You can also open a replay.";
     [ObservableProperty] private string? _notice;
     [ObservableProperty] private string _progressText = "";
+
+    // The battle header, one line: map, where the roster comes from, battle type, tiers and team size, the rest.
+    [ObservableProperty] private string _mapName = "";
+    /// <summary>"Live", "From file", "From history".</summary>
+    [ObservableProperty] private string _sourceText = "";
+    [ObservableProperty] private string _battleTypeText = "";
+    /// <summary>"Tiers VIII–X · 12 v 12".</summary>
+    [ObservableProperty] private string _lineupText = "";
+    /// <summary>Date, server, client version and, for a recorded battle, when its statistics are from.</summary>
+    [ObservableProperty] private string _detailsText = "";
+
+    // The strip above the tables: each team's averages around the strength estimate.
+    [ObservableProperty] private TeamStrip _friendlyStrip = TeamStrip.Empty;
+    [ObservableProperty] private TeamStrip _enemyStrip = TeamStrip.Empty;
+    /// <summary>The two shares of the strength estimate as whole per cent ("51", "49"); "–" without an estimate.</summary>
+    [ObservableProperty] private string _friendlyStrengthText = "–";
+    [ObservableProperty] private string _enemyStrengthText = "–";
     [ObservableProperty] private TeamSummary? _friendlySummary;
     [ObservableProperty] private TeamSummary? _enemySummary;
     [ObservableProperty] private double? _friendlyShare;
@@ -202,7 +225,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         [new(null, "Battle's mode"), .. GameModes.All.Select(m => new GameModeOption(m, GameModes.Label(m)))];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EffectiveGameMode), nameof(IsRandomMode), nameof(TableBadge), nameof(TableBadgeTip))]
+    [NotifyPropertyChangedFor(nameof(EffectiveGameMode), nameof(IsRandomMode), nameof(TableBadgeTip))]
     private GameModeOption _selectedGameMode;
 
     /// <summary>The mode the columns show: the picked one, or for "Battle's mode" the one of the battle on screen.</summary>
@@ -220,34 +243,18 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         [new(0, TierFilter.Label(0)), .. TierFilter.Levels.Select(t => new StatsFilterOption(t, TierFilter.Label(t)))];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatsMinTier), nameof(IsStatsFilterActive), nameof(TableBadge), nameof(TableBadgeTip), nameof(ShowBothLines))]
+    [NotifyPropertyChangedFor(nameof(StatsMinTier), nameof(IsStatsFilterActive), nameof(TableBadgeTip), nameof(AccountLineLabel))]
     private StatsFilterOption _selectedStatsFilter;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TableBadge), nameof(TableBadgeTip), nameof(ShowBothLines))]
-    private StatsView _statsViewMode;
-
-    public bool ShowBothLines => IsStatsFilterActive && StatsViewMode == StatsView.Both;
 
     [ObservableProperty] private bool _rememberStatsFilter;
 
     public int StatsMinTier => SelectedStatsFilter.MinTier;
     public bool IsStatsFilterActive => StatsMinTier > 0;
 
-    /// <summary>What the stat columns show, on each team table: "ALL TIERS", "TIER VI+", "ALL TIERS / TIER VI+".</summary>
-    public string TableBadge => (IsRandomMode ? "" : GameModes.Badge(EffectiveGameMode) + " · ")
-        + (!IsStatsFilterActive || StatsViewMode == StatsView.Overall ? TierFilter.Badge(0)
-        : StatsViewMode == StatsView.Filtered ? TierFilter.Badge(StatsMinTier)
-        : TierFilter.Badge(0) + " / " + TierFilter.Badge(StatsMinTier));
-
+    /// <summary>What the lines of a cell count, as the tooltip of their labels.</summary>
     public string TableBadgeTip => (IsRandomMode ? "" : ModeTip + " ") + (!IsStatsFilterActive
         ? IsRandomMode ? "Battles, win rate, damage, XP and PR over all of the player's Random battles (official account totals)." : ""
-        : StatsViewMode switch
-        {
-            StatsView.Overall => $"Overall statistics shown; the {TierFilter.Label(StatsMinTier)} filter is set but switched to Overall. Hover a player for both.",
-            StatsView.Filtered => $"Battles, win rate, damage, XP and PR over the player's {TierFilter.Label(StatsMinTier)} ships only: the official per-ship totals added up and recalculated by Foretop. Team averages and the strength estimate use them too. 7-day values are not available per tier.",
-            _ => $"First line: overall. Second line: {TierFilter.Label(StatsMinTier)} only (calculated by Foretop from the official per-ship totals).",
-        });
+        : $"Account line: battles, win rate, damage, XP and PR over the player's {TierFilter.Label(StatsMinTier)} ships only, in place of the whole account: the official per-ship totals added up and recalculated by Foretop. Team averages and the strength estimate use them too. Hover a player for the whole account. 7-day values are not available per tier.");
 
     private string ModeTip => EffectiveGameMode switch
     {
@@ -256,15 +263,55 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     };
 
     partial void OnSelectedStatsFilterChanged(StatsFilterOption value) => ApplyStatsFilter();
-    partial void OnStatsViewModeChanged(StatsView value) => ApplyStatsFilter();
     partial void OnRememberStatsFilterChanged(bool value) => SaveStatsFilter();
 
     private void ApplyStatsFilter()
     {
-        foreach (var r in FriendlyRows.Concat(EnemyRows)) r.SetStatsFilter(StatsMinTier, StatsViewMode, EffectiveGameMode);
+        foreach (var r in FriendlyRows.Concat(EnemyRows)) r.SetStatsFilter(StatsMinTier, EffectiveGameMode);
         UpdateTeamSummaries();
         ApplySort();
         SaveStatsFilter();
+        FiltersChanged();
+    }
+
+    // ------------------------------------------------------------------ the Filters menu
+
+    /// <summary>The Filters menu of the toolbar is open (narrower windows fold class, tier, mode and statistics into it).</summary>
+    [ObservableProperty] private bool _isFiltersOpen;
+
+    /// <summary>What is set, on the Filters button: "Random · Tier X+ · all classes".</summary>
+    public string FiltersSummary
+    {
+        get
+        {
+            var classes = new[] { (ShowDD, "DD"), (ShowCA, "CA"), (ShowBB, "BB"), (ShowCV, "CV"), (ShowSS, "SS") };
+            var shown = classes.Where(c => c.Item1).Select(c => c.Item2).ToList();
+            return string.Join(" · ", new[]
+            {
+                SelectedGameMode.Label,
+                SelectedStatsFilter.Label,
+                shown.Count == classes.Length ? "all classes" : shown.Count == 0 ? "no class" : string.Join(" ", shown),
+                SelectedTier == TierOptions[0] ? null : "ship tier " + SelectedTier,
+            }.Where(s => s is not null));
+        }
+    }
+
+    /// <summary>Rows are hidden or statistics narrowed: the Filters button is marked.</summary>
+    public bool IsFiltered => IsStatsFilterActive || SelectedTier != TierOptions[0] || !(ShowDD && ShowCA && ShowBB && ShowCV && ShowSS);
+
+    private void FiltersChanged()
+    {
+        OnPropertyChanged(nameof(FiltersSummary));
+        OnPropertyChanged(nameof(IsFiltered));
+    }
+
+    /// <summary>Every class and ship tier shown again, statistics over all tiers. The game mode stays.</summary>
+    [RelayCommand]
+    private void ResetFilters()
+    {
+        ShowDD = ShowCA = ShowBB = ShowCV = ShowSS = true;
+        SelectedTier = TierOptions[0];
+        SelectedStatsFilter = StatsFilterOptions[0];
     }
 
     /// <summary>False in development runs (--stats-filter), which must not change the saved choice.</summary>
@@ -275,13 +322,11 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         if (!PersistStatsFilter) return;
         var cur = _host.Settings.Current;
         var tier = RememberStatsFilter ? StatsMinTier : 0;
-        var view = StatsViewMode.ToString();
         var mode = SelectedGameMode.Key;
-        if (cur.RememberStatsFilter == RememberStatsFilter && cur.StatsMinTier == tier && cur.StatsView == view && cur.StatsMode == mode) return;
+        if (cur.RememberStatsFilter == RememberStatsFilter && cur.StatsMinTier == tier && cur.StatsMode == mode) return;
         var s = _host.Settings.Clone();
         s.RememberStatsFilter = RememberStatsFilter;
         s.StatsMinTier = tier;
-        s.StatsView = view;
         s.StatsMode = mode;
         _host.Settings.TrySave(s); // the choice still applies for this run when the file cannot be written
     }
@@ -291,46 +336,81 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     /// <summary>The statistics columns of the team tables, each with a show/hide tick (Columns button, header right-click).</summary>
     public IReadOnlyList<LiveColumnChoice> ColumnChoices { get; }
 
+    /// <summary>
+    /// The lines of every cell: in this ship, and the whole account. At least one is always ticked; turning the last
+    /// one off turns the other on.
+    /// </summary>
+    public IReadOnlyList<LiveColumnChoice> LineChoices { get; }
+
+    /// <summary>Saved with the hidden columns (<see cref="Core.Settings.AppSettings.HiddenLiveColumns"/>) when the line is off.</summary>
+    public const string ShipLineKey = LiveColumns.ShipLine, AccountLineKey = LiveColumns.AccountLine;
+
+    public bool ShowShipLine => LineChoices[0].IsShown;
+    public bool ShowAccountLine => LineChoices[1].IsShown;
+
     /// <summary>Headers of the columns the user turned off; the team tables leave them out.</summary>
     [ObservableProperty] private IReadOnlyList<string> _hiddenColumns;
 
     [ObservableProperty] private bool _isColumnPickerOpen;
 
-    public string ColumnButtonText
-    {
-        get
-        {
-            var shown = ColumnChoices.Count(c => c.IsShown);
-            return shown == ColumnChoices.Count ? "Columns" : $"Columns ({shown}/{ColumnChoices.Count})";
-        }
-    }
+    /// <summary>"Columns 5/7": how many of the statistics are ticked.</summary>
+    public string ColumnButtonText => $"Columns {ColumnChoices.Count(c => c.IsShown)}/{ColumnChoices.Count}";
+
+    /// <summary>Ticked columns the window has no room for right now ("DMG, KARMA"); empty when all are on screen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ColumnButtonTip), nameof(HasColumnsLeftOut))]
+    private string _columnsLeftOut = "";
+
+    public bool HasColumnsLeftOut => ColumnsLeftOut.Length > 0;
+
+    public string ColumnButtonTip => "Choose which statistics and lines the team tables show (also: right-click a column header)"
+        + (HasColumnsLeftOut ? $"\nNo room right now for: {ColumnsLeftOut}. The values are in each row's tooltip." : "");
+
+    /// <summary>Told by the team tables after each fit: the columns that had to step out for lack of width.</summary>
+    internal void SetColumnsLeftOut(IReadOnlyList<string> headers) => ColumnsLeftOut = string.Join(", ", headers);
+
+    /// <summary>
+    /// What the account line of a cell is called: "ACCT", or the statistics filter ("VIII+", "XI") while one is set,
+    /// because the line then counts only the ships of that filter.
+    /// </summary>
+    public string AccountLineLabel => IsStatsFilterActive ? TierFilter.Badge(StatsMinTier).Replace("TIER ", "") : "ACCT";
 
     /// <summary>False in development runs (--hide-columns), which must not change the saved choice.</summary>
     public bool PersistColumns { get; set; } = true;
 
     private bool _settingColumns;
 
-    private List<string> HiddenKeys() => ColumnChoices.Where(c => !c.IsShown).Select(c => c.Key).ToList();
+    private List<string> HiddenKeys() => ColumnChoices.Concat(LineChoices).Where(c => !c.IsShown).Select(c => c.Key).ToList();
 
-    /// <summary>Show exactly the columns not listed (development runs and the Show all button).</summary>
+    /// <summary>Show exactly the columns and lines not listed (development runs and the Show all button).</summary>
     public void SetHiddenColumns(IEnumerable<string> keys)
     {
-        var set = new HashSet<string>(keys, StringComparer.OrdinalIgnoreCase);
+        var set = LiveColumns.Migrate(keys);
+        if (LineChoices.All(c => set.Contains(c.Key))) set.Remove(ShipLineKey);
         _settingColumns = true;
-        try { foreach (var c in ColumnChoices) c.IsShown = !set.Contains(c.Key); }
+        try { foreach (var c in ColumnChoices.Concat(LineChoices)) c.IsShown = !set.Contains(c.Key); }
         finally { _settingColumns = false; }
-        OnColumnChoiceChanged();
+        OnColumnChoiceChanged(null);
     }
 
     [RelayCommand]
     private void ShowAllColumns() => SetHiddenColumns([]);
 
-    private void OnColumnChoiceChanged()
+    private void OnColumnChoiceChanged(LiveColumnChoice? changed)
     {
         if (_settingColumns) return;
+        // The last line was unticked: the other one takes its place.
+        if (changed is { IsShown: false } && LineChoices.Contains(changed) && !LineChoices.Any(c => c.IsShown))
+        {
+            _settingColumns = true;
+            try { LineChoices.First(c => c != changed).IsShown = true; }
+            finally { _settingColumns = false; }
+        }
         var keys = HiddenKeys();
         HiddenColumns = keys;
         OnPropertyChanged(nameof(ColumnButtonText));
+        OnPropertyChanged(nameof(ShowShipLine));
+        OnPropertyChanged(nameof(ShowAccountLine));
         if (!PersistColumns) return;
         var cur = _host.Settings.Current.HiddenLiveColumns ?? [];
         if (cur.Count == keys.Count && cur.All(k => keys.Contains(k, StringComparer.OrdinalIgnoreCase))) return;
@@ -360,10 +440,21 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     /// <param name="save">False for "Refresh" on a recorded battle: show current statistics without replacing the
     /// statistics recorded at the time.</param>
-    /// <summary>The title again once the game's map names are known (they load in the background after start).</summary>
+    /// <summary>The map's name again once the game's map names are known (they load in the background after start).</summary>
     public void RefreshNames()
     {
-        if (_arena is { } info) Title = $"{BattleTypes.Label(info.BattleType, info.MatchGroup)} · {info.MapName}";
+        if (_arena is { } info) MapName = info.MapName;
+    }
+
+    /// <summary>"Tiers VIII–X · 12 v 12": the tiers of the ships in the battle (known once the ship list is) and the team size.</summary>
+    private void UpdateLineup()
+    {
+        var tiers = _rowsByName.Values.Select(r => r.Tier).Where(t => t > 0).ToList();
+        var players = _arena is { PlayersPerTeam: > 0 } a ? $"{a.PlayersPerTeam} v {a.PlayersPerTeam}" : null;
+        var range = tiers.Count == 0 ? null
+            : tiers.Min() == tiers.Max() ? "Tier " + ShipLabels.TierMark(tiers.Min())
+            : $"Tiers {ShipLabels.TierMark(tiers.Min())}–{ShipLabels.TierMark(tiers.Max())}";
+        LineupText = string.Join(" · ", new[] { range, players }.Where(s => s is not null));
     }
 
     /// <summary>The recorded battle shown with current statistics after Refresh (Refresh again must not save either).</summary>
@@ -397,7 +488,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
                 ? old
                 : new PlayerSummary { Name = v.Name, Relation = v.Relation, ShipId = v.ShipId, IsBot = v.IsBot };
             var row = new PlayerRowViewModel(summary, _host.Ships.Get(v.ShipId), battleRegion, _host.ShipData.FindById(v.ShipId));
-            row.SetStatsFilter(StatsMinTier, StatsViewMode, EffectiveGameMode);
+            row.SetStatsFilter(StatsMinTier, EffectiveGameMode);
             _rowsByName[v.Name] = row;
             (v.IsFriendly ? FriendlyRows : EnemyRows).Add(row);
         }
@@ -405,20 +496,21 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         ApplySort();
         HasBattle = true;
         IsInBattle = live;
-        Title = $"{BattleTypes.Label(info.BattleType, info.MatchGroup)} · {info.MapName}";
-        Subtitle = string.Join("  ·  ", new[]
+        MapName = info.MapName;
+        SourceText = live ? "Live" : stored is null ? "From file" : "From history";
+        BattleTypeText = BattleTypes.Label(info.BattleType, info.MatchGroup);
+        DetailsText = string.Join("  ·  ", new[]
         {
-            live ? "Live" : stored is null ? "From file" : $"From history · stats as of {stored.DetectedAt.LocalDateTime:g}",
+            stored is null ? null : $"stats as of {stored.DetectedAt.LocalDateTime:g}",
             stored is { OthersRemoved: true } ? $"other players removed after {Core.Data.PrivacyCleanup.RetentionDays} days (privacy)" : null,
             info.StartedAt?.ToString("g"),
-            info.PlayersPerTeam > 0 ? $"{info.PlayersPerTeam} vs {info.PlayersPerTeam}" : null,
             Regions.Label(battleRegion),
             info.ClientVersion is null ? null : "client " + info.ClientVersion.Replace(", ", "."),
         }.Where(s => !string.IsNullOrEmpty(s)));
+        UpdateLineup();
 
         OnPropertyChanged(nameof(EffectiveGameMode));
         OnPropertyChanged(nameof(IsRandomMode));
-        OnPropertyChanged(nameof(TableBadge));
         OnPropertyChanged(nameof(TableBadgeTip));
         OnPropertyChanged(nameof(CanReturnToLive));
         UpdateTeamSummaries();
@@ -524,13 +616,14 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         }
         FriendlyView.Refresh();
         EnemyView.Refresh();
+        UpdateLineup();
     }
 
     private void UpdateTeamSummaries()
     {
         // Team averages and the strength estimate follow the statistics the columns show.
         // In another game mode the averages are that mode's; the strength estimate stays on Random-battle PR (it needs PR).
-        var project = StatsMinTier > 0 && StatsViewMode != StatsView.Overall;
+        var project = IsStatsFilterActive;
         var mode = EffectiveGameMode;
         PlayerSummary Shown(PlayerSummary p, GameMode m) => project ? TierFilter.Project(GameModes.Project(p, m), StatsMinTier) : GameModes.Project(p, m);
         FriendlySummary = TeamSummary.From(FriendlyRows.Select(r => Shown(r.Summary, mode)).ToList());
@@ -543,7 +636,26 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         ComparisonText = FriendlyShare is double s
             ? $"Estimated strength (average PR): {s:P0} vs {1 - s:P0} — an indication from past stats, not a prediction"
             : "Strength estimate needs PR for at least 3 players per team";
+        FriendlyStrengthText = FriendlyShare is double fs ? Math.Round(fs * 100).ToString("0") : "–";
+        EnemyStrengthText = FriendlyShare is double es ? (100 - Math.Round(es * 100)).ToString("0") : "–";
+        FriendlyStrip = Strip(FriendlySummary);
+        EnemyStrip = Strip(EnemySummary);
         BuildComparison(FriendlySummary, EnemySummary);
+    }
+
+    private static TeamStrip Strip(TeamSummary s)
+    {
+        var c = System.Globalization.CultureInfo.CurrentCulture;
+        var notes = new List<string>();
+        if (s.Hidden > 0) notes.Add($"{s.Hidden} hidden");
+        if (s.Bots > 0) notes.Add($"{s.Bots} bots");
+        return new TeamStrip(
+            s.AvgPr is double pr ? pr.ToString("N0", c) : "—",
+            s.AvgWinRate is double wr ? wr.ToString("0.0", c) + "%" : "—",
+            s.AvgDamage is double d ? d.ToString("N0", c) : "—",
+            s.AvgBattles is double b ? b.ToString("N0", c) : "—",
+            notes.Count > 0 ? string.Join(", ", notes) : null,
+            $"Averages over {s.WithStats} of {s.Players} players with public statistics (derived from official API values). PR average over {s.PrCount} players (third-party).");
     }
 
     private void BuildComparison(TeamSummary f, TeamSummary e)
@@ -662,6 +774,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     {
         FriendlyView.Refresh();
         EnemyView.Refresh();
+        FiltersChanged();
     }
 
     /// <summary>

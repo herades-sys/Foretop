@@ -34,6 +34,7 @@ public static class ColumnFit
 /// actually show. Each column's need is measured from the rendered content (widest cell or header), so fonts, themes,
 /// two-line cells and tags are covered without fixed pixel values; <see cref="ColumnLayout"/> then decides the widths
 /// and which optional columns are hidden. Every grid of the group gets the same widths, so columns line up.
+/// With <see cref="Lines"/> set, the rows of the grids also share the height there is (<see cref="RowLayout"/>).
 /// </summary>
 public sealed class ColumnFitGroup
 {
@@ -48,6 +49,15 @@ public sealed class ColumnFitGroup
     public IReadOnlyList<string> Hidden { get; private set; } = [];
 
     public event Action? HiddenChanged;
+
+    /// <summary>
+    /// Lines a row holds (1 or 2). Above 0 the group also sets the row height of its grids, so that the rows share
+    /// the height of the table; 0 leaves the row height alone.
+    /// </summary>
+    public int Lines { get; set; }
+
+    /// <summary>Compact mode: rows as low as their lines allow.</summary>
+    public bool Dense { get; set; }
 
     public void Add(DataGrid grid)
     {
@@ -116,10 +126,31 @@ public sealed class ColumnFitGroup
             HiddenChanged?.Invoke();
         }
 
-        // A column shown for the first time (or again) is measured on the next pass; settle at most twice in a row.
-        if ((newlyShown || unmeasured) && _settle < 2) { _settle++; Request(); }
+        var rowsChanged = Lines > 0 && FitRows(grids);
+
+        // A column shown for the first time (or again) is measured on the next pass, and another row height can bring
+        // or remove a scroll bar, which changes the width; settle at most twice in a row.
+        if ((newlyShown || unmeasured || rowsChanged) && _settle < 2) { _settle++; Request(); }
         else _settle = 0;
     }
+
+    /// <summary>One row height for every grid, from the lowest rows area and the fullest grid. True when it changed.</summary>
+    private bool FitRows(List<DataGrid> grids)
+    {
+        var height = RowLayout.Solve(grids.Min(RowsArea), grids.Max(g => g.Items.Count), Lines, Dense);
+        var changed = false;
+        foreach (var g in grids)
+        {
+            if (Math.Abs(g.RowHeight - height) < 0.5) continue;
+            g.RowHeight = height;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Height the rows can use: the scroll area below the column headers.</summary>
+    private static double RowsArea(DataGrid grid) =>
+        Descendants<ScrollContentPresenter>(grid).FirstOrDefault() is { ActualHeight: > 0 } p ? p.ActualHeight : 0;
 
     /// <summary>Width the column needs: its widest realised cell or its header, at their natural (untrimmed) size. The
     /// width of every cell is added to <paramref name="cells"/>.</summary>

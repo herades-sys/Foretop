@@ -12,12 +12,12 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 474 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+- 487 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup, tier and class texts, clan leagues) and 79 of the
+  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle) and 90 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
   keyboard, theme colours, the question window, value converters, league colours in every theme, the text size of
-  every kind of list, tooltip and menu). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
+  every kind of list, tooltip and menu, the layout of the Live Battle page). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
   every push.
 - With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
   real 24-player replay parsed with all players linked, and the pages rendered at 1080×600 and at 150 % text size
@@ -37,6 +37,14 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   measures each. Before the fix the first four measured 2.25, afterwards all six 1.5. On screen: the column list and
   the Mode drop-down of Live Battle were opened at 150 % and have the size of the text around them; with the window
   reaching past the right edge of the screen, the column list moved left and stayed whole.
+- The rebuilt Live Battle page (2026-12-05, a development build, one 1920×1080 screen at 100 % Windows scaling, the
+  roster of a real 12 v 12 battle opened from its replay file): rendered maximised at a text size of 100 %, 125 % and
+  150 %, at 1300×800, 1500×850 and 1080×600, in the Dark, Light and Chart Room themes, in compact mode, with one line
+  a row, with a statistics filter set, as Comparison and between battles. At 150 % all 12 rows of both teams
+  are on screen with WR, DMG, PR and KARMA; at 100 % and 125 % with every column. The Filters menu and the Columns
+  list were opened on screen at 150 %, and a drop-down list opened inside the Filters menu without closing it.
+  `LiveBattleLayoutTests` lays the page out at 1064 × 620 units (that screen at 150 %) and at 1700 × 900; with the
+  row height or the mirror order broken on purpose, three of its tests fail.
 
 ## Not yet checked by hand (December 2026 audit, P2)
 
@@ -58,6 +66,10 @@ setting yet:
 | The questions in Foretop's own window (closing during a battle to install an update, opening a file, saving the CSV) | The window was rendered at 100 % and 150 % and its answers are tested; by hand: answer each with the mouse, Enter and Esc |
 | Battle types Co-op and Operation are named correctly (audit B-08) | Needs a `tempArenaInfo.json` or replay of one real Co-op battle and one Operation; the development PC has only a Random battle |
 | Lists at a large text size on the PC that reported it (1.13.0: the column list of Live Battle too large and cut off at 150 %) | With the fixed version on that PC: Settings → Text size 150 %, window maximised, open **Columns** in Live Battle, a drop-down list, **Ships** in the Analytics filters and type three letters in Player Profiles. Each list must have the size of the text around it and be whole. The last two were measured by `TextScaleTests` only, not looked at on screen; a screen with Windows scaling above 100 % was not available |
+| The rebuilt Live Battle page during a battle in the game (statistics arriving row by row, the LIVE badge, "Back to current battle") | Play a battle with the page open; so far only the roster of a replay file was shown, with statistics from the cache |
+| The rebuilt Live Battle page on a PC set to a text size of 150 % by its user, and with Windows scaling above 100 % | Maximise the window: both teams must be on screen without scrolling. Measured on the development PC only (100 % Windows scaling, text size set by a development switch) |
+| The rebuilt Live Battle page with the mouse and the keyboard: the Filters menu (class chips, drop-down lists, Reset, Esc), Tab order of the toolbar, sorting by a column header in the mirrored table | By hand in the running app; opening the menus and one drop-down list was checked on screen, the rest not |
+| The rebuilt Live Battle page in battles with fewer or more than 12 players a team, and in Co-op, Operations and Ranked (no PR column) | Needs such battles or their replay files; the development PC has one 12 v 12 Random battle |
 | Clan tag colours during a battle in the game, and beside the game's own colours | Play a battle and compare a few tags with the game's team list (Tab); the tooltip of a coloured tag must name the league. Checked so far from a replay file's roster, not while a battle ran. A clan in the Hurricane League was not in that battle; its colour is covered by the tests and the theme check only |
 | Clan tag colours while a Clan Battles season runs | The check of 2026-12-04 fell between two seasons. During a season, compare a clan that has just changed league: the colour follows within 12 hours (Refresh after "Mark cache stale" at once) |
 

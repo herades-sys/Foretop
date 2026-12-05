@@ -4,14 +4,97 @@
              xmlns:views="clr-namespace:Foretop.App.Views"
              x:Name="Root">
     <UserControl.Resources>
-        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <!-- A cell of values: up to three lines (in this ship, whole account, filtered account), right-aligned. The enemy
+             table is the mirror image of the friendly one and aligns them left. -->
+        <Style x:Key="Lines" TargetType="StackPanel">
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Block.TextAlignment" Value="Right" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Mirrored, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="HorizontalAlignment" Value="Left" />
+                    <Setter Property="Block.TextAlignment" Value="Left" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
-        <!-- Number columns: header text over the right-aligned values -->
+        <!-- One line of a cell. Fixed line heights, so the lines of every cell of a row stand at the same height. -->
+        <Style x:Key="Line" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+            <Setter Property="LineHeight" Value="16" />
+        </Style>
+        <!-- In this ship: the first line -->
+        <Style x:Key="ShipLine" TargetType="TextBlock" BasedOn="{StaticResource Line}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ShipHost" TargetType="Grid">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Whole account: smaller under the ship line, full size when it is the only line -->
+        <Style x:Key="AcctLine" TargetType="TextBlock" BasedOn="{StaticResource Line}">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="LineHeight" Value="14" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="LineHeight" Value="16" />
+                    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AccountLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- What each line is: small labels between the names and the values -->
+        <Style x:Key="LineLabel" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+            <Setter Property="LineHeight" Value="14" />
+        </Style>
+        <Style x:Key="ShipLabel" TargetType="TextBlock" BasedOn="{StaticResource LineLabel}">
+            <Setter Property="LineHeight" Value="16" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AcctLabel" TargetType="TextBlock" BasedOn="{StaticResource LineLabel}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="LineHeight" Value="16" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AccountLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Number columns: header text over the values, on the side they are aligned to -->
         <Style x:Key="NumHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
             <Setter Property="HorizontalContentAlignment" Value="Right" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Mirrored, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="NameHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Mirrored, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="HorizontalContentAlignment" Value="Right" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Storyboard x:Key="Pulse" RepeatBehavior="Forever" AutoReverse="True">
             <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.25" Duration="0:0:0.7" />
@@ -25,7 +108,7 @@
             <Separator />
             <MenuItem Header="Copy player name" Click="OnCopyName" />
         </ContextMenu>
-        <!-- Right-click on the column headers: which statistics columns to show (same list as Live Battle → Columns) -->
+        <!-- Right-click on the column headers: which statistics to show (same list as Live Battle → Columns) -->
         <ContextMenu x:Key="ColumnMenu" x:Shared="False" ItemsSource="{Binding ColumnChoices}">
             <ContextMenu.ItemContainerStyle>
                 <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
@@ -39,218 +122,228 @@
         </ContextMenu>
     </UserControl.Resources>
 
-    <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
-        <DockPanel>
-            <!-- Team header -->
-            <Border DockPanel.Dock="Top" BorderBrush="{Binding Accent, ElementName=Root}" BorderThickness="0,3,0,0" CornerRadius="6,6,0,0"
-                    Padding="12,8">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding Header, ElementName=Root}" Style="{StaticResource H2}"
-                               Foreground="{Binding Accent, ElementName=Root}" VerticalAlignment="Center" />
-                    <Border DockPanel.Dock="Left" Margin="10,0,0,0" Padding="7,1" CornerRadius="{DynamicResource RadiusChip}" VerticalAlignment="Center"
-                            BorderBrush="{Binding Accent, ElementName=Root}" BorderThickness="1" ToolTip="{Binding BadgeTip, ElementName=Root}"
-                            Visibility="{Binding Badge, ElementName=Root, Converter={StaticResource NullVis}}">
-                        <TextBlock Text="{Binding Badge, ElementName=Root}" FontSize="10.5" FontWeight="SemiBold"
-                                   Foreground="{Binding Accent, ElementName=Root}" />
-                    </Border>
-                    <TextBlock x:Name="HiddenText" DockPanel.Dock="Right" Style="{StaticResource Dim}" FontSize="11" FontStyle="Italic"
-                               Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
-                               ToolTip="Not enough width for every column. Widen the window to show them; the values are also in each row's tooltip and the player's profile." />
-                    <TextBlock x:Name="SummaryText" Style="{StaticResource Dim}" FontSize="11.5" Margin="14,0,0,0"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                </DockPanel>
-            </Border>
+    <!-- 12 rows: no row virtualisation, so the column fitter sees every name. The rows share the height of the table
+         (ColumnFitGroup.Lines), so a team is on screen without scrolling wherever the window allows it. -->
+    <DataGrid x:Name="Grid" ItemsSource="{Binding Rows, ElementName=Root}" MouseDoubleClick="OnRowDoubleClick" views:GridKeys.EnterOpens="True"
+              AutomationProperties.Name="{Binding Header, ElementName=Root, TargetNullValue=''}"
+              EnableRowVirtualization="False" LoadingRow="OnLoadingRow" UnloadingRow="OnUnloadingRow" ContextMenu="{StaticResource ColumnMenu}"
+              ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="30000">
+        <DataGrid.RowStyle>
+            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                <Setter Property="ToolTip" Value="{Binding Tooltip}" />
+                <Setter Property="ContextMenu" Value="{StaticResource RowMenu}" />
+            </Style>
+        </DataGrid.RowStyle>
 
-            <!-- 12 rows: no row virtualisation, so the column fitter sees every name -->
-            <DataGrid x:Name="Grid" ItemsSource="{Binding Rows, ElementName=Root}" MouseDoubleClick="OnRowDoubleClick" views:GridKeys.EnterOpens="True"
-                      AutomationProperties.Name="{Binding Header, ElementName=Root, TargetNullValue=''}"
-                      EnableRowVirtualization="False" LoadingRow="OnLoadingRow" UnloadingRow="OnUnloadingRow" ContextMenu="{StaticResource ColumnMenu}"
-                      ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="30000">
-                <DataGrid.RowStyle>
-                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                        <Setter Property="ToolTip" Value="{Binding Tooltip}" />
-                        <Setter Property="ContextMenu" Value="{StaticResource RowMenu}" />
-                    </Style>
-                </DataGrid.RowStyle>
+        <!-- In the order of the friendly table; the enemy table shows them the other way round (TeamTable.Mirrored) -->
+        <DataGrid.Columns>
+            <!-- Ship. The first column to go when the table gets narrow: the ship then stands under the player's name,
+                 so nothing is lost. -->
+            <DataGridTemplateColumn x:Name="ShipColumn" Header="SHIP" Width="Auto" MinWidth="130" SortMemberPath="Tier" HeaderStyle="{StaticResource NameHeader}"
+                                    views:ColumnFit.Flex="1" views:ColumnFit.HidePriority="12">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <DockPanel x:Name="line" LastChildFill="True" HorizontalAlignment="Left">
+                            <Image x:Name="icon" DockPanel.Dock="Left" Source="{Binding ShipIcon}" Width="34" Height="20" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0" />
+                            <TextBlock x:Name="cls" DockPanel.Dock="Left" Text="{Binding ClassShort}" Foreground="{Binding ShipClass, Converter={StaticResource ClassBrush}}"
+                                       FontWeight="SemiBold" FontSize="11" Width="20" VerticalAlignment="Center" />
+                            <TextBlock x:Name="tier" DockPanel.Dock="Left" Text="{Binding TierText}" Style="{StaticResource Dim}" FontSize="11" Width="26"
+                                       VerticalAlignment="Center" />
+                            <!-- A ship in testing: marked beside the name, where it cannot be cut off -->
+                            <Border x:Name="test" DockPanel.Dock="Left" BorderBrush="{DynamicResource StatusAmber}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                                    Padding="3,0" Margin="0,0,5,0" VerticalAlignment="Center" ToolTip="Ship in testing: no ship statistics are shown, only the player's account"
+                                    Visibility="{Binding IsTestShip, Converter={StaticResource BoolVis}}">
+                                <TextBlock Text="TEST" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusAmber}" />
+                            </Border>
+                            <TextBlock Text="{Binding ShipNameShown}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Mirrored, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                                <Setter TargetName="line" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="icon" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="icon" Property="Margin" Value="6,0,0,0" />
+                                <Setter TargetName="cls" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="cls" Property="TextAlignment" Value="Right" />
+                                <Setter TargetName="tier" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="tier" Property="TextAlignment" Value="Right" />
+                                <Setter TargetName="test" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="test" Property="Margin" Value="5,0,0,0" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                <DataGrid.Columns>
-                    <!-- Player -->
-                    <DataGridTemplateColumn Header="PLAYER" Width="*" MinWidth="110" SortMemberPath="Name" views:ColumnFit.Flex="1">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <DockPanel LastChildFill="True">
-                                    <!-- The tag in the colour of the clan's Clan Battles league, as in the game; dim without one -->
-                                    <TextBlock DockPanel.Dock="Left" Text="{Binding ClanTag}" Style="{StaticResource Dim}" Margin="0,0,4,0"
-                                               Foreground="{Binding ClanLeague, Converter={StaticResource LeagueBrush}}"
-                                               Visibility="{Binding ClanTag, Converter={StaticResource NullVis}}" />
-                                    <TextBlock x:Name="state" DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Dim}" FontSize="11"
-                                               FontStyle="Italic" Margin="6,0,4,0" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                </DockPanel>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelf}" Value="True">
-                                        <Setter TargetName="name" Property="FontWeight" Value="Bold" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsLoading}" Value="True">
-                                        <DataTrigger.EnterActions>
-                                            <BeginStoryboard x:Name="pulse" Storyboard="{StaticResource Pulse}" />
-                                        </DataTrigger.EnterActions>
-                                        <DataTrigger.ExitActions>
-                                            <StopStoryboard BeginStoryboardName="pulse" />
-                                        </DataTrigger.ExitActions>
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <!-- Player; with the ship under the name where the ship column has no room (TeamTable.StackShip) -->
+            <DataGridTemplateColumn x:Name="PlayerColumn" Header="PLAYER" Width="*" MinWidth="110" SortMemberPath="Name" HeaderStyle="{StaticResource NameHeader}"
+                                    views:ColumnFit.Flex="1">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel VerticalAlignment="Center">
+                            <DockPanel x:Name="nameLine" LastChildFill="True" HorizontalAlignment="Left" Height="16">
+                                <TextBlock x:Name="state" DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Dim}" FontSize="11"
+                                           FontStyle="Italic" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                <!-- The tag in the colour of the clan's Clan Battles league, as in the game; dim without one -->
+                                <TextBlock x:Name="tag" DockPanel.Dock="Left" Text="{Binding ClanTag}" Style="{StaticResource Dim}" Margin="0,0,4,0" VerticalAlignment="Center"
+                                           Foreground="{Binding ClanLeague, Converter={StaticResource LeagueBrush}}"
+                                           Visibility="{Binding ClanTag, Converter={StaticResource NullVis}}" />
+                                <TextBlock x:Name="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DockPanel x:Name="shipLine" LastChildFill="True" HorizontalAlignment="Left" Height="14" Visibility="Collapsed">
+                                <Image x:Name="icon" DockPanel.Dock="Left" Source="{Binding ShipIcon}" Width="22" Height="13" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,5,0" />
+                                <TextBlock x:Name="cls" DockPanel.Dock="Left" Text="{Binding ClassShort}" Foreground="{Binding ShipClass, Converter={StaticResource ClassBrush}}"
+                                           FontWeight="SemiBold" FontSize="10.5" Width="19" VerticalAlignment="Center" />
+                                <TextBlock x:Name="tier" DockPanel.Dock="Left" Text="{Binding TierText}" Style="{StaticResource Dim}" FontSize="10.5" Width="24"
+                                           VerticalAlignment="Center" />
+                                <Border x:Name="test" DockPanel.Dock="Left" BorderBrush="{DynamicResource StatusAmber}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                                        Padding="3,0" Margin="0,0,5,0" VerticalAlignment="Center" ToolTip="Ship in testing: no ship statistics are shown, only the player's account"
+                                        Visibility="{Binding IsTestShip, Converter={StaticResource BoolVis}}">
+                                    <TextBlock Text="TEST" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource StatusAmber}" />
+                                </Border>
+                                <TextBlock Text="{Binding ShipNameShown}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </StackPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsSelf}" Value="True">
+                                <Setter TargetName="name" Property="FontWeight" Value="Bold" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard x:Name="pulse" Storyboard="{StaticResource Pulse}" />
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <StopStoryboard BeginStoryboardName="pulse" />
+                                </DataTrigger.ExitActions>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding StackShip, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                                <Setter TargetName="shipLine" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Mirrored, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                                <Setter TargetName="nameLine" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="state" Property="DockPanel.Dock" Value="Left" />
+                                <Setter TargetName="state" Property="Margin" Value="0,0,6,0" />
+                                <Setter TargetName="shipLine" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="icon" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="icon" Property="Margin" Value="5,0,0,0" />
+                                <Setter TargetName="cls" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="cls" Property="TextAlignment" Value="Right" />
+                                <Setter TargetName="tier" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="tier" Property="TextAlignment" Value="Right" />
+                                <Setter TargetName="test" Property="DockPanel.Dock" Value="Right" />
+                                <Setter TargetName="test" Property="Margin" Value="5,0,0,0" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                    <!-- Ship -->
-                    <DataGridTemplateColumn Header="SHIP" Width="Auto" MinWidth="130" SortMemberPath="Tier" views:ColumnFit.Flex="1">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <DockPanel LastChildFill="True">
-                                    <Image DockPanel.Dock="Left" Source="{Binding ShipIcon}" Width="34" Height="20" Stretch="Uniform"
-                                           RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0" />
-                                    <TextBlock DockPanel.Dock="Left" Text="{Binding ClassShort}" Foreground="{Binding ShipClass, Converter={StaticResource ClassBrush}}"
-                                               FontWeight="SemiBold" FontSize="11" Width="20" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Left" Text="{Binding TierText}" Style="{StaticResource Dim}" FontSize="11" Width="26"
-                                               VerticalAlignment="Center" />
-                                    <!-- A ship in testing: marked before the name, where it cannot be cut off -->
-                                    <Border DockPanel.Dock="Left" BorderBrush="{DynamicResource StatusAmber}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
-                                            Padding="3,0" Margin="0,0,5,0" VerticalAlignment="Center" ToolTip="Ship in testing: no ship statistics are shown, only the player's account"
-                                            Visibility="{Binding IsTestShip, Converter={StaticResource BoolVis}}">
-                                        <TextBlock Text="TEST" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource StatusAmber}" />
-                                    </Border>
-                                    <TextBlock Text="{Binding ShipNameShown}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,4,0" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <!-- What the lines of the value cells are; left out when cells have one line -->
+            <DataGridTemplateColumn x:Name="LabelColumn" Header="" Width="Auto" CanUserSort="False">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Style="{StaticResource Lines}" ToolTip="{Binding LinesTip, RelativeSource={RelativeSource AncestorType=views:TeamTable}}">
+                            <TextBlock Text="SHIP" Style="{StaticResource ShipLabel}" />
+                            <TextBlock Text="{Binding AccountLabel, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Style="{StaticResource AcctLabel}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="BATTLES" Width="Auto" HeaderStyle="{StaticResource NumHeader}" SortMemberPath="Battles">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-<StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding BattlesText}" Style="{StaticResource Num}" />
-                                    <TextBlock Text="{Binding BattlesText2}" Style="{StaticResource Num}" FontSize="10.5" Foreground="{StaticResource TextDim}"
-                                               Visibility="{Binding ShowSecond, Converter={StaticResource BoolVis}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <DataGridTemplateColumn x:Name="BattlesColumn" Header="BATTLES" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="7" SortMemberPath="Battles">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Style="{StaticResource Lines}">
+                            <TextBlock Text="{Binding ShipBattlesText}" Style="{StaticResource ShipLine}" />
+                            <TextBlock Text="{Binding BattlesText}" Style="{StaticResource AcctLine}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="WR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" SortMemberPath="WinRate">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-<StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding WinRateText}" Style="{StaticResource Num}"
-                                               Foreground="{Binding WinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
-                                    <TextBlock Text="{Binding WinRateText2}" Style="{StaticResource Num}" FontSize="10.5" Foreground="{Binding WinRateRated2, Converter={StaticResource Rating}, ConverterParameter=wr}"
-                                               Visibility="{Binding ShowSecond, Converter={StaticResource BoolVis}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <DataGridTemplateColumn x:Name="WinRateColumn" Header="WR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" SortMemberPath="WinRate">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Style="{StaticResource Lines}">
+                            <TextBlock Text="{Binding ShipWinRateText}" Style="{StaticResource ShipLine}" FontWeight="SemiBold"
+                                       Foreground="{Binding ShipWinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
+                            <TextBlock Text="{Binding WinRateText}" Style="{StaticResource AcctLine}"
+                                       Foreground="{Binding WinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="DMG" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="2" SortMemberPath="AvgDamage">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-<StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding AvgDamageText}" Style="{StaticResource Num}"
-                                               Foreground="{Binding DamageRatio, Converter={StaticResource Rating}, ConverterParameter=ratio}" />
-                                    <TextBlock Text="{Binding AvgDamageText2}" Style="{StaticResource Num}" FontSize="10.5" Foreground="{Binding DamageRatio2, Converter={StaticResource Rating}, ConverterParameter=ratio}"
-                                               Visibility="{Binding ShowSecond, Converter={StaticResource BoolVis}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <!-- Damage: coloured against the expected damage (wows-numbers), of that ship for the ship line -->
+            <DataGridTemplateColumn x:Name="DamageColumn" Header="DMG" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="5" SortMemberPath="AvgDamage">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Style="{StaticResource Lines}">
+                            <TextBlock Text="{Binding ShipAvgDamageText}" Style="{StaticResource ShipLine}"
+                                       Foreground="{Binding ShipDamageRatioRated, Converter={StaticResource Rating}, ConverterParameter=ratio}" />
+                            <TextBlock Text="{Binding AvgDamageText}" Style="{StaticResource AcctLine}"
+                                       Foreground="{Binding DamageRatio, Converter={StaticResource Rating}, ConverterParameter=ratio}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn x:Name="XpColumn" Header="XP" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="9" SortMemberPath="AvgXp">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-<StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding AvgXpText}" Style="{StaticResource Num}" />
-                                    <TextBlock Text="{Binding AvgXpText2}" Style="{StaticResource Num}" FontSize="10.5" Foreground="{StaticResource TextDim}"
-                                               Visibility="{Binding ShowSecond, Converter={StaticResource BoolVis}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <DataGridTemplateColumn x:Name="XpColumn" Header="XP" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="9" SortMemberPath="AvgXp">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Style="{StaticResource Lines}">
+                            <TextBlock Text="{Binding ShipAvgXpText}" Style="{StaticResource ShipLine}" />
+                            <TextBlock Text="{Binding AvgXpText}" Style="{StaticResource AcctLine}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn x:Name="PrColumn" Header="PR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="3" SortMemberPath="Pr">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-<StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding PrText}" Style="{StaticResource Num}" FontWeight="SemiBold"
-                                               Foreground="{Binding Pr, Converter={StaticResource Rating}, ConverterParameter=pr}" />
-                                    <TextBlock Text="{Binding PrText2}" Style="{StaticResource Num}" FontSize="10.5" Foreground="{Binding Pr2, Converter={StaticResource Rating}, ConverterParameter=pr}"
-                                               Visibility="{Binding ShowSecond, Converter={StaticResource BoolVis}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <!-- In-game karma from WoWS Karma (third party); off in Settings: column disabled -->
-                    <DataGridTemplateColumn x:Name="KarmaColumn" Header="KARMA" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="7" SortMemberPath="Karma">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock x:Name="k" Text="{Binding KarmaText}" Style="{StaticResource Num}" VerticalAlignment="Center" />
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding KarmaNegative}" Value="True">
-                                        <Setter TargetName="k" Property="Foreground" Value="{DynamicResource StatusRed}" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <!-- Statistics in the ship of this battle (not affected by the tier filter) -->
-                    <DataGridTemplateColumn Header="SHIP BTL" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="5" SortMemberPath="ShipBattles">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding ShipBattlesText}" Style="{StaticResource Num}" VerticalAlignment="Center" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <DataGridTemplateColumn Header="SHIP WR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="8" SortMemberPath="ShipWinRate">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding ShipWinRateText}" Style="{StaticResource Num}" VerticalAlignment="Center"
-                                           Foreground="{Binding ShipWinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <!-- Average damage in the ship of this battle; coloured against that ship's expected damage (wows-numbers) -->
-                    <DataGridTemplateColumn Header="SHIP DMG" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="4" SortMemberPath="ShipAvgDamage">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding ShipAvgDamageText}" Style="{StaticResource Num}" VerticalAlignment="Center"
-                                           Foreground="{Binding ShipDamageRatioRated, Converter={StaticResource Rating}, ConverterParameter=ratio}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <DataGridTemplateColumn x:Name="ShipPrColumn" Header="SHIP PR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="6" SortMemberPath="ShipPr">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding ShipPrText}" Style="{StaticResource Num}" FontWeight="SemiBold" VerticalAlignment="Center"
+            <!-- Personal Rating: in the ship as a tinted badge, the eye's first stop in a row -->
+            <DataGridTemplateColumn x:Name="PrColumn" Header="PR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" SortMemberPath="Pr">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel x:Name="lines" Style="{StaticResource Lines}">
+                            <Grid Style="{StaticResource ShipHost}" MinWidth="40" HorizontalAlignment="{Binding HorizontalAlignment, ElementName=lines}">
+                                <Border CornerRadius="4" Opacity="0.16" Background="{Binding ShipPrRated, Converter={StaticResource Rating}, ConverterParameter=pr}" />
+                                <TextBlock Text="{Binding ShipPrText}" Style="{StaticResource Line}" FontWeight="SemiBold" Margin="5,0" TextAlignment="Center"
                                            Foreground="{Binding ShipPrRated, Converter={StaticResource Rating}, ConverterParameter=pr}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                            </Grid>
+                            <TextBlock Text="{Binding PrText}" Style="{StaticResource AcctLine}" FontWeight="SemiBold"
+                                       Foreground="{Binding Pr, Converter={StaticResource Rating}, ConverterParameter=pr}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
 
-                    <DataGridTemplateColumn x:Name="RecentColumn" Header="7 DAYS" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="10" SortMemberPath="RecentWinRate">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding RecentText}" Style="{StaticResource Num}"
-                                           Foreground="{Binding RecentWinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-        </DockPanel>
-    </Border>
+            <!-- In-game karma from WoWS Karma (third party); off in Settings: column disabled. One value per player. -->
+            <DataGridTemplateColumn x:Name="KarmaColumn" Header="KARMA" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="6" SortMemberPath="Karma">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Style="{StaticResource Lines}">
+                            <TextBlock x:Name="k" Text="{Binding KarmaText}" Style="{StaticResource Line}" />
+                        </StackPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding KarmaNegative}" Value="True">
+                                <Setter TargetName="k" Property="Foreground" Value="{DynamicResource StatusRed}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+
+            <!-- Win rate over the last 7 days, from Foretop's own snapshots: of the account, one value -->
+            <DataGridTemplateColumn x:Name="RecentColumn" Header="7 DAYS" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="10" SortMemberPath="RecentWinRate">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Style="{StaticResource Lines}">
+                            <TextBlock Text="{Binding RecentText}" Style="{StaticResource Line}"
+                                       Foreground="{Binding RecentWinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+        </DataGrid.Columns>
+    </DataGrid>
 </UserControl>

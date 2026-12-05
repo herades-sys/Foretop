@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+- **Live Battle rebuilt so that a whole battle fits on screen.** On a 1920 × 1080 screen at a text size of 150 % the
+  team tables had room for two of eleven statistics and the page for about nine of twelve players. The page is now
+  laid out as follows:
+  - **One header line**: map, where the roster comes from, battle type, tiers and team size, date, server and client
+    version; Comparison, Refresh and Open replay… on the right.
+  - **A strip with both teams' averages** (PR, win rate, damage, battles) around the estimated strength split, in
+    place of the line of averages above each table.
+  - **Two lines in every cell**: the player in the ship of this battle above, the whole account below. The four ship
+    columns (SHIP BTL, SHIP WR, SHIP DMG, SHIP PR) are gone as columns; their values are the upper line of BATTLES,
+    WR, DMG and PR. New: average XP in the ship, as the upper line of XP.
+  - **The enemy table mirrors the friendly one**, so the statistics of both teams meet in the middle of the page.
+  - **Rows share the height of the window** (32 to 46 units for two lines), so 12 players a team are on screen
+    without scrolling up to a text size of 150 % on a 1920 × 1080 screen.
+  - **In a narrower window** the ship moves under the player's name, then statistics step out: 7 days, XP, battles,
+    karma, damage. Win rate and PR always stay. The Columns button shows a dot and names the columns without room.
+  - **Sort and filters in one line.** Where the controls have no room they fold into a Filters button that says what
+    is set and opens them as a menu, with Reset.
+  - **Columns** now also chooses the lines of a row (In this ship, Whole account); the button reads "Columns 5/7".
+  - **A set statistics filter replaces the account line.** With Tier VIII+ chosen, the lower line of every cell shows
+    the filtered values in place of the whole account and is marked "VIII+"; the whole account stays in the row's
+    tooltip. The switch Overall / Filtered / Both is gone.
+- **Changed for existing settings:** a hidden ship column of 1.13 or earlier has no counterpart any more. If all four
+  were hidden, the ship line is off; otherwise the ship line shows, hidden ship columns included. A statistics
+  filter that was set to Overall or Both now shows filtered values, like Filtered before. The Teams /
+  Comparison switch is now one Comparison button, and the badge beside each team name ("TIER VI+", "RANKED") is
+  replaced by the label of the account line and the text of the Filters button.
+- Not part of this version: the player card, the battle overlay, the find box, Export and the further statistics
+  filters of the design.
+
 ## 1.13.1 — 2026-12-04
 
 - **Fixed: lists that open from a button were too large at a text size above 100 %.** Since 1.12.0 the column list of

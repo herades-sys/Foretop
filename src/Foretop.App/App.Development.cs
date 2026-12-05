@@ -91,13 +91,15 @@ public partial class App
             if (Core.Game.ArenaInfoParser.TryParse(json, out var info, out _)) shell.Live.ShowBattle(info!, live: false);
         }
 
-        // --hide-columns "XP,SHIP BTL": Live Battle columns turned off for this run only ("" shows all); --column-picker opens the Columns list
+        // --hide-columns "XP,ACCOUNT LINE": Live Battle columns and row lines turned off for this run only ("" shows all);
+        // --column-picker opens the Columns list, --filters-menu the Filters menu (shown where the toolbar has no room for its controls)
         if (Arg("--hide-columns") is { } hideColumns)
         {
             shell.Live.PersistColumns = false;
             shell.Live.SetHiddenColumns(hideColumns.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         }
         if (args.Contains("--column-picker")) window.Dispatcher.BeginInvoke(() => shell.Live.IsColumnPickerOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        if (args.Contains("--filters-menu")) window.Dispatcher.BeginInvoke(() => shell.Live.IsFiltersOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
         if (Arg("--page") is { } page)
         {
@@ -148,16 +150,11 @@ public partial class App
         // --font <family> / --text-scale <1.25>: view only, not saved
         if (Arg("--font") is { } font) Services.FontManager.Apply(font);
         if (double.TryParse(Arg("--text-scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ts)) shell.UiScale = ts;
-        // --stats-filter <min tier> [--stats-view Overall|Filtered|Both]: Live Battle statistics filter, for snapshots
+        // --stats-filter <min tier>: Live Battle statistics filter, for snapshots
         if (int.TryParse(Arg("--stats-filter"), out var minTier) && shell.Live.StatsFilterOptions.FirstOrDefault(o => o.MinTier == minTier) is { } opt)
         {
             shell.Live.PersistStatsFilter = false; // a development run must not change the saved choice
             shell.Live.SelectedStatsFilter = opt;
-        }
-        if (Enum.TryParse<ViewModels.StatsView>(Arg("--stats-view"), true, out var sv))
-        {
-            shell.Live.PersistStatsFilter = false;
-            shell.Live.StatsViewMode = sv;
         }
         // --stats-mode <Random|Ranked|Coop|Operations|Battle>: Live Battle game mode, for snapshots
         if (Arg("--stats-mode") is { } modeArg

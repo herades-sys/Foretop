@@ -28,7 +28,10 @@ public sealed class AppSettings
 
     /// <summary>Live Battle statistics filter: minimum tier (0 = all tiers, 11 = tier XI only).</summary>
     public int StatsMinTier { get; set; }
-    /// <summary>Overall, Filtered or Both.</summary>
+    /// <summary>
+    /// Not used since 1.14: a set filter always replaces the account statistics. Up to 1.13 this chose Overall,
+    /// Filtered or Both; the value is kept so that the file stays as an earlier version wrote it.
+    /// </summary>
     public string StatsView { get; set; } = "Filtered";
     /// <summary>Live Battle game mode: Random, Ranked, Coop, Operations or Battle (the battle's own mode).</summary>
     public string StatsMode { get; set; } = "Random";
@@ -51,7 +54,11 @@ public sealed class AppSettings
     /// statistics come from too, so it is on unless turned off.
     /// </summary>
     public bool ShowClanLeagues { get; set; } = true;
-    /// <summary>Live Battle team table columns the user turned off, by header ("XP", "SHIP PR"). Player and ship always show.</summary>
+    /// <summary>
+    /// Live Battle team table columns and row lines the user turned off: column headers ("XP", "KARMA") and the keys
+    /// of <see cref="LiveColumns"/>. Player and ship always show. Files of 1.13 and earlier can name the four former
+    /// ship columns; <see cref="LiveColumns.Migrate"/> reads them.
+    /// </summary>
     public List<string> HiddenLiveColumns { get; set; } = [];
 
     /// <summary>The player's own nickname, learnt from the last live battle (shown in the sidebar).</summary>

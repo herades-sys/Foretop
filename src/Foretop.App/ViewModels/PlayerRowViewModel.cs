@@ -20,9 +20,6 @@ public sealed record GameModeOption(GameMode? Mode, string Label)
     public override string ToString() => Label;
 }
 
-/// <summary>Which statistics the Live Battle columns show while a tier filter is set.</summary>
-public enum StatsView { Overall, Filtered, Both }
-
 /// <summary>One table row. Wraps the latest <see cref="PlayerSummary"/> plus ship encyclopedia data.</summary>
 public sealed class PlayerRowViewModel : ObservableObject
 {
@@ -68,14 +65,12 @@ public sealed class PlayerRowViewModel : ObservableObject
 
     // ---- statistics filter (Live Battle toolbar)
     private int _minTier;
-    private StatsView _view = StatsView.Filtered;
     private GameMode _mode = GameMode.Random;
 
-    public void SetStatsFilter(int minTier, StatsView view, GameMode mode)
+    public void SetStatsFilter(int minTier, GameMode mode)
     {
-        if (_minTier == minTier && _view == view && _mode == mode) return;
+        if (_minTier == minTier && _mode == mode) return;
         _minTier = minTier;
-        _view = view;
         _mode = mode;
         OnPropertyChanged(string.Empty);
     }
@@ -88,20 +83,11 @@ public sealed class PlayerRowViewModel : ObservableObject
     /// <summary>Statistics of the picked mode are loaded (always for Random; not for battles saved before modes were loaded).</summary>
     private bool ModeLoaded => _mode == GameMode.Random || Summary.Modes is not null;
 
-    /// <summary>The summary the main columns show: filtered when a filter is set and the view is "Filtered".</summary>
-    private PlayerSummary Primary => FilterActive && _view == StatsView.Filtered ? TierFilter.Project(Moded, _minTier) : Moded;
-
-    /// <summary>"Both": the filtered values as a second line under the overall ones.</summary>
-    public bool ShowSecond => FilterActive && _view == StatsView.Both;
-    private PlayerSummary Second => TierFilter.Project(Moded, _minTier);
-    public string BattlesText2 => Second.Overall?.Battles is int b ? FormatCount(b) : "—";
-    public string WinRateText2 => Pct(Second.Overall?.WinRate);
-    public double? WinRateRated2 => WinRateColoured && Second.Overall is { Battles: >= 50 } o ? o.WinRate : null;
-    public string AvgDamageText2 => Num(Second.Overall?.AvgDamage);
-    public double? DamageRatio2 => Second.DamageRatio;
-    public string AvgXpText2 => Num(Second.Overall?.AvgXp);
-    public string PrText2 => Second.Pr is double p ? p.ToString("0", Inv) : "—";
-    public double? Pr2 => Second.Pr;
+    /// <summary>
+    /// The summary the account line shows: with a statistics filter set, the account over the ships of the filter in
+    /// place of the whole account (which stays in the tooltip).
+    /// </summary>
+    private PlayerSummary Primary => FilterActive ? TierFilter.Project(Moded, _minTier) : Moded;
 
     // ---- identity
     public string Name => Services.Anonymizer.Name(Summary.Name);
@@ -198,6 +184,7 @@ public sealed class PlayerRowViewModel : ObservableObject
     private bool WinRateColoured => _mode is GameMode.Random or GameMode.Ranked;
     public string ShipBattlesText => ShipBattles is int b ? FormatCount(b) : (Summary.State == LoadState.Ready && !IsTestShip && ModeLoaded ? "0" : "—");
     public string ShipAvgDamageText => Num(ShipAvgDamage);
+    public string ShipAvgXpText => Num(CurrentShip?.AvgXp);
 
     // ---- karma (third party: WoWS Karma)
     public int? Karma => Summary.Karma?.GameKarma;

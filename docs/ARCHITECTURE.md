@@ -240,7 +240,10 @@ foretop/
     Clans/     ClanService + ClanStore (clan page, member history), ClanLeagueClient (Clan Battles league of a clan,
                from Wargaming's clan site)
     Data/      Database (schema/migrations), ApiCache, SnapshotStore, BattleHistoryStore
-    Settings/  AppSettings, SettingsStore, ISecretProtector
+    Settings/  AppSettings, SettingsStore, ISecretProtector, LiveColumns (keys of the hidden Live Battle columns,
+               and those of 1.13 and earlier)
+    Layout/    ColumnLayout (widths, and which columns step out, for a table of a given width), RowLayout (row
+               height and lines for a table of a given height); no UI types, tested without a window
     GameData/  GameFileSystem (idx/pkg), Unpickler, GameParamsReader, GameTexts, ShipExtractor,
                ShipDataStore (per-build cache, helper process), ArmourGeometry, Ballistics, ArmourMaterials
     Replays/   ReplayFile (decrypt), EntityDefs + BigWorldReader (entity definitions), ReplayParser, ReplayLibrary
@@ -256,6 +259,30 @@ foretop/
   tests/Foretop.Tests/       core
   tests/Foretop.App.Tests/   app layer (AppFixture: UI thread, App.xaml resources, AppHost on a temporary data folder)
 ```
+
+### Live Battle page: how everything fits
+
+The page has to show 12 players a team without scrolling at a text size of 150 % on a 1920 × 1080 screen, where the
+page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanisms share the room:
+
+- **`TeamTable`** (one per team; the enemy one with `Mirrored`, its columns in the opposite display order). A cell
+  holds up to two lines: in this ship, and the account (with a statistics filter set, the account over the ships of
+  that filter in place of the whole account). The ship's statistics are therefore not columns of their own, which
+  halves the width the statistics need.
+- **`ColumnFitGroup`** (`Views/ColumnFit.cs`), shared by both tables: measures what each column's cells need, asks
+  `ColumnLayout.Solve` for widths and for the columns that must step out (`ColumnFit.HidePriority`; first the ship
+  column, whose content `TeamTable` then shows under the player's name, then 7 days, XP, battles, karma, damage), and
+  asks `RowLayout.Solve` for the row height: the rows share the height of the table between a minimum their lines
+  need and a comfortable maximum. A line is never dropped for lack of height, the table scrolls then. The tables
+  report the columns left out to
+  `LiveBattleViewModel.SetColumnsLeftOut`, which the Columns button shows.
+- **`FitOrFallback`** (a panel): shows its first child where that fits at full width, else its second. The toolbar
+  uses it twice (every control → Sort and a Filters button with a summary → the two without texts), the header once
+  (the battle-type and tier chips step out). The child not shown is `Hidden`, so it takes no focus and no clicks.
+- The strip with the team averages is a one-line `WrapPanel` that clips: a figure that would wrap is not shown.
+
+`LiveBattleLayoutTests` lays the page out at 1064 × 620 and at 1700 × 900 and checks rows, lines, mirror order and
+the toolbar; `RowLayoutTests`, `ColumnLayoutTests` and `LiveColumnsTests` cover the arithmetic.
 
 ### Data flow for one battle
 
