@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Win rate, Personal Rating and damage are coloured in six steps** on every page and in every theme: red (weak),
+  orange (below average), yellow (average), green (strong), teal (very strong), purple (exceptional). Win rate
+  changes step at 46, 49, 52, 56 and 60 %, Personal Rating at 750, 1100, 1350, 1750 and 2100, damage against the
+  expected value at 70, 90, 110, 130 and 150 %. Up to 1.13 there were four steps (win rate 47 / 53 / 60 %, Personal
+  Rating 1100 / 1550 / 2100, damage 85 / 115 / 150 %), so the same value can now have another colour. An account's
+  win rate is coloured from 10 battles, no longer only from 50.
+- **Dark theme:** your team is green, no longer teal, because teal is now a rating colour.
+- **A dot on "Live Battle" in the sidebar** while the game is in a battle, also when another page or an older battle
+  is open.
 - **Live Battle rebuilt so that a whole battle fits on screen.** On a 1920 × 1080 screen at a text size of 150 % the
   team tables had room for two of eleven statistics and the page for about nine of twelve players. The page is now
   laid out as follows:

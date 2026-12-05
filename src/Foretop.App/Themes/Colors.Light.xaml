@@ -33,8 +33,10 @@
     <SolidColorBrush x:Key="ChatOverlay" Color="#E6FFFFFF" />
     <SolidColorBrush x:Key="Enemy" Color="#BA3832" />
     <SolidColorBrush x:Key="RateRed" Color="#BA3832" />
+    <SolidColorBrush x:Key="RateOrange" Color="#9E4A16" />
     <SolidColorBrush x:Key="RateYellow" Color="#895E0D" />
     <SolidColorBrush x:Key="RateGreen" Color="#1F7545" />
+    <SolidColorBrush x:Key="RateTeal" Color="#0F6E78" />
     <SolidColorBrush x:Key="RatePurple" Color="#7238C9" />
     <SolidColorBrush x:Key="ClassDD" Color="#196AAC" />
     <SolidColorBrush x:Key="ClassCA" Color="#337426" />

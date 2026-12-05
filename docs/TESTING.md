@@ -12,9 +12,9 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 487 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+- 519 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle) and 90 of the
+  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle, the six-step rating scale) and 99 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
   keyboard, theme colours, the question window, value converters, league colours in every theme, the text size of
   every kind of list, tooltip and menu, the layout of the Live Battle page). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on

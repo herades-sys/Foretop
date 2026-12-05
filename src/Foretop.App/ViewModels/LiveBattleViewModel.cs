@@ -120,9 +120,13 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     /// <summary>The battle the game is in right now; null between battles. Another roster may be on screen meanwhile.</summary>
     private ArenaInfo? _running;
 
+    /// <summary>The game is in a battle, whatever roster this page shows: the mark on the page's navigation entry.</summary>
+    public bool HasRunningBattle => _running is not null;
+
     internal void OnBattleStarted(ArenaInfo info)
     {
         _running = info;
+        OnPropertyChanged(nameof(HasRunningBattle));
         ShowBattle(info, live: true);
     }
 
@@ -131,6 +135,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         _running = null;
         if (_isLive) IsInBattle = false;
         OnPropertyChanged(nameof(CanReturnToLive));
+        OnPropertyChanged(nameof(HasRunningBattle));
     }
 
     /// <summary>True while a battle is running and another roster (a recorded battle, a file) is on screen.</summary>

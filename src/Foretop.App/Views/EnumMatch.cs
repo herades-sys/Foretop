@@ -15,6 +15,17 @@ public sealed class EnumMatch : IValueConverter
         value is true && parameter is string s ? Enum.Parse(targetType, s) : Binding.DoNothing;
 }
 
+/// <summary>A dot on a navigation entry whose page has something going on (a battle in progress).</summary>
+public static class NavMark
+{
+    public static readonly System.Windows.DependencyProperty ShowProperty = System.Windows.DependencyProperty.RegisterAttached(
+        "Show", typeof(bool), typeof(NavMark), new System.Windows.PropertyMetadata(false));
+
+    public static bool GetShow(System.Windows.DependencyObject o) => (bool)o.GetValue(ShowProperty);
+
+    public static void SetShow(System.Windows.DependencyObject o, bool value) => o.SetValue(ShowProperty, value);
+}
+
 /// <summary>Window-level commands.</summary>
 public static class ShellCommands
 {

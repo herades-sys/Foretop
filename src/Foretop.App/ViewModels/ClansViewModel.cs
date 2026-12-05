@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Foretop.Core.Api;
 using Foretop.Core.Clans;
+using Foretop.Core.Stats;
 using Microsoft.Extensions.Logging;
 
 namespace Foretop.App.ViewModels;
@@ -19,8 +20,8 @@ public sealed record ClanMemberRow(long AccountId, string Name, string Role, int
     public string BattlesText => Hidden ? "hidden" : Battles is int b ? b.ToString("N0", CultureInfo.CurrentCulture) : "—";
     public string WinRateText => WinRate is double w ? w.ToString("0.0", CultureInfo.CurrentCulture) + " %" : "—";
 
-    /// <summary>Win-rate colour from 50 battles, as in Live Battle.</summary>
-    public double? WinRateRated => Battles >= 50 ? WinRate : null;
+    /// <summary>Win-rate colour from 10 battles, as in Live Battle.</summary>
+    public double? WinRateRated => Battles >= RatingScale.MinBattles ? WinRate : null;
     public string LastBattleText => LastBattle is { } l ? l.LocalDateTime.ToString("d", CultureInfo.CurrentCulture) : "—";
 }
 

@@ -29,13 +29,15 @@
     <SolidColorBrush x:Key="StatusAmber" Color="#E5B85C" />
     <SolidColorBrush x:Key="StatusRed" Color="#EB756F" />
     <SolidColorBrush x:Key="NoticeBg" Color="#2B2618" />
-    <SolidColorBrush x:Key="Friendly" Color="#3FB6A8" />
+    <SolidColorBrush x:Key="Friendly" Color="#45B881" />
     <SolidColorBrush x:Key="ChatOverlay" Color="#D8191F29" />
     <SolidColorBrush x:Key="Enemy" Color="#EB756F" />
-    <SolidColorBrush x:Key="RateRed" Color="#EB756F" />
-    <SolidColorBrush x:Key="RateYellow" Color="#E5B85C" />
-    <SolidColorBrush x:Key="RateGreen" Color="#45B881" />
-    <SolidColorBrush x:Key="RatePurple" Color="#B47DFF" />
+    <SolidColorBrush x:Key="RateRed" Color="#E07F7F" />
+    <SolidColorBrush x:Key="RateOrange" Color="#DD9A6C" />
+    <SolidColorBrush x:Key="RateYellow" Color="#E0B961" />
+    <SolidColorBrush x:Key="RateGreen" Color="#58C08C" />
+    <SolidColorBrush x:Key="RateTeal" Color="#4FC3C7" />
+    <SolidColorBrush x:Key="RatePurple" Color="#B29BF0" />
     <SolidColorBrush x:Key="ClassDD" Color="#7DB8F0" />
     <SolidColorBrush x:Key="ClassCA" Color="#9FD78A" />
     <SolidColorBrush x:Key="ClassBB" Color="#F0BD5C" />

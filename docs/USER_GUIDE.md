@@ -89,14 +89,15 @@ applies from the next battle or **Refresh**. A recorded battle keeps the colours
 
 **Colours**
 
-| | Red | Yellow | Green | Purple |
-|---|---|---|---|---|
-| Win rate | < 47 % | 47–53 % | 53–60 % | ≥ 60 % |
-| Personal Rating | < 1100 | 1100–1550 | 1550–2100 | ≥ 2100 |
-| Damage vs. expected for the ships played (DMG, account line), or for this ship (DMG, ship line) | < 85 % | 85–115 % | 115–150 % | ≥ 150 % |
+| | Red: weak | Orange: below average | Yellow: average | Green: strong | Teal: very strong | Purple: exceptional |
+|---|---|---|---|---|---|---|
+| Win rate | < 46 % | 46–49 % | 49–52 % | 52–56 % | 56–60 % | ≥ 60 % |
+| Personal Rating | < 750 | 750–1100 | 1100–1350 | 1350–1750 | 1750–2100 | ≥ 2100 |
+| Damage vs. expected for the ships played (DMG, account line), or for this ship (DMG, ship line) | < 70 % | 70–90 % | 90–110 % | 110–130 % | 130–150 % | ≥ 150 % |
 
-Win rates from fewer than 50 battles (10 in a ship, 5 in the last week) stay grey,
-because they say little; so do ship damage and ship PR from fewer than 10 battles in the ship.
+The same six steps are used on every page and in every theme. Win rates from fewer than 10 battles (5 in the last
+week) stay grey, because they say little; so do ship damage and ship PR from fewer than 10 battles in the ship. (Up
+to 1.13 there were four steps, and an account's win rate was coloured only from 50 battles.)
 
 **Sort and filters** stand above the tables. In a wide window every control is in view there: **Sort**, the
 **class chips**, **Ship tier**, **Mode**, **Statistics** and **Remember**. Where

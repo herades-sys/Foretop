@@ -433,7 +433,7 @@ public sealed record PrLine(string Name, Brush Stroke, string Latest, string Bat
 /// <summary>PR over time from recorded battles, for several tier selections at once (calculated by Foretop).</summary>
 public sealed partial class PrProgressionPanel : AnalyticsPanel
 {
-    private static readonly string[] Palette = ["Accent", "StatusAmber", "StatusGreen", "RatePurple", "Enemy", "Friendly"];
+    private static readonly string[] Palette = ["Accent", "StatusAmber", "StatusGreen", "RatePurple", "Enemy", "RateTeal"];
     private bool _quiet;
 
     public PrProgressionPanel(IAnalyticsData data) : base(data)

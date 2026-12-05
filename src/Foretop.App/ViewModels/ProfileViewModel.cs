@@ -35,12 +35,12 @@ public sealed class ShipStatRow : ObservableObject
         Services.ShipIconCache.Instance?.Get(Ship?.ImageSmall, () => OnPropertyChanged(nameof(Icon)));
     public int Battles => Perf.Totals.Battles;
     public double? WinRate => Perf.Totals.WinRate;
-    public double? WinRateRated => Battles >= 10 ? WinRate : null;
+    public double? WinRateRated => Battles >= RatingScale.MinBattles ? WinRate : null;
     public double? AvgDamage => Perf.Totals.AvgDamage;
     public double? AvgXp => Perf.Totals.AvgXp;
     public double? AvgFrags => Perf.Totals.AvgFrags;
     public double? Pr => Perf.Pr;
-    public double? PrRated => Battles >= 10 ? Pr : null;
+    public double? PrRated => Battles >= RatingScale.MinBattles ? Pr : null;
     public DateTime? LastBattle => Perf.LastBattle?.LocalDateTime;
     public string WinRateText => WinRate is double w ? w.ToString("0.0", CultureInfo.CurrentCulture) + "%" : "—";
     public string AvgDamageText => AvgDamage?.ToString("N0", CultureInfo.CurrentCulture) ?? "—";
@@ -421,7 +421,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         if (p.Overall is { } o)
         {
             Cards.Add(new StatCard("Battles", o.Battles.ToString("N0", inv), $"{o.Wins:N0} wins · {o.Losses:N0} losses · {o.Draws:N0} draws", "official"));
-            Cards.Add(new StatCard("Win rate", Pct(o.WinRate), "Random battles", "derived", RatingBrushConverter.For(o.Battles >= 50 ? o.WinRate : null, "wr")));
+            Cards.Add(new StatCard("Win rate", Pct(o.WinRate), "Random battles", "derived", RatingBrushConverter.For(o.Battles >= RatingScale.MinBattles ? o.WinRate : null, "wr")));
             Cards.Add(new StatCard("Personal Rating", p.Pr?.ToString("0", inv) ?? "—", PersonalRating.BandLabel(PersonalRating.Band(p.Pr)), "third-party",
                 RatingBrushConverter.For(p.Pr, "pr")));
             Cards.Add(new StatCard("Average damage", o.AvgDamage?.ToString("N0", inv) ?? "—",

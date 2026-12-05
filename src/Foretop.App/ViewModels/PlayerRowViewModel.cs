@@ -166,19 +166,19 @@ public sealed class PlayerRowViewModel : ObservableObject
     public string ShipWinRateText => Pct(ShipWinRate);
 
     /// <summary>Win rate used for colouring: none below 10 battles in the ship, where it means little.</summary>
-    public double? ShipWinRateRated => WinRateColoured && ShipBattles >= 10 ? ShipWinRate : null;
+    public double? ShipWinRateRated => WinRateColoured && ShipBattles >= RatingScale.MinBattles ? ShipWinRate : null;
 
     /// <summary>Ship damage colour (damage vs. that ship's expected damage), likewise only from 10 battles in the ship.</summary>
-    public double? ShipDamageRatioRated => ShipBattles >= 10 ? ShipDamageRatio : null;
+    public double? ShipDamageRatioRated => ShipBattles >= RatingScale.MinBattles ? ShipDamageRatio : null;
 
     /// <summary>Ship PR colour, likewise only from 10 battles in the ship.</summary>
-    public double? ShipPrRated => ShipBattles >= 10 ? ShipPr : null;
+    public double? ShipPrRated => ShipBattles >= RatingScale.MinBattles ? ShipPr : null;
 
-    /// <summary>Overall win rate colour needs at least 50 battles.</summary>
-    public double? WinRateRated => WinRateColoured && Battles >= 50 ? WinRate : null;
+    /// <summary>Overall win rate colour, likewise only from 10 battles (50 up to 1.13).</summary>
+    public double? WinRateRated => WinRateColoured && Battles >= RatingScale.MinBattles ? WinRate : null;
 
     /// <summary>
-    /// The win-rate colours (47 / 53 / 60 %) describe player battles; in Co-op and Operations nearly everyone wins, so
+    /// The win-rate colours (<see cref="RatingScale"/>) describe player battles; in Co-op and Operations nearly everyone wins, so
     /// win rates there stay uncoloured.
     /// </summary>
     private bool WinRateColoured => _mode is GameMode.Random or GameMode.Ranked;

@@ -8,25 +8,35 @@ using Foretop.Core.Stats;
 namespace Foretop.App;
 
 /// <summary>
-/// Colours a value. Parameter picks the metric:
-///   wr    win rate %      red &lt; 47 ≤ yellow &lt; 53 ≤ green &lt; 60 ≤ purple
-///   pr    Personal Rating red &lt; 1100 ≤ yellow &lt; 1550 ≤ green &lt; 2100 ≤ purple
-///   ratio dmg ÷ expected  red &lt; 0.85 ≤ yellow &lt; 1.15 ≤ green &lt; 1.5 ≤ purple
+/// Colours a value in the six steps of <see cref="RatingScale"/>: red, orange, yellow, green, teal, purple.
+/// Parameter picks the metric: "wr" win rate in percent, "pr" Personal Rating, "ratio" damage ÷ expected damage.
 /// </summary>
 public sealed class RatingBrushConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is not double v) return Res("TextDim");
-        var (low, mid, high) = (parameter as string) switch
+        if (value is not double v || double.IsNaN(v)) return Res("TextDim");
+        RatingMetric? metric = (parameter as string) switch
         {
-            "wr" => (47.0, 53.0, 60.0),
-            "pr" => (1100.0, 1550.0, 2100.0),
-            "ratio" => (0.85, 1.15, 1.5),
-            _ => (double.MinValue, double.MaxValue, double.MaxValue),
+            "wr" => RatingMetric.WinRate,
+            "pr" => RatingMetric.PersonalRating,
+            "ratio" => RatingMetric.DamageRatio,
+            _ => null,
         };
-        return v < low ? Res("RateRed") : v < mid ? Res("RateYellow") : v < high ? Res("RateGreen") : Res("RatePurple");
+        // A value without a known metric keeps the middle colour, as before the six steps.
+        return Res(Key(metric is { } m ? RatingScale.Step(v, m) ?? RatingStep.Average : RatingStep.Average));
     }
+
+    /// <summary>The palette key of a step.</summary>
+    public static string Key(RatingStep step) => step switch
+    {
+        RatingStep.Weak => "RateRed",
+        RatingStep.BelowAverage => "RateOrange",
+        RatingStep.Average => "RateYellow",
+        RatingStep.Strong => "RateGreen",
+        RatingStep.VeryStrong => "RateTeal",
+        _ => "RatePurple",
+    };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 

@@ -51,6 +51,36 @@ public class LiveBattleViewModelTests(AppFixture app)
             app.Host.Settings.TrySave(s);
         }
     });
+
+    [Fact]
+    public Task The_mark_on_the_navigation_entry_follows_the_running_battle_not_the_roster_on_screen() => app.OnUi(() =>
+    {
+        var nameBefore = app.Host.Settings.Current.PlayerName;
+        try
+        {
+            var live = new LiveBattleViewModel(app.Host);
+            var raised = 0;
+            live.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LiveBattleViewModel.HasRunningBattle)) raised++; };
+            Assert.False(live.HasRunningBattle);
+
+            live.OnBattleStarted(Arena("03.12.2026 20:00:00"));
+            Assert.True(live.HasRunningBattle);
+            Assert.Equal(1, raised);
+
+            live.ShowBattle(Arena("01.12.2026 18:00:00"), live: false); // another roster on screen: the game is still in battle
+            Assert.True(live.HasRunningBattle);
+
+            live.OnBattleEnded();
+            Assert.False(live.HasRunningBattle);
+            Assert.Equal(2, raised);
+        }
+        finally
+        {
+            var s = app.Host.Settings.Clone();
+            s.PlayerName = nameBefore;
+            app.Host.Settings.TrySave(s);
+        }
+    });
 }
 
 [Collection("App")]

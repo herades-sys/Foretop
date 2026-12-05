@@ -136,6 +136,7 @@
                     <RadioButton Style="{StaticResource NavButton}" Content="Dashboard" Tag="{StaticResource IconDashboard}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Dashboard}" />
                     <RadioButton Style="{StaticResource NavButton}" Content="Live Battle" Tag="{StaticResource IconLive}" GroupName="nav"
+                                 views:NavMark.Show="{Binding Live.HasRunningBattle}"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Live}" />
                     <RadioButton Style="{StaticResource NavButton}" Content="Player Search" Tag="{StaticResource IconSearch}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=PlayerSearch}" />
