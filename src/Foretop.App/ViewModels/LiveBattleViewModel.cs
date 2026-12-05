@@ -34,6 +34,9 @@ public sealed record TeamStrip(string Pr, string WinRate, string Damage, string 
     public static TeamStrip Empty { get; } = new("—", "—", "—", "—", null, "");
 }
 
+/// <summary>One step of the colour key: its colour, its name and where it lies for win rate and Personal Rating.</summary>
+public sealed record ColourKeyRow(System.Windows.Media.Brush Brush, string Label, string WinRate, string Pr);
+
 /// <summary>A statistics column of the team tables the user can show or hide. Key = the column header.</summary>
 public sealed partial class LiveColumnChoice(string key, string label, string tip) : ObservableObject
 {
@@ -212,6 +215,38 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     /// <summary>The server of the battle on screen, short ("EU").</summary>
     [ObservableProperty] private string _regionChipText = "";
+
+    /// <summary>Statistics are being fetched: the bar under the strip shows how many players are done.</summary>
+    [ObservableProperty] private bool _isLoadingStats;
+    [ObservableProperty] private double _loadFraction;
+    [ObservableProperty] private string _loadingText = "";
+    private bool _loadRunning;
+
+    private void UpdateLoadProgress()
+    {
+        var total = _rowsByName.Count;
+        var done = _rowsByName.Values.Count(r => !r.IsLoading && r.State != LoadState.Pending);
+        IsLoadingStats = _loadRunning && total > 0 && done < total;
+        LoadFraction = total > 0 ? (double)done / total : 0;
+        LoadingText = IsLoadingStats ? $"{done} of {total} players" : "";
+    }
+
+    /// <summary>The panel behind the info button: where the numbers come from and what the colours mean.</summary>
+    [ObservableProperty] private bool _isInfoOpen;
+
+    private IReadOnlyList<ColourKeyRow>? _colourKey;
+
+    /// <summary>The six colour steps with their ranges, from the one scale every page uses.</summary>
+    public IReadOnlyList<ColourKeyRow> ColourKey => _colourKey ??= Enum.GetValues<RatingStep>().Select(step => new ColourKeyRow(
+        RatingBrushConverter.Res(RatingBrushConverter.Key(step)), RatingScale.Label(step),
+        Range(step, RatingMetric.WinRate, " %"), Range(step, RatingMetric.PersonalRating, ""))).ToList();
+
+    private static string Range(RatingStep step, RatingMetric metric, string unit)
+    {
+        var t = RatingScale.Thresholds(metric);
+        var i = (int)step;
+        return i == 0 ? $"under {t[0]:0}{unit}" : i == t.Count ? $"{t[^1]:0}{unit} and more" : $"{t[i - 1]:0}–{t[i]:0}{unit}";
+    }
 
     /// <summary>The find box above the tables: only rows whose player, clan tag or ship contains this text stay.</summary>
     [ObservableProperty] private string _findText = "";
@@ -516,6 +551,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         }
 
         ApplySort();
+        _loadRunning = false;
+        UpdateLoadProgress();
         HasBattle = true;
         IsInBattle = live;
         MapName = info.MapName;
@@ -584,6 +621,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             }
 
             ProgressText = "Loading statistics…";
+            _loadRunning = true;
+            UpdateLoadProgress();
             var sw = Stopwatch.StartNew();
             var requests = info.Vehicles.Select(v => new PlayerRequest(v.Name, v.Relation, v.ShipId, v.IsBot)).ToList();
             // On a worker thread: with every answer cached the load has no real wait in it, and its hundred database
@@ -608,6 +647,15 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             _host.Log.LogError(ex, "Loading battle {Key} failed", key);
             ProgressText = "Loading failed: " + FriendlyError.Of(ex);
         }
+        finally
+        {
+            // Only the load of the battle still on screen ends the bar; an older one was replaced by its successor's.
+            if (key == _sessionKey && !ct.IsCancellationRequested)
+            {
+                _loadRunning = false;
+                UpdateLoadProgress();
+            }
+        }
     }
 
     private void OnPlayerUpdated(string sessionKey, PlayerSummary summary)
@@ -629,6 +677,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         FriendlyView.Refresh();
         EnemyView.Refresh();
         UpdateTeamSummaries();
+        UpdateLoadProgress();
         var loading = _rowsByName.Values.Count(r => r.IsLoading);
         if (loading > 0) ProgressText = $"Loading statistics… {_rowsByName.Count - loading}/{_rowsByName.Count}";
     }
@@ -867,6 +916,50 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         {
             Views.MessageDialog.Show("Could not read the file: " + FriendlyError.Of(ex), "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>Saves the roster on screen as a CSV file: one line per player with the values the tables show.</summary>
+    [RelayCommand]
+    private void Export()
+    {
+        if (!HasBattle) return;
+        var name = string.Concat(MapName.Where(c => char.IsLetterOrDigit(c) || c == ' ')).Trim().Replace(' ', '-');
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"foretop-roster-{name}-{_arena?.StartedAt ?? DateTime.Now:yyyyMMdd-HHmm}.csv",
+            Filter = "CSV file (*.csv)|*.csv",
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            System.IO.File.WriteAllText(dlg.FileName, RosterCsv(FriendlyRows.Concat(EnemyRows)), new System.Text.UTF8Encoding(true));
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Views.MessageDialog.Show("The file could not be saved (is it open in another program?): " + FriendlyError.Of(ex), "Foretop",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>
+    /// One line per player, invariant number format, empty cells for values that are not known. The account columns
+    /// are the ones the tables show: with a statistics filter or another mode set, those values.
+    /// </summary>
+    public static string RosterCsv(IEnumerable<PlayerRowViewModel> rows)
+    {
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        static string Q(string? s) => s is null ? "" : "\"" + s.Replace("\"", "\"\"") + "\"";
+        string N(double? v, string f = "0.##") => v?.ToString(f, ci) ?? "";
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("team,player,clan,ship,tier,class,ship_battles,ship_win_rate,ship_avg_damage,ship_pr,battles,win_rate,avg_damage,pr,karma,state");
+        foreach (var r in rows)
+        {
+            sb.AppendLine(string.Join(",",
+                r.IsFriendly ? "friendly" : "enemy", Q(r.Name), Q(r.ClanTag?.Trim('[', ']')), Q(r.ShipNameShown), r.Tier > 0 ? r.Tier.ToString(ci) : "", r.ClassShort,
+                N(r.ShipBattles), N(r.ShipWinRate), N(r.ShipAvgDamage, "0"), N(r.ShipPr, "0"),
+                N(r.Battles), N(r.WinRate), N(r.AvgDamage, "0"), N(r.Pr, "0"), N(r.Karma), Q(r.StateText)));
+        }
+        return sb.ToString();
     }
 
     [RelayCommand]

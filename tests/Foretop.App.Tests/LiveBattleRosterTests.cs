@@ -94,6 +94,52 @@ public class LiveBattleRosterTests(AppFixture app)
         Assert.False(live.EnemyStrip.PrAhead || live.EnemyStrip.WinRateAhead || live.EnemyStrip.DamageAhead);
     });
 
+    [Fact]
+    public void The_exported_roster_has_one_line_a_player_with_plain_numbers()
+    {
+        var rows = new[]
+        {
+            new PlayerRowViewModel(new PlayerSummary { Name = "Me", ShipId = 1, Relation = 0, ClanTag = "TAG", State = LoadState.Ready,
+                Overall = Totals(1000), CurrentShip = Totals(40), Pr = 1512.6, ShipPr = 1830.2 }, null, Region.Eu),
+            new PlayerRowViewModel(new PlayerSummary { Name = "Eve \"the\" Great, Esq.", ShipId = 2, Relation = 2, State = LoadState.Hidden, Hidden = true }, null, Region.Eu),
+        };
+        var lines = LiveBattleViewModel.RosterCsv(rows).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(3, lines.Length);
+        Assert.Equal("team,player,clan,ship,tier,class,ship_battles,ship_win_rate,ship_avg_damage,ship_pr,battles,win_rate,avg_damage,pr,karma,state", lines[0]);
+        Assert.StartsWith("friendly,\"Me\",\"TAG\",", lines[1]);
+        Assert.EndsWith(",40,50,50000,1830,1000,50,50000,1513,,\"\"", lines[1]);
+        Assert.StartsWith("enemy,\"Eve \"\"the\"\" Great, Esq.\",,", lines[2]); // quotes doubled, the comma stays inside the quotes
+        Assert.EndsWith(",,,,,,,,,\"hidden\"", lines[2]);
+        Assert.Equal(15, lines[0].Count(c => c == ','));
+    }
+
+    [Fact]
+    public Task The_colour_key_lists_the_six_steps_with_their_ranges() => app.OnUi(() =>
+    {
+        var key = new LiveBattleViewModel(app.Host) { PersistStatsFilter = false, PersistColumns = false }.ColourKey;
+        Assert.Equal(new[] { "Weak", "Below average", "Average", "Strong", "Very strong", "Exceptional" }, key.Select(k => k.Label));
+        Assert.Equal("under 46 %", key[0].WinRate);
+        Assert.Equal("49–52 %", key[2].WinRate);
+        Assert.Equal("60 % and more", key[5].WinRate);
+        Assert.Equal("under 750", key[0].Pr);
+        Assert.Equal("1350–1750", key[3].Pr);
+        Assert.Equal("2100 and more", key[5].Pr);
+        Assert.Same(RatingBrushConverter.Res("RateTeal"), key[4].Brush);
+    });
+
+    [Fact]
+    public Task The_loading_bar_shows_only_while_statistics_are_fetched() => app.OnUi(() =>
+    {
+        var live = new LiveBattleViewModel(app.Host) { PersistStatsFilter = false, PersistColumns = false };
+        Assert.False(live.IsLoadingStats);
+        live.ShowBattle(Arena(), live: false);
+        // The test host has no application ID: nothing is fetched, so no bar although no row has statistics.
+        Assert.False(live.IsLoadingStats);
+        Assert.Equal("", live.LoadingText);
+        Assert.Equal(0, live.LoadFraction);
+    });
+
     [Theory]
     [InlineData("domination_3point", "Domination")]
     [InlineData("Domination", "Domination")]

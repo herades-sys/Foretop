@@ -16,6 +16,10 @@
 - **Live Battle header**: the game mode (where the battle's files name one Foretop knows: Domination, Epicenter, Arms
   Race) and the server are chips of their own; the line behind them names your ship. The strip marks the higher of
   the two teams' averages with a small arrow.
+- **Live Battle: Export.** Saves the roster on screen as a CSV file, one line per player with the values the tables
+  show. The file is outside Foretop's own clean-up of other players' data.
+- **Live Battle: sources and colour key** behind the small "i" button beside Columns, and a thin bar under the team
+  strip while statistics are being fetched.
 - **A dot on "Live Battle" in the sidebar** while the game is in a battle, also when another page or an older battle
   is open.
 - **Live Battle rebuilt so that a whole battle fits on screen.** On a 1920 × 1080 screen at a text size of 150 % the

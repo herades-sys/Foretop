@@ -105,6 +105,12 @@ there can be one mark: **You** (your own ship), **Hidden** (the profile is hidde
 battles in this ship, so its ship line says little yet). In the strip a small arrow marks the higher of the two
 teams' averages.
 
+**Export** (top right) saves the roster on screen as a CSV file: team, player, clan, ship, tier, class, the ship
+values and the account values as the tables show them, karma and the state of the row. Numbers are written with a
+decimal point. The file is yours: Foretop's clean-up of other players' data after 90 days does not reach it. The
+small **i** button beside Columns shows where the numbers come from and what the six colours mean. While statistics
+are being fetched, a thin bar runs along the lower edge of the team strip.
+
 **Sort and filters** stand above the tables. In a wide window every control is in view there: **Sort**, the
 **class chips**, **Ship tier**, **Mode**, **Statistics** and **Remember**. Where
 they have no room, all but Sort fold into one **Filters** button that says what is set ("Random · Tier VIII+ ·

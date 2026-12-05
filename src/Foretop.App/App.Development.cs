@@ -92,7 +92,8 @@ public partial class App
         }
 
         // --hide-columns "XP,ACCOUNT LINE": Live Battle columns and row lines turned off for this run only ("" shows all);
-        // --column-picker opens the Columns list, --filters-menu the Filters menu (shown where the toolbar has no room for its controls)
+        // --column-picker opens the Columns list, --filters-menu the Filters menu (shown where the toolbar has no room for its controls),
+        // --info-panel the sources and colour key, --find "text" fills the find box
         if (Arg("--hide-columns") is { } hideColumns)
         {
             shell.Live.PersistColumns = false;
@@ -100,6 +101,8 @@ public partial class App
         }
         if (args.Contains("--column-picker")) window.Dispatcher.BeginInvoke(() => shell.Live.IsColumnPickerOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (args.Contains("--filters-menu")) window.Dispatcher.BeginInvoke(() => shell.Live.IsFiltersOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        if (args.Contains("--info-panel")) window.Dispatcher.BeginInvoke(() => shell.Live.IsInfoOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        if (Arg("--find") is { } find) shell.Live.FindText = find;
 
         if (Arg("--page") is { } page)
         {

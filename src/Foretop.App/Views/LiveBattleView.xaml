@@ -110,6 +110,8 @@
                               Visibility="{Binding HasBattle, Converter={StaticResource BoolVis}}" />
                 <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0"
                         ToolTip="Fetch fresh statistics, ignoring the cache" IsEnabled="{Binding HasBattle}" />
+                <Button Content="Export" Command="{Binding ExportCommand}" Margin="0,0,6,0" IsEnabled="{Binding HasBattle}"
+                        ToolTip="Save this roster as a CSV file: one line per player with the values the tables show. The file is yours to keep; Foretop's own clean-up of other players' data does not reach it." />
                 <Button Content="Open replay…" Command="{Binding OpenFileCommand}" Style="{StaticResource AccentButton}"
                         ToolTip="Show the teams of a .wowsreplay or tempArenaInfo.json file" />
             </StackPanel>
@@ -141,6 +143,15 @@
                             </Border>
                             <Border Style="{StaticResource HeadChip}" ToolTip="Server of this battle">
                                 <TextBlock Text="{Binding RegionChipText}" Style="{StaticResource HeadChipText}" />
+                            </Border>
+                            <Border Style="{StaticResource HeadChip}" Visibility="{Binding LineupText, Converter={StaticResource NullVis}}">
+                                <TextBlock Text="{Binding LineupText}" Style="{StaticResource HeadChipText}" />
+                            </Border>
+                        </StackPanel>
+                        <!-- No room for all four: battle type and line-up stay -->
+                        <StackPanel Orientation="Horizontal">
+                            <Border Style="{StaticResource HeadChip}">
+                                <TextBlock Text="{Binding BattleTypeText}" Style="{StaticResource HeadChipText}" />
                             </Border>
                             <Border Style="{StaticResource HeadChip}" Visibility="{Binding LineupText, Converter={StaticResource NullVis}}">
                                 <TextBlock Text="{Binding LineupText}" Style="{StaticResource HeadChipText}" />
@@ -178,6 +189,10 @@
                     <ColumnDefinition Width="0.9*" MinWidth="200" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
+                <ProgressBar Grid.ColumnSpan="3" VerticalAlignment="Bottom" Height="2" Margin="-6,0" Minimum="0" Maximum="1" Value="{Binding LoadFraction, Mode=OneWay}"
+                             Foreground="{DynamicResource Accent}" Background="Transparent" BorderThickness="0" IsHitTestVisible="False"
+                             AutomationProperties.Name="{Binding LoadingText}"
+                             Visibility="{Binding IsLoadingStats, Converter={StaticResource BoolVis}}" />
                 <Border Background="Transparent" ToolTip="{Binding FriendlyStrip.Tip}">
                     <WrapPanel Height="20" ClipToBounds="True" VerticalAlignment="Center">
                         <StackPanel Style="{StaticResource StripItem}">
@@ -268,7 +283,50 @@
              says what is set; narrower still: without the Sort label and the summary. Columns stays at the right. -->
         <DockPanel Margin="0,8,0,8" LastChildFill="True">
             <Grid DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center">
-                <ToggleButton x:Name="ColumnPickerButton" Style="{StaticResource Chip}" IsChecked="{Binding IsColumnPickerOpen}" ToolTip="{Binding ColumnButtonTip}"
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ToggleButton x:Name="InfoButton" Style="{StaticResource Chip}" IsChecked="{Binding IsInfoOpen}" Margin="0,0,6,0"
+                              ToolTip="Sources and colour key" AutomationProperties.Name="Sources and colour key">
+                    <TextBlock Text="i" Style="{StaticResource ChipText}" FontWeight="SemiBold" FontStyle="Italic" Margin="2,0" />
+                </ToggleButton>
+                <Popup IsOpen="{Binding IsInfoOpen}" PlacementTarget="{Binding ElementName=InfoButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="12,10" Width="380">
+                        <StackPanel>
+                            <TextBlock Text="COLOURS" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding ColourKey}" Focusable="False" Grid.IsSharedSizeScope="True">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="wr" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="pr" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="9" Height="9" CornerRadius="2" Background="{Binding Brush}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Label}" Foreground="{Binding Brush}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding WinRate}" Style="{StaticResource Dim}" Margin="10,0,0,0" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Pr}" Style="{StaticResource Dim}" Margin="14,0,0,0" HorizontalAlignment="Right" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Win rate, then Personal Rating. A value over fewer than 10 battles is not coloured." />
+                            <TextBlock Text="SOURCES" Style="{StaticResource SectionLabel}" Margin="0,10,0,4" />
+                            <TextBlock Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap">
+                                <Run Text="Battles, win rate, damage, XP: Wargaming's official API; the averages are worked out by Foretop." /><LineBreak />
+                                <Run Text="Personal Rating: the formula and expected values of wows-numbers.com (third party)." /><LineBreak />
+                                <Run Text="Karma: WoWS Karma (third party). Clan tag colours: Wargaming's clan site." /><LineBreak />
+                                <Run Text="Estimated strength: each team's share of both teams' combined average Personal Rating. An indication from past results, not a prediction." />
+                            </TextBlock>
+                            <TextBlock Text="{Binding TableBadgeTip}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                <ToggleButton x:Name="ColumnPickerButton" Grid.Column="1" Style="{StaticResource Chip}" IsChecked="{Binding IsColumnPickerOpen}" ToolTip="{Binding ColumnButtonTip}"
                               AutomationProperties.Name="Columns">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding ColumnButtonText}" Style="{StaticResource ChipText}" />
