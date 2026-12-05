@@ -60,6 +60,11 @@ public sealed class AppSettings
     /// ship columns; <see cref="LiveColumns.Migrate"/> reads them.
     /// </summary>
     public List<string> HiddenLiveColumns { get; set; } = [];
+    /// <summary>
+    /// Live Battle, with both lines of a row shown: the account line stands on top and is the large one, the line
+    /// "in this ship" below it. Off: the ship line is on top, as it was before this choice existed.
+    /// </summary>
+    public bool LiveAccountLineFirst { get; set; }
 
     /// <summary>The player's own nickname, learnt from the last live battle (shown in the sidebar).</summary>
     public string? PlayerName { get; set; }

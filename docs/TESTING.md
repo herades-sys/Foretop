@@ -12,9 +12,9 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 561 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+- 562 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle, the six-step rating scale, the lists of favourite and viewed players and of searches) and 256 of the
+  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle, the six-step rating scale, the lists of favourite and viewed players and of searches) and 258 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
   keyboard, theme colours, the question window, value converters, league colours in every theme, the text size of
   every kind of list, tooltip and menu, the layout of the Live Battle page and what it shows between battles, the battle page under Battle History with Delete, the player card, the Dashboard and its panels, the list of Battle History with its filters, pages, import, export and delete, Player Search with a stand-in for the Wargaming API, the lists of Player Profiles and of the Dashboard, the tabs of a profile, the player comparison and the ticks of Player Search that lead into it, the pages of Ship Intelligence, the sections of Settings, the Clans page with a stand-in for the Wargaming API, the Replays page, and the tabs, parts, tables and paging of Analytics). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on

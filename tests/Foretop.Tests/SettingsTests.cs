@@ -32,6 +32,22 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_order_of_the_live_battle_lines_is_saved_and_older_files_keep_the_ship_line_first()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "Region": "Eu", "HiddenLiveColumns": ["XP"] }""");
+        var store = new SettingsStore(FilePath, new PlainProtector());
+        Assert.False(store.Current.LiveAccountLineFirst);
+
+        var s = store.Clone();
+        s.LiveAccountLineFirst = true;
+        store.Save(s);
+        var again = new SettingsStore(FilePath, new PlainProtector());
+        Assert.True(again.Current.LiveAccountLineFirst);
+        Assert.Equal(["XP"], again.Current.HiddenLiveColumns);
+    }
+
+    [Fact]
     public void Settings_from_an_older_version_show_every_column()
     {
         Directory.CreateDirectory(_dir);

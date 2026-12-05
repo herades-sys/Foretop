@@ -38,6 +38,16 @@ public partial class TeamTable : UserControl
     /// <summary>The line "whole account" of every cell (Live Battle → Columns).</summary>
     public static readonly DependencyProperty AccountLineProperty = Setting(nameof(AccountLine), true);
 
+    /// <summary>The user's choice "Whole account first" (Live Battle → Columns); see <see cref="AccountOnTop"/>.</summary>
+    public static readonly DependencyProperty AccountFirstProperty = Setting(nameof(AccountFirst), false);
+
+    /// <summary>
+    /// Both lines are shown and the account line is the first: it stands on top at full size and the ship line is
+    /// the small one below. Set by the table itself; with one line only, the order has nothing to decide.
+    /// </summary>
+    public static readonly DependencyProperty AccountOnTopProperty =
+        DependencyProperty.Register(nameof(AccountOnTop), typeof(bool), typeof(TeamTable), new PropertyMetadata(false));
+
     /// <summary>Headers of the statistics columns the user turned off (Live Battle → Columns).</summary>
     public static readonly DependencyProperty HiddenColumnsProperty =
         DependencyProperty.Register(nameof(HiddenColumns), typeof(IEnumerable<string>), typeof(TeamTable),
@@ -72,6 +82,8 @@ public partial class TeamTable : UserControl
     public bool RandomStats { get => (bool)GetValue(RandomStatsProperty); set => SetValue(RandomStatsProperty, value); }
     public bool ShipLine { get => (bool)GetValue(ShipLineProperty); set => SetValue(ShipLineProperty, value); }
     public bool AccountLine { get => (bool)GetValue(AccountLineProperty); set => SetValue(AccountLineProperty, value); }
+    public bool AccountFirst { get => (bool)GetValue(AccountFirstProperty); set => SetValue(AccountFirstProperty, value); }
+    public bool AccountOnTop { get => (bool)GetValue(AccountOnTopProperty); private set => SetValue(AccountOnTopProperty, value); }
     public IEnumerable<string>? HiddenColumns { get => (IEnumerable<string>?)GetValue(HiddenColumnsProperty); set => SetValue(HiddenColumnsProperty, value); }
     public bool Mirrored { get => (bool)GetValue(MirroredProperty); set => SetValue(MirroredProperty, value); }
     public string AccountLabel { get => (string)GetValue(AccountLabelProperty); set => SetValue(AccountLabelProperty, value); }
@@ -165,6 +177,7 @@ public partial class TeamTable : UserControl
             Enable(column, on);
         }
         Enable(LabelColumn, LinesWanted > 1);
+        AccountOnTop = AccountFirst && ShipLine && AccountLine;
         if (FitGroup is { } g)
         {
             g.Lines = RowLines;

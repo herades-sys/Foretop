@@ -236,4 +236,38 @@ public class BattlePageTests(AppFixture app)
             app.Host.Settings.TrySave(s);
         }
     });
+
+    [Fact]
+    public Task Whole_account_first_is_saved_and_both_battle_pages_follow() => app.OnUi(async () =>
+    {
+        Assert.False(app.Host.Settings.Current.LiveAccountLineFirst);
+        try
+        {
+            var live = new LiveBattleViewModel(app.Host) { PersistStatsFilter = false };
+            var page = new LiveBattleViewModel(app.Host, recordedPage: true) { PersistStatsFilter = false };
+            Assert.False(live.AccountLineFirst);
+
+            live.AccountLineFirst = true;
+            Assert.True(app.Host.Settings.Current.LiveAccountLineFirst);
+            await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.True(page.AccountLineFirst);
+            Assert.True(new LiveBattleViewModel(app.Host) { PersistStatsFilter = false }.AccountLineFirst); // the next start
+
+            page.AccountLineFirst = false;
+            await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.False(live.AccountLineFirst);
+            Assert.False(app.Host.Settings.Current.LiveAccountLineFirst);
+
+            // A development run (--account-first) shows it without saving it.
+            var trial = new LiveBattleViewModel(app.Host) { PersistColumns = false, PersistStatsFilter = false };
+            trial.AccountLineFirst = true;
+            Assert.False(app.Host.Settings.Current.LiveAccountLineFirst);
+        }
+        finally
+        {
+            var s = app.Host.Settings.Clone();
+            s.LiveAccountLineFirst = false;
+            app.Host.Settings.TrySave(s);
+        }
+    });
 }

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Foretop.App.ViewModels;
@@ -149,6 +150,50 @@ public class LiveBattleLayoutTests(AppFixture app)
                 Assert.InRange(t.Grid.RowHeight, 32, 46);
             });
             return Task.CompletedTask;
+        });
+    });
+
+    [Fact]
+    public Task Whole_account_first_swaps_the_two_lines_of_every_cell() => app.OnUi(async () =>
+    {
+        var live = Live();
+        await Shown(live, Wide, async view =>
+        {
+            var table = Tables(view)[0];
+            var rowHeight = table.Grid.RowHeight;
+            TextBlock ship = Line(table, "ShipWinRateText"), account = Line(table, "WinRateText");
+            TextBlock shipPr = Line(table, "ShipPrText"), accountPr = Line(table, "PrText");
+            TextBlock shipLabel = Label(table, "SHIP"), accountLabel = Label(table, "ACCT");
+
+            // As it always was: in this ship on top and large, the account below and small.
+            Assert.False(table.AccountOnTop);
+            Assert.True(Top(ship, table) < Top(account, table));
+            Assert.True(Top(shipLabel, table) < Top(accountLabel, table));
+            Assert.True(ship.FontSize > account.FontSize);
+            Assert.Equal(FontWeights.SemiBold, ship.FontWeight);
+            Assert.Equal(Visibility.Visible, Tint(shipPr).Visibility);
+            Assert.Equal(Visibility.Collapsed, Tint(accountPr).Visibility);
+
+            live.AccountLineFirst = true;
+            await Settle();
+            Assert.All(Tables(view), t => Assert.True(t.AccountOnTop));
+            Assert.True(Top(account, table) < Top(ship, table));
+            Assert.True(Top(accountPr, table) < Top(shipPr, table));
+            Assert.True(Top(accountLabel, table) < Top(shipLabel, table));
+            Assert.True(account.FontSize > ship.FontSize);
+            Assert.Equal(FontWeights.SemiBold, account.FontWeight);
+            Assert.Equal(FontWeights.Normal, ship.FontWeight);
+            Assert.Equal(Visibility.Visible, Tint(accountPr).Visibility);  // the badge goes with the large line
+            Assert.Equal(Visibility.Collapsed, Tint(shipPr).Visibility);
+            Assert.Equal(rowHeight, table.Grid.RowHeight, 3);              // the same two lines: the rows keep their height
+            Assert.Equal(0, Scroller(table.Grid).ScrollableHeight, 3);
+
+            // With one line only the order has nothing to decide: the account line alone looks as it always did.
+            live.LineChoices.Single(c => c.Key == LiveBattleViewModel.ShipLineKey).IsShown = false;
+            await Settle();
+            Assert.All(Tables(view), t => Assert.False(t.AccountOnTop));
+            Assert.Equal(Visibility.Collapsed, Tint(accountPr).Visibility);
+            Assert.False(live.BothLinesShown);
         });
     });
 
@@ -335,6 +380,24 @@ public class LiveBattleLayoutTests(AppFixture app)
     }
 
     private static List<TeamTable> Tables(DependencyObject root) => Descendants(root).OfType<TeamTable>().ToList();
+
+    private static async Task Settle()
+    {
+        for (var pass = 0; pass < 8; pass++) await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+    }
+
+    /// <summary>The text of the first row that shows the given value of a player ("ShipWinRateText").</summary>
+    private static TextBlock Line(TeamTable table, string value) =>
+        Descendants(table.Grid).OfType<TextBlock>().First(t => BindingOperations.GetBinding(t, TextBlock.TextProperty)?.Path.Path == value);
+
+    /// <summary>The label of a line in the first row ("SHIP", "ACCT").</summary>
+    private static TextBlock Label(TeamTable table, string text) =>
+        Descendants(table.Grid).OfType<TextBlock>().First(t => t.Text == text && t.FontSize == 10);
+
+    /// <summary>The tint behind a Personal Rating: shown, the value is a badge.</summary>
+    private static Border Tint(TextBlock pr) => Assert.IsType<Grid>(pr.Parent).Children.OfType<Border>().Single();
+
+    private static double Top(UIElement element, UIElement within) => element.TranslatePoint(new Point(0, 0), within).Y;
 
     private static ScrollViewer Scroller(DataGrid grid) => Descendants(grid).OfType<ScrollViewer>().First();
 

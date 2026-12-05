@@ -159,7 +159,8 @@ height) do the tables scroll.
 
 **Columns** (right, above the tables) chooses what the tables show. *Statistics*: tick or untick battles, win rate,
 damage, XP, PR, karma and the last 7 days. *Lines in each row*: **In this ship** and **Whole account**; one of the
-two always stays. Right-clicking a column header opens the same list. Player and ship always show. The choice is kept
+two always stays. **Whole account first** puts the account line on top as the large one and the ship line below it
+(it matters only while both lines are shown). Right-clicking a column header opens the same list. Player and ship always show. The choice is kept
 for the next start; the button reads "Columns 5/7" with five statistics ticked, and **Show all** brings everything
 back. A ticked column can still be left out when it has no data (PR outside Random battles, karma with the lookup
 off, XP and 7 days in compact mode) or when the window is too narrow. Up to 1.13 the ship's statistics were four

@@ -4,9 +4,11 @@
              xmlns:views="clr-namespace:Foretop.App.Views"
              x:Name="Root">
     <UserControl.Resources>
-        <!-- A cell of values: up to three lines (in this ship, whole account, filtered account), right-aligned. The enemy
-             table is the mirror image of the friendly one and aligns them left. -->
-        <Style x:Key="Lines" TargetType="StackPanel">
+        <!-- A cell of values: up to two lines (in this ship, and the account), right-aligned. The enemy table is the
+             mirror image of the friendly one and aligns them left. The lines dock to the top one after the other;
+             with "Whole account first" (TeamTable.AccountOnTop) the ship line docks to the bottom instead. -->
+        <Style x:Key="Lines" TargetType="DockPanel">
+            <Setter Property="LastChildFill" Value="False" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="Block.TextAlignment" Value="Right" />
@@ -23,23 +25,23 @@
             <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
             <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
             <Setter Property="LineHeight" Value="16" />
+            <Setter Property="DockPanel.Dock" Value="Top" />
         </Style>
-        <!-- In this ship: the first line -->
+        <!-- In this ship: the first line; the small second one with "Whole account first" -->
         <Style x:Key="ShipLine" TargetType="TextBlock" BasedOn="{StaticResource Line}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
                     <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="ShipHost" TargetType="Grid">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
-                    <Setter Property="Visibility" Value="Collapsed" />
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="DockPanel.Dock" Value="Bottom" />
+                    <Setter Property="FontSize" Value="11" />
+                    <Setter Property="LineHeight" Value="14" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <!-- Whole account: smaller under the ship line, full size when it is the only line -->
+        <!-- Whole account: smaller under the ship line; full size when it is the only line or the first one -->
         <Style x:Key="AcctLine" TargetType="TextBlock" BasedOn="{StaticResource Line}">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="LineHeight" Value="14" />
@@ -50,8 +52,96 @@
                     <Setter Property="LineHeight" Value="16" />
                     <Setter Property="Foreground" Value="{DynamicResource Text}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="LineHeight" Value="16" />
+                    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding AccountLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
                     <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- The win rate of the large line is semi-bold -->
+        <Style x:Key="ShipStrong" TargetType="TextBlock" BasedOn="{StaticResource ShipLine}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="FontWeight" Value="Normal" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AcctStrong" TargetType="TextBlock" BasedOn="{StaticResource AcctLine}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Personal Rating: the large line is a tinted badge, the small one plain text. Each line has a host that
+             holds the tint behind the number. -->
+        <Style x:Key="ShipHost" TargetType="Grid">
+            <Setter Property="DockPanel.Dock" Value="Top" />
+            <Setter Property="MinWidth" Value="40" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="DockPanel.Dock" Value="Bottom" />
+                    <Setter Property="MinWidth" Value="0" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AcctHost" TargetType="Grid">
+            <Setter Property="DockPanel.Dock" Value="Top" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="MinWidth" Value="40" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AccountLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ShipTint" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Opacity" Value="0.16" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AcctTint" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Opacity" Value="0.16" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ShipPr" TargetType="TextBlock" BasedOn="{StaticResource Line}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="Margin" Value="5,0" />
+                    <Setter Property="TextAlignment" Value="Center" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="FontSize" Value="11" />
+                    <Setter Property="LineHeight" Value="14" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AcctPr" TargetType="TextBlock" BasedOn="{StaticResource AcctLine}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="Margin" Value="5,0" />
+                    <Setter Property="TextAlignment" Value="Center" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -61,6 +151,7 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
             <Setter Property="LineHeight" Value="14" />
+            <Setter Property="DockPanel.Dock" Value="Top" />
         </Style>
         <Style x:Key="ShipLabel" TargetType="TextBlock" BasedOn="{StaticResource LineLabel}">
             <Setter Property="LineHeight" Value="16" />
@@ -68,11 +159,18 @@
                 <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
                     <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
+                    <Setter Property="DockPanel.Dock" Value="Bottom" />
+                    <Setter Property="LineHeight" Value="14" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="AcctLabel" TargetType="TextBlock" BasedOn="{StaticResource LineLabel}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ShipLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
+                    <Setter Property="LineHeight" Value="16" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AccountOnTop, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
                     <Setter Property="LineHeight" Value="16" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding AccountLine, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="False">
@@ -271,10 +369,10 @@
             <DataGridTemplateColumn x:Name="LabelColumn" Header="" Width="Auto" CanUserSort="False">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel Style="{StaticResource Lines}" ToolTip="{Binding LinesTip, RelativeSource={RelativeSource AncestorType=views:TeamTable}}">
+                        <DockPanel Style="{StaticResource Lines}" ToolTip="{Binding LinesTip, RelativeSource={RelativeSource AncestorType=views:TeamTable}}">
                             <TextBlock Text="SHIP" Style="{StaticResource ShipLabel}" />
                             <TextBlock Text="{Binding AccountLabel, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Style="{StaticResource AcctLabel}" />
-                        </StackPanel>
+                        </DockPanel>
                     </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
@@ -282,10 +380,10 @@
             <DataGridTemplateColumn x:Name="BattlesColumn" Header="BATTLES" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="7" SortMemberPath="Battles">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel Style="{StaticResource Lines}">
+                        <DockPanel Style="{StaticResource Lines}">
                             <TextBlock Text="{Binding ShipBattlesText}" Style="{StaticResource ShipLine}" />
                             <TextBlock Text="{Binding BattlesText}" Style="{StaticResource AcctLine}" />
-                        </StackPanel>
+                        </DockPanel>
                     </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
@@ -293,12 +391,12 @@
             <DataGridTemplateColumn x:Name="WinRateColumn" Header="WR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" SortMemberPath="WinRate">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel Style="{StaticResource Lines}">
-                            <TextBlock Text="{Binding ShipWinRateText}" Style="{StaticResource ShipLine}" FontWeight="SemiBold"
+                        <DockPanel Style="{StaticResource Lines}">
+                            <TextBlock Text="{Binding ShipWinRateText}" Style="{StaticResource ShipStrong}"
                                        Foreground="{Binding ShipWinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
-                            <TextBlock Text="{Binding WinRateText}" Style="{StaticResource AcctLine}"
+                            <TextBlock Text="{Binding WinRateText}" Style="{StaticResource AcctStrong}"
                                        Foreground="{Binding WinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
-                        </StackPanel>
+                        </DockPanel>
                     </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
@@ -307,12 +405,12 @@
             <DataGridTemplateColumn x:Name="DamageColumn" Header="DMG" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="5" SortMemberPath="AvgDamage">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel Style="{StaticResource Lines}">
+                        <DockPanel Style="{StaticResource Lines}">
                             <TextBlock Text="{Binding ShipAvgDamageText}" Style="{StaticResource ShipLine}"
                                        Foreground="{Binding ShipDamageRatioRated, Converter={StaticResource Rating}, ConverterParameter=ratio}" />
                             <TextBlock Text="{Binding AvgDamageText}" Style="{StaticResource AcctLine}"
                                        Foreground="{Binding DamageRatio, Converter={StaticResource Rating}, ConverterParameter=ratio}" />
-                        </StackPanel>
+                        </DockPanel>
                     </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
@@ -320,27 +418,30 @@
             <DataGridTemplateColumn x:Name="XpColumn" Header="XP" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="9" SortMemberPath="AvgXp">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel Style="{StaticResource Lines}">
+                        <DockPanel Style="{StaticResource Lines}">
                             <TextBlock Text="{Binding ShipAvgXpText}" Style="{StaticResource ShipLine}" />
                             <TextBlock Text="{Binding AvgXpText}" Style="{StaticResource AcctLine}" />
-                        </StackPanel>
+                        </DockPanel>
                     </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
 
-            <!-- Personal Rating: in the ship as a tinted badge, the eye's first stop in a row -->
+            <!-- Personal Rating: the large line as a tinted badge, the eye's first stop in a row -->
             <DataGridTemplateColumn x:Name="PrColumn" Header="PR" Width="Auto" HeaderStyle="{StaticResource NumHeader}" SortMemberPath="Pr">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel x:Name="lines" Style="{StaticResource Lines}">
-                            <Grid Style="{StaticResource ShipHost}" MinWidth="40" HorizontalAlignment="{Binding HorizontalAlignment, ElementName=lines}">
-                                <Border CornerRadius="4" Opacity="0.16" Background="{Binding ShipPrRated, Converter={StaticResource Rating}, ConverterParameter=pr}" />
-                                <TextBlock Text="{Binding ShipPrText}" Style="{StaticResource Line}" FontWeight="SemiBold" Margin="5,0" TextAlignment="Center"
+                        <DockPanel x:Name="lines" Style="{StaticResource Lines}">
+                            <Grid Style="{StaticResource ShipHost}" HorizontalAlignment="{Binding HorizontalAlignment, ElementName=lines}">
+                                <Border Style="{StaticResource ShipTint}" Background="{Binding ShipPrRated, Converter={StaticResource Rating}, ConverterParameter=pr}" />
+                                <TextBlock Text="{Binding ShipPrText}" Style="{StaticResource ShipPr}"
                                            Foreground="{Binding ShipPrRated, Converter={StaticResource Rating}, ConverterParameter=pr}" />
                             </Grid>
-                            <TextBlock Text="{Binding PrText}" Style="{StaticResource AcctLine}" FontWeight="SemiBold"
-                                       Foreground="{Binding Pr, Converter={StaticResource Rating}, ConverterParameter=pr}" />
-                        </StackPanel>
+                            <Grid Style="{StaticResource AcctHost}" HorizontalAlignment="{Binding HorizontalAlignment, ElementName=lines}">
+                                <Border Style="{StaticResource AcctTint}" Background="{Binding Pr, Converter={StaticResource Rating}, ConverterParameter=pr}" />
+                                <TextBlock Text="{Binding PrText}" Style="{StaticResource AcctPr}"
+                                           Foreground="{Binding Pr, Converter={StaticResource Rating}, ConverterParameter=pr}" />
+                            </Grid>
+                        </DockPanel>
                     </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
@@ -349,9 +450,9 @@
             <DataGridTemplateColumn x:Name="KarmaColumn" Header="KARMA" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="6" SortMemberPath="Karma">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel Style="{StaticResource Lines}">
+                        <DockPanel Style="{StaticResource Lines}">
                             <TextBlock x:Name="k" Text="{Binding KarmaText}" Style="{StaticResource Line}" />
-                        </StackPanel>
+                        </DockPanel>
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding KarmaNegative}" Value="True">
                                 <Setter TargetName="k" Property="Foreground" Value="{DynamicResource StatusRed}" />
@@ -365,10 +466,10 @@
             <DataGridTemplateColumn x:Name="RecentColumn" Header="7 DAYS" Width="Auto" HeaderStyle="{StaticResource NumHeader}" views:ColumnFit.HidePriority="10" SortMemberPath="RecentWinRate">
                 <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                        <StackPanel Style="{StaticResource Lines}">
+                        <DockPanel Style="{StaticResource Lines}">
                             <TextBlock Text="{Binding RecentText}" Style="{StaticResource Line}"
                                        Foreground="{Binding RecentWinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
-                        </StackPanel>
+                        </DockPanel>
                     </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>

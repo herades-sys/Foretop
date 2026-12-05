@@ -103,6 +103,11 @@ public partial class App
             shell.Live.PersistColumns = false;
             shell.Live.SetHiddenColumns(hideColumns.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         }
+        if (args.Contains("--account-first")) // "Whole account first" for this run only
+        {
+            shell.Live.PersistColumns = false;
+            shell.Live.AccountLineFirst = true;
+        }
         if (args.Contains("--column-picker")) window.Dispatcher.BeginInvoke(() => shell.Live.IsColumnPickerOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (args.Contains("--filters-menu")) window.Dispatcher.BeginInvoke(() => shell.Live.IsFiltersOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (args.Contains("--info-panel")) window.Dispatcher.BeginInvoke(() => shell.Live.IsInfoOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);

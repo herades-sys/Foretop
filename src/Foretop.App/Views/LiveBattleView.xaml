@@ -375,6 +375,9 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <CheckBox Content="Whole account first" IsChecked="{Binding AccountLineFirst}" IsEnabled="{Binding BothLinesShown}" Margin="0,2"
+                                      ToolTipService.ShowOnDisabled="True"
+                                      ToolTip="With both lines shown: the account line stands on top and is the large one, the line in this ship below it" />
                             <TextBlock Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" MaxWidth="230" Margin="0,6,0,0"
                                        Text="Player and ship always show. A ticked column can still be left out when there is no data for it or not enough width; its values stay in each row's tooltip." />
                             <TextBlock FontSize="11" TextWrapping="Wrap" MaxWidth="230" Margin="0,4,0,0" Foreground="{DynamicResource StatusAmber}"
@@ -505,14 +508,14 @@
                     <ColumnDefinition Width="13" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <views:TeamTable Grid.Column="0" Header="Your team" FitGroup="{StaticResource TeamColumns}"
+                <views:TeamTable Grid.Column="0" Header="Your team" AccountFirst="{Binding AccountLineFirst}" FitGroup="{StaticResource TeamColumns}"
                                  Rows="{Binding FriendlyView}" Compact="{Binding CompactMode}" ShowKarma="{Binding ShowKarma}" RandomStats="{Binding IsRandomMode}"
                                  ShowRecent="{Binding HasRecentData}" HiddenColumns="{Binding HiddenColumns}"
                                  ShipLine="{Binding ShowShipLine}" AccountLine="{Binding ShowAccountLine}"
                                  AccountLabel="{Binding AccountLineLabel}" LinesTip="{Binding TableBadgeTip}"
                                  SelectedPlayer="{Binding SelectedPlayer}" />
                 <Border Grid.Column="1" Width="1" Background="{DynamicResource Border}" HorizontalAlignment="Center" Margin="0,6,0,2" />
-                <views:TeamTable Grid.Column="2" Header="Enemy team" FitGroup="{StaticResource TeamColumns}" Mirrored="True"
+                <views:TeamTable Grid.Column="2" Header="Enemy team" AccountFirst="{Binding AccountLineFirst}" FitGroup="{StaticResource TeamColumns}" Mirrored="True"
                                  Rows="{Binding EnemyView}" Compact="{Binding CompactMode}" ShowKarma="{Binding ShowKarma}" RandomStats="{Binding IsRandomMode}"
                                  ShowRecent="{Binding HasRecentData}" HiddenColumns="{Binding HiddenColumns}"
                                  ShipLine="{Binding ShowShipLine}" AccountLine="{Binding ShowAccountLine}"

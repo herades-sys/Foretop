@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Live Battle: "Whole account first".** A new tick under **Columns** → *Lines in each row*: with both lines shown,
+  the account line (or the line of the statistics filter) stands on top and is the large one, with the Personal
+  Rating as the badge, and the line in this ship is the small one below. Off by default; saved, and the battle page
+  under Battle History follows it.
+
 ## 1.14.1 — 2026-12-05
 
 The first full release of the redesign (1.14.0 was a pre-release). Everything listed under 1.14.0 is part of it.

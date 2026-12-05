@@ -86,8 +86,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         ];
         LineChoices =
         [
-            new(ShipLineKey, "In this ship", "The first line of every cell: the player's statistics in the ship of this battle"),
-            new(AccountLineKey, "Whole account", "The line below: the player's statistics over all ships, or over the tiers of the statistics filter"),
+            new(ShipLineKey, "In this ship", "One line of every cell: the player's statistics in the ship of this battle"),
+            new(AccountLineKey, "Whole account", "The other line: the player's statistics over all ships, or over the tiers of the statistics filter"),
         ];
         var hidden = LiveColumns.Migrate(st.HiddenLiveColumns);
         foreach (var c in ColumnChoices.Concat(LineChoices))
@@ -97,6 +97,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         }
         if (!LineChoices.Any(c => c.IsShown)) LineChoices[0].IsShown = true; // never a table without values
         _hiddenColumns = HiddenKeys();
+        _accountLineFirst = st.LiveAccountLineFirst;
 
         _refreshTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background, (_, _) => FlushUpdates(), _ui);
 
@@ -544,6 +545,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
                 var saved = LiveColumns.Migrate(s.HiddenLiveColumns);
                 var mine = HiddenKeys();
                 if (saved.Count != mine.Count || !mine.All(saved.Contains)) SetHiddenColumns(saved);
+                if (AccountLineFirst != s.LiveAccountLineFirst) AccountLineFirst = s.LiveAccountLineFirst;
             }
             if (!PersistStatsFilter) return;
             if (RememberStatsFilter != s.RememberStatsFilter) RememberStatsFilter = s.RememberStatsFilter;
@@ -587,6 +589,23 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     public bool ShowShipLine => LineChoices[0].IsShown;
     public bool ShowAccountLine => LineChoices[1].IsShown;
+
+    /// <summary>Both lines are ticked: only then does their order matter.</summary>
+    public bool BothLinesShown => ShowShipLine && ShowAccountLine;
+
+    /// <summary>
+    /// With both lines shown, the account line stands on top and is the large one, and the ship line is the small one
+    /// below it. Saved (<see cref="Core.Settings.AppSettings.LiveAccountLineFirst"/>) and shared by both battle pages.
+    /// </summary>
+    [ObservableProperty] private bool _accountLineFirst;
+
+    partial void OnAccountLineFirstChanged(bool value)
+    {
+        if (!PersistColumns || _applyingSaved || _host.Settings.Current.LiveAccountLineFirst == value) return;
+        var s = _host.Settings.Clone();
+        s.LiveAccountLineFirst = value;
+        _host.Settings.TrySave(s); // the choice still applies for this run when the file cannot be written
+    }
 
     /// <summary>Headers of the columns the user turned off; the team tables leave them out.</summary>
     [ObservableProperty] private IReadOnlyList<string> _hiddenColumns;
@@ -651,6 +670,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         OnPropertyChanged(nameof(ColumnButtonText));
         OnPropertyChanged(nameof(ShowShipLine));
         OnPropertyChanged(nameof(ShowAccountLine));
+        OnPropertyChanged(nameof(BothLinesShown));
         if (!PersistColumns || _applyingSaved) return;
         var cur = _host.Settings.Current.HiddenLiveColumns ?? [];
         if (cur.Count == keys.Count && cur.All(k => keys.Contains(k, StringComparer.OrdinalIgnoreCase))) return;
