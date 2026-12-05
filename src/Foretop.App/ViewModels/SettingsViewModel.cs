@@ -18,6 +18,24 @@ public sealed record RegionOption(Region Value, string Label)
 /// <summary>One line of the detection check, ready for display.</summary>
 public sealed record CheckRow(string Name, string Detail, string Symbol, string Level);
 
+/// <summary>The sections of the Settings page; one is on screen at a time.</summary>
+public enum SettingsSection
+{
+    General,
+    Appearance,
+    Api,
+    Interface,
+    Data,
+    Detection,
+    About,
+}
+
+/// <summary>A section in the list at the side of Settings (or in the choice above it in a narrow window).</summary>
+public sealed record SettingsSectionOption(SettingsSection Value, string Label, string Note)
+{
+    public override string ToString() => Label;
+}
+
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly AppHost _host;
@@ -28,6 +46,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _host = host;
         _draft = host.Settings.Clone();
         Load();
+        // Without an application ID the statistics are what is missing: Settings opens where it is entered (the
+        // "Add application ID" buttons of Live Battle and the Dashboard lead here).
+        Section = IsEditingApplicationId ? SettingsSection.Api : SettingsSection.General;
         // The account name is also learned from live battles while this page exists: follow it unless it is being edited.
         host.Settings.Changed += current => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
@@ -38,6 +59,42 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>The account name as last loaded or learned; Save only replaces it when the field was edited.</summary>
     private string? _loadedPlayerName;
+
+    /// <summary>The sections, in the order of the list at the side.</summary>
+    public IReadOnlyList<SettingsSectionOption> Sections { get; } =
+    [
+        new(SettingsSection.General, "General", "Start-up, battle detection and the game"),
+        new(SettingsSection.Appearance, "Appearance", "Theme, font and text size"),
+        new(SettingsSection.Api, "API", "The Wargaming API, where the statistics come from"),
+        new(SettingsSection.Interface, "Interface", "Live Battle and what it looks up"),
+        new(SettingsSection.Data, "Data", "Cache, stored data and privacy"),
+        new(SettingsSection.Detection, "Detection check", "Why a battle is or is not picked up"),
+        new(SettingsSection.About, "About", "Version, updates and logs"),
+    ];
+
+    /// <summary>The section on screen. Values of the other sections stay as they are; Save saves all of them.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SectionTitle), nameof(SectionNote))]
+    private SettingsSection _section;
+
+    private SettingsSectionOption SectionOption => Sections.FirstOrDefault(s => s.Value == Section) ?? Sections[0];
+
+    /// <summary>The head of the section on screen ("GENERAL").</summary>
+    public string SectionTitle => SectionOption.Label.ToUpperInvariant();
+
+    /// <summary>What the section on screen is about, beside its head.</summary>
+    public string SectionNote => SectionOption.Note;
+
+    /// <summary>
+    /// A picture taken with --anonymize must not show the account name: the field then shows the name as the other
+    /// pages do ("You") and cannot be edited. Off in normal use.
+    /// </summary>
+    public bool HidesAccountName => Services.Anonymizer.Enabled;
+
+    /// <summary>The account name as it is shown while <see cref="HidesAccountName"/> is on.</summary>
+    public string AccountNameShown => Services.Anonymizer.Name(PlayerName);
+
+    partial void OnPlayerNameChanged(string value) => OnPropertyChanged(nameof(AccountNameShown));
 
     public IReadOnlyList<RegionOption> RegionOptions { get; } =
         [new(Region.Eu, "Europe"), new(Region.Na, "North America"), new(Region.Asia, "Asia")];
@@ -162,15 +219,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         Checks.Add(Row("Watcher", _host.Watcher.Status.Message, CheckLevel.Info));
         IsChecking = false;
-
-        static CheckRow Row(string name, string detail, CheckLevel level) => new(name, detail, level switch
-        {
-            CheckLevel.Ok => "✓",
-            CheckLevel.Warning => "!",
-            CheckLevel.Problem => "✗",
-            _ => "i",
-        }, level.ToString());
     }
+
+    /// <summary>A line of the detection check with its symbol.</summary>
+    internal static CheckRow Row(string name, string detail, CheckLevel level) => new(name, detail, level switch
+    {
+        CheckLevel.Ok => "✓",
+        CheckLevel.Warning => "!",
+        CheckLevel.Problem => "✗",
+        _ => "i",
+    }, level.ToString());
     public string CacheInfo => $"{_host.Cache.Count():N0} cached API responses · {_host.Ships.Count:N0} ships in catalogue";
 
     public string PrivacyCleanupInfo => _host.LastPrivacyCleanup is not { } p

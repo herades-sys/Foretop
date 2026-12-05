@@ -1,302 +1,549 @@
 <UserControl x:Class="Foretop.App.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <!-- Settings in sections: the list at the side picks the one on screen (a choice in the head where the window is
+         narrow). Nothing scrolls: a section that does not fit turns pages of whole settings (FitDeck), with the arrows
+         in its head. Save, at the foot, saves every section. -->
     <UserControl.Resources>
-        <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Setter Property="Foreground" Value="{StaticResource TextDim}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,6,16,6" />
+        <!-- One setting: a line under it, its name and what it does on the left, its control on the right or below -->
+        <Style x:Key="SettingRow" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,8,0,9" />
         </Style>
-        <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
-            <Setter Property="FontSize" Value="11" />
+        <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="0,2,0,6" />
+        </Style>
+        <Style x:Key="RowNote" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
+        <!-- A setting that is on or off: the whole line is the switch (a click anywhere on it, or Space). Content is
+             its name, Tag what it does. -->
+        <Style x:Key="SwitchRow" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Tag, RelativeSource={RelativeSource Self}, TargetNullValue=''}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border Background="Transparent" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,8,0,9">
+                            <DockPanel LastChildFill="True">
+                                <Grid DockPanel.Dock="Right" Width="36" Height="20" Margin="16,0,2,0" VerticalAlignment="Center">
+                                    <Border x:Name="ring" Margin="-3" CornerRadius="13" BorderBrush="{DynamicResource Accent}" BorderThickness="2" Visibility="Collapsed" />
+                                    <Border x:Name="track" CornerRadius="10" Background="{DynamicResource Input}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1" />
+                                    <Ellipse x:Name="knob" Width="14" Height="14" Margin="3,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource TextDim}" />
+                                </Grid>
+                                <StackPanel VerticalAlignment="Center">
+                                    <ContentPresenter TextElement.FontWeight="SemiBold" RecognizesAccessKey="False">
+                                        <ContentPresenter.Resources>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="TextWrapping" Value="Wrap" />
+                                            </Style>
+                                        </ContentPresenter.Resources>
+                                    </ContentPresenter>
+                                    <TextBlock x:Name="note" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource RowNote}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="{x:Null}">
+                                <Setter TargetName="note" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="track" Property="Background" Value="{DynamicResource Accent}" />
+                                <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="knob" Property="Fill" Value="{DynamicResource AccentButtonFg}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ring" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- An entry of the section list at the side: the chosen one has the accent bar and the selection colour -->
+        <Style x:Key="SectionButton" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Height="34">
+                            <Border x:Name="b" Background="Transparent" CornerRadius="{DynamicResource RadiusControl}" />
+                            <Border x:Name="bar" Width="3" HorizontalAlignment="Left" Background="{DynamicResource Accent}" CornerRadius="6,0,0,6" Visibility="Collapsed" />
+                            <ContentPresenter Margin="12,0,8,0" VerticalAlignment="Center">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource RowHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource NavActive}" />
+                                <Setter TargetName="bar" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="22,18" MaxWidth="760" HorizontalAlignment="Left">
-            <TextBlock Text="Settings" Style="{StaticResource H1}" Margin="0,0,0,14" />
+    <Grid Margin="16,10,16,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <!-- API -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="Wargaming API" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Name="RegionLabel" Text="Server region" Style="{StaticResource Label}" />
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding RegionOptions}" SelectedValuePath="Value" SelectedValue="{Binding Region}" Width="160"
-                                  HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=RegionLabel}" />
-                        <TextBlock x:Name="ApplicationIdLabel" Grid.Row="1" Text="Application ID" Style="{StaticResource Label}" />
-                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,6" Orientation="Horizontal"
-                                    Visibility="{Binding IsEditingApplicationId, Converter={StaticResource InvBoolVis}}">
-                            <TextBlock Text="Saved · encrypted for your Windows account" VerticalAlignment="Center" />
-                            <Button Content="Test" Command="{Binding TestApplicationIdCommand}" Margin="12,0,0,0" />
-                            <Button Content="Change" Command="{Binding EditApplicationIdCommand}" Margin="6,0,0,0" />
-                        </StackPanel>
-                        <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,6"
-                                   Visibility="{Binding IsEditingApplicationId, Converter={StaticResource BoolVis}}">
-                            <Button DockPanel.Dock="Right" Content="Test" Command="{Binding TestApplicationIdCommand}" Margin="6,0,0,0" />
-                            <ToggleButton x:Name="ShowId" DockPanel.Dock="Right" Content="Show" Style="{StaticResource Chip}" Margin="6,0,0,0"
-                                          VerticalAlignment="Center" ToolTip="Show or hide the application ID" />
+        <!-- Page head: one line. In a narrow window the section list is a choice here. -->
+        <DockPanel MinHeight="32" LastChildFill="True">
+            <TextBlock DockPanel.Dock="Left" Text="Settings" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <ComboBox x:Name="SectionChoice" DockPanel.Dock="Right" ItemsSource="{Binding Sections}" SelectedValuePath="Value" SelectedValue="{Binding Section}"
+                      Width="170" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="Collapsed" AutomationProperties.Name="Settings section" />
+            <TextBlock Text="Changes take effect when you press Save" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="14,3,0,0"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <Grid x:Name="Body" Grid.Row="1" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SideColumn" Width="200" />
+                <ColumnDefinition x:Name="GapColumn" Width="10" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The sections, and what Foretop is -->
+            <Border x:Name="SideCard" Style="{StaticResource Card}" Padding="8,8,8,10">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Bottom" Margin="4,8,4,0">
+                        <TextBlock Text="{Binding VersionText}" Style="{StaticResource Dim}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="Not affiliated with Wargaming." Style="{StaticResource Dim}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel KeyboardNavigation.DirectionalNavigation="Cycle">
+                        <RadioButton GroupName="settingsSection" Style="{StaticResource SectionButton}" Content="General"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=General}" />
+                        <RadioButton GroupName="settingsSection" Style="{StaticResource SectionButton}" Content="Appearance"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Appearance}" />
+                        <RadioButton GroupName="settingsSection" Style="{StaticResource SectionButton}" Content="API"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Api}" />
+                        <RadioButton GroupName="settingsSection" Style="{StaticResource SectionButton}" Content="Interface"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Interface}" />
+                        <RadioButton GroupName="settingsSection" Style="{StaticResource SectionButton}" Content="Data"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Data}" />
+                        <RadioButton GroupName="settingsSection" Style="{StaticResource SectionButton}" Content="Detection check"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Detection}" />
+                        <RadioButton GroupName="settingsSection" Style="{StaticResource SectionButton}" Content="About"
+                                     IsChecked="{Binding Section, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=About}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- The section on screen -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14,8,14,10">
+                <DockPanel LastChildFill="True">
+                    <!-- Head: the section's name, what it is about, and the arrows where it has pages -->
+                    <DockPanel DockPanel.Dock="Top" Height="26" LastChildFill="True">
+                        <ContentControl x:Name="SectionPager" DockPanel.Dock="Right" ContentTemplate="{StaticResource PagerButtons}" Focusable="False"
+                                        Margin="6,0,-4,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="SectionPageText" DockPanel.Dock="Right" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                   Margin="10,0,0,0" Visibility="Collapsed" />
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding SectionTitle}" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding SectionNote}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding SectionNote}" />
+                    </DockPanel>
+
+                    <!-- Foot: Save, for every section -->
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,4,0,0">
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" Padding="24,0"
+                                    ToolTip="Saves the settings of every section" />
+                            <TextBlock Text="{Binding SaveResult}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding SaveResult}" />
+                        </DockPanel>
+                    </Border>
+
+                    <Grid x:Name="Sections">
+                        <!-- ======================================================== General -->
+                        <views:FitDeck x:Name="GeneralDeck" Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=General}">
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Start with Windows" Tag="Launch Foretop when you sign in to Windows."
+                                      IsChecked="{Binding StartWithWindows}" />
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Start minimised" Tag="Open in the background at start-up."
+                                      IsChecked="{Binding StartMinimized}" />
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Show the startup screen"
+                                      Tag="Checks the Wargaming API and looks for updates while Foretop opens." IsChecked="{Binding ShowStartupScreen}" />
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Detect battles automatically"
+                                      Tag="Watch the game's replays folder and load both teams when a battle starts. Nothing is injected into the game."
+                                      IsChecked="{Binding AutoDetectBattles}" />
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock x:Name="GameRootLabel" Text="Game folder" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{Binding DetectedRoot, StringFormat='Leave empty to detect automatically. Detected now: {0}'}" Style="{StaticResource RowNote}" />
+                                    <DockPanel Margin="0,6,0,0">
+                                        <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseGameRootCommand}" Margin="6,0,0,0" />
+                                        <TextBox Text="{Binding GameRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=GameRootLabel}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock x:Name="PlayerNameLabel" Text="Your account" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="Your in-game name. Filled in from the first battle Foretop sees; used for Ship Statistics and the sidebar."
+                                               Style="{StaticResource RowNote}" />
+                                    <Grid Margin="0,6,0,0">
+                                        <TextBox Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=PlayerNameLabel}"
+                                                 Visibility="{Binding HidesAccountName, Converter={StaticResource InvBoolVis}}" />
+                                        <TextBox Text="{Binding AccountNameShown, Mode=OneWay}" IsReadOnly="True" Foreground="{DynamicResource TextDim}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=PlayerNameLabel}"
+                                                 ToolTip="Hidden in pictures: Foretop was started with --anonymize"
+                                                 Visibility="{Binding HidesAccountName, Converter={StaticResource BoolVis}}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </views:FitDeck>
+
+                        <!-- ======================================================== Appearance -->
+                        <views:FitDeck x:Name="AppearanceDeck" Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Appearance}">
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Theme}" Width="200" Margin="16,0,0,0"
+                                              VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="ThemeLabel" Text="Theme" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="System follows the Windows app theme." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding FontOptions}" SelectedItem="{Binding Font}" Width="220" Margin="16,0,0,0"
+                                              VerticalAlignment="Center" MaxDropDownHeight="360" VirtualizingPanel.IsVirtualizing="True"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=FontLabel}">
+                                        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Label}" FontFamily="{Binding Family}" FontSize="13" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="FontLabel" Text="Font" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="Any font installed on Windows; each is shown in its own style." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding TextScaleOptions}" SelectedItem="{Binding TextScale}" Width="120" Margin="16,0,0,0"
+                                              VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=TextScaleLabel}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TextScaleLabel" Text="Text size" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="Scales the whole interface, so tables and charts keep their proportions." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Compact mode" Tag="Fewer columns, tighter rows." IsChecked="{Binding CompactMode}" />
+                        </views:FitDeck>
+
+                        <!-- ======================================================== API -->
+                        <views:FitDeck x:Name="ApiDeck" Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Api}">
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding RegionOptions}" SelectedValuePath="Value" SelectedValue="{Binding Region}" Width="160"
+                                              Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=RegionLabel}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="RegionLabel" Text="Server region" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="The server Player Search, Clans and profiles look players up on." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <!-- The application ID is a secret: a saved one is never shown, only "Saved"; the box to enter one masks it -->
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"
+                                                    Visibility="{Binding IsEditingApplicationId, Converter={StaticResource InvBoolVis}}">
+                                            <Button Content="Test" Command="{Binding TestApplicationIdCommand}" ToolTip="Asks the Wargaming API whether the saved ID works" />
+                                            <Button Content="Change" Command="{Binding EditApplicationIdCommand}" Margin="6,0,0,0" ToolTip="Enter another application ID" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock x:Name="ApplicationIdLabel" Text="Application ID" Style="{StaticResource RowTitle}" />
+                                            <TextBlock Text="Saved · encrypted for your Windows account." Style="{StaticResource RowNote}"
+                                                       Visibility="{Binding IsEditingApplicationId, Converter={StaticResource InvBoolVis}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,6,0,0" Visibility="{Binding IsEditingApplicationId, Converter={StaticResource BoolVis}}">
+                                        <Button DockPanel.Dock="Right" Content="Test" Command="{Binding TestApplicationIdCommand}" Margin="6,0,0,0"
+                                                ToolTip="Asks the Wargaming API whether this ID works" />
+                                        <ToggleButton x:Name="ShowId" DockPanel.Dock="Right" Content="Show" Style="{StaticResource Chip}" Margin="6,0,0,0"
+                                                      VerticalAlignment="Center" ToolTip="Show or hide the application ID" />
+                                        <Grid>
+                                            <PasswordBox x:Name="IdBox" FontFamily="{StaticResource NumFont}" PasswordChanged="OnIdChanged"
+                                                         AutomationProperties.LabeledBy="{Binding ElementName=ApplicationIdLabel}"
+                                                         Visibility="{Binding IsChecked, ElementName=ShowId, Converter={StaticResource InvBoolVis}}" />
+                                            <TextBox Text="{Binding ApplicationId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource NumFont}"
+                                                     AutomationProperties.LabeledBy="{Binding ElementName=ApplicationIdLabel}"
+                                                     Visibility="{Binding IsChecked, ElementName=ShowId, Converter={StaticResource BoolVis}}"
+                                                     LostFocus="OnIdTextLostFocus" />
+                                        </Grid>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding TestResult}" Margin="0,6,0,0" Visibility="{Binding TestResult, Converter={StaticResource NullVis}}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource RowNote}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TestFailed}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StatusRed}" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource RowNote}" Margin="0,6,0,0"
+                                               Visibility="{Binding IsEditingApplicationId, Converter={StaticResource BoolVis}}">
+                                        Free: sign in at developers.wargaming.net, create an application of type “Mobile / Standalone”, paste its ID here.
+                                        It is stored encrypted for your Windows account.
+                                        <Hyperlink Command="{Binding OpenDeveloperPortalCommand}" Foreground="{DynamicResource Accent}">Open the developer portal</Hyperlink>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                        <Slider Minimum="1" Maximum="10" Width="150" Value="{Binding ApiRatePerSecond}" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=RateLabel}" />
+                                        <TextBlock Text="{Binding ApiRatePerSecond}" Width="22" Margin="10,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                                                   Typography.NumeralAlignment="Tabular" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="RateLabel" Text="Requests per second" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="Wargaming allows about 10." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </views:FitDeck>
+
+                        <!-- ======================================================== Interface -->
+                        <views:FitDeck x:Name="InterfaceDeck" Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Interface}">
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Switch to Live Battle when a battle starts"
+                                      Tag="Live Battle comes to the front as soon as Foretop sees a battle start." IsChecked="{Binding SwitchToLiveOnBattle}" />
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Show bots in co-op and operations" Tag="Bots are listed in the team tables."
+                                      IsChecked="{Binding ShowBots}" />
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Show karma from WoWS Karma"
+                                      Tag="Sends the battle's account IDs to wows-karma.com." IsChecked="{Binding ShowWowsKarma}" />
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Colour clan tags by Clan Battles league"
+                                      Tag="Asks Wargaming's clan site about the clans in your battle. Hurricane, Typhoon, Storm, Gale and Squall League in the colours the game gives the tags; a clan without Clan Battles stays grey. Applies from the next battle or Refresh."
+                                      IsChecked="{Binding ShowClanLeagues}" />
+                        </views:FitDeck>
+
+                        <!-- ======================================================== Data -->
+                        <views:FitDeck x:Name="DataDeck" Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Data}">
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                        <TextBox Text="{Binding PlayerCacheMinutes}" Width="70" TextAlignment="Right"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=PlayerCacheLabel}" AutomationProperties.HelpText="minutes" />
+                                        <TextBlock Text="minutes" Style="{StaticResource Dim}" Width="52" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="PlayerCacheLabel" Text="Player statistics" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="How long fetched statistics are used before they are asked for again." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                        <TextBox Text="{Binding ClanCacheHours}" Width="70" TextAlignment="Right"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=ClanCacheLabel}" AutomationProperties.HelpText="hours" />
+                                        <TextBlock Text="hours" Style="{StaticResource Dim}" Width="52" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="ClanCacheLabel" Text="Clan tags" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="How long fetched clan tags are used before they are asked for again." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="Cache" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{Binding CacheInfo}" Style="{StaticResource RowNote}" />
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <Button Content="Mark cache stale" Command="{Binding InvalidateCacheCommand}" Margin="0,0,6,0"
+                                                ToolTip="Cached statistics are fetched again on next use" />
+                                        <Button Content="Open data folder" Command="{Binding OpenDataFolderCommand}" ToolTip="{Binding DataFolder}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="Privacy" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Style="{StaticResource RowNote}"
+                                               Text="Foretop has no server and collects nothing: no account, no telemetry, no tracking. Its developer receives none of your data. Everything Foretop keeps stays on this PC, in the data folder." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="On this PC" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Style="{StaticResource RowNote}"
+                                               Text="Your settings (the application ID encrypted for your Windows account), saved Wargaming answers, your battle history and results, ship data read from the game, ship icons and logs." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="Other players" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Style="{StaticResource RowNote}"
+                                               Text="Their names, statistics, battle rosters and clan members are deleted automatically after 90 days, so a player who deletes their Wargaming account also disappears from Foretop (GDPR right to erasure). So are the profiles you viewed and your search history. A favourite stays until you take its star off. Saved Wargaming answers go after 30 days without use. Recorded battles older than 90 days keep the battle and your own entry. Your own results stay until you delete the data folder." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="Sent over the internet" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Style="{StaticResource RowNote}"
+                                               Text="Only requests to the Wargaming API (statistics), Wargaming's clan site (the clan IDs of the players in your battle, only while the league colours are turned on), wows-numbers.com (expected values), wows-karma.com (the account IDs of the players in your battle, only while karma is turned on) and GitHub (the update check)." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="Automatic cleanup" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="{Binding PrivacyCleanupInfo}" Style="{StaticResource RowNote}" />
+                                </StackPanel>
+                            </Border>
+                        </views:FitDeck>
+
+                        <!-- ======================================================== Detection check -->
+                        <DockPanel LastChildFill="True" Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Detection}">
+                            <Border DockPanel.Dock="Top" Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Content="Run check" Command="{Binding RunChecksCommand}" Margin="16,0,0,0" VerticalAlignment="Center"
+                                            ToolTip="Looks at the game, its folder and the API now; nothing is saved" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Check the detection now" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="Game, folder, replays, battle file and API. Uses the values on this page, even unsaved." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                             <Grid>
-                                <PasswordBox x:Name="IdBox" FontFamily="{StaticResource NumFont}" PasswordChanged="OnIdChanged"
-                                             AutomationProperties.LabeledBy="{Binding ElementName=ApplicationIdLabel}"
-                                             Visibility="{Binding IsChecked, ElementName=ShowId, Converter={StaticResource InvBoolVis}}" />
-                                <TextBox Text="{Binding ApplicationId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource NumFont}"
-                                         AutomationProperties.LabeledBy="{Binding ElementName=ApplicationIdLabel}"
-                                         Visibility="{Binding IsChecked, ElementName=ShowId, Converter={StaticResource BoolVis}}"
-                                         LostFocus="OnIdTextLostFocus" />
+                                <ItemsControl x:Name="CheckList" ItemsSource="{Binding Checks}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><views:FitDeck /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,6,0,7">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="22" />
+                                                        <ColumnDefinition Width="130" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock x:Name="sym" Text="{Binding Symbol}" FontWeight="Bold" Foreground="{DynamicResource TextDim}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource Dim}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Level}" Value="Ok">
+                                                    <Setter TargetName="sym" Property="Foreground" Value="{DynamicResource RateGreen}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                                    <Setter TargetName="sym" Property="Foreground" Value="{DynamicResource RateYellow}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Level}" Value="Problem">
+                                                    <Setter TargetName="sym" Property="Foreground" Value="{DynamicResource RateRed}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <!-- Before the first check, and while it runs -->
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380" Margin="16"
+                                            Visibility="{Binding Checks.Count, Converter={x:Static views:ZeroToVisible.Instance}}">
+                                    <TextBlock Text="Checking…" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               Visibility="{Binding IsChecking, Converter={StaticResource BoolVis}}" />
+                                    <StackPanel Visibility="{Binding IsChecking, Converter={StaticResource InvBoolVis}}">
+                                        <TextBlock Text="Not checked yet" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"
+                                                   Text="Run check shows, line by line, what Foretop finds: the game, its folder, the replays, the battle file and whether the API answers." />
+                                    </StackPanel>
+                                </StackPanel>
                             </Grid>
                         </DockPanel>
-                        <StackPanel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Text="{Binding TestResult}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding TestFailed}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StatusRed}" /></DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource Hint}"
-                                       Visibility="{Binding IsEditingApplicationId, Converter={StaticResource BoolVis}}">
-                                Free: sign in at developers.wargaming.net, create an application of type “Mobile / Standalone”, paste its ID here.
-                                It is stored encrypted for your Windows account.
-                                <Hyperlink Command="{Binding OpenDeveloperPortalCommand}" Foreground="{StaticResource Accent}">Open the developer portal</Hyperlink>
-                            </TextBlock>
-                        </StackPanel>
-                        <TextBlock x:Name="RateLabel" Grid.Row="3" Text="Requests per second" Style="{StaticResource Label}" />
-                        <WrapPanel Grid.Row="3" Grid.Column="1" Margin="0,6">
-                            <Slider Minimum="1" Maximum="10" Width="200" Value="{Binding ApiRatePerSecond}" TickFrequency="1"
-                                    IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=RateLabel}" />
-                            <TextBlock Text="{Binding ApiRatePerSecond}" Margin="10,0,0,0" VerticalAlignment="Center" />
-                            <TextBlock Text="  (Wargaming allows about 10)" Style="{StaticResource Dim}" VerticalAlignment="Center" />
-                        </WrapPanel>
+
+                        <!-- ======================================================== About -->
+                        <views:FitDeck x:Name="AboutDeck" Visibility="{Binding Section, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=About}">
+                            <CheckBox Style="{StaticResource SwitchRow}" Content="Check for new versions on GitHub"
+                                      Tag="After start and once a day. Applies on Save." IsChecked="{Binding CheckForUpdates}" />
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                            <Button Content="Show update" Command="{Binding Updates.TogglePanelCommand}" Margin="0,0,6,0"
+                                                    Visibility="{Binding Updates.Available, Converter={StaticResource NullVis}}" />
+                                            <Button Content="Check now" Command="{Binding Updates.CheckCommand}" ToolTip="Looks on GitHub for a newer Foretop now" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Updates" Style="{StaticResource RowTitle}" />
+                                            <TextBlock Text="{Binding Updates.StatusText}" Style="{StaticResource RowNote}" Foreground="{DynamicResource Text}" />
+                                            <TextBlock Text="{Binding Updates.LastCheckedText}" Style="{StaticResource RowNote}"
+                                                       Visibility="{Binding Updates.LastCheckedText, Converter={StaticResource NullVis}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Updates.InstallNote}" Style="{StaticResource RowNote}" Foreground="{DynamicResource Text}" Margin="0,6,0,0"
+                                               Visibility="{Binding Updates.InstallNote, Converter={StaticResource NullVis}}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right" Content="Open log folder" Command="{Binding OpenLogFolderCommand}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Logs" Style="{StaticResource RowTitle}" />
+                                        <TextBlock Text="What Foretop did and what went wrong, for a bug report." Style="{StaticResource RowNote}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding VersionText}" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Style="{StaticResource RowNote}"
+                                               Text="Player statistics: Wargaming.net public API. Personal Rating expected values: wows-numbers.com. Foretop reads the battle roster from the file the game writes for replays; it does not modify or inject anything." />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingRow}">
+                                <StackPanel>
+                                    <TextBlock Text="Licence" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Style="{StaticResource RowNote}"
+                                               Text="Foretop is not affiliated with or endorsed by Wargaming. World of Warships is a trademark of Wargaming." />
+                                    <TextBlock Style="{StaticResource RowNote}"
+                                               Text="Copyright 2026 herades-sys. Licensed under the Apache License 2.0; LICENSE, NOTICE and THIRD-PARTY-NOTICES.txt are next to Foretop.exe." />
+                                </StackPanel>
+                            </Border>
+                        </views:FitDeck>
                     </Grid>
-                </StackPanel>
+                </DockPanel>
             </Border>
-
-            <!-- Game -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="Game" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Name="GameRootLabel" Text="Game folder" Style="{StaticResource Label}" />
-                        <DockPanel Grid.Column="1" Margin="0,6">
-                            <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseGameRootCommand}" Margin="6,0,0,0" />
-                            <TextBox Text="{Binding GameRoot, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=GameRootLabel}" />
-                        </DockPanel>
-                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Hint}"
-                                   Text="{Binding DetectedRoot, StringFormat='Leave empty to detect automatically. Detected now: {0}'}" />
-                        <TextBlock x:Name="PlayerNameLabel" Grid.Row="2" Text="Your account" Style="{StaticResource Label}" />
-                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,6" Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=PlayerNameLabel}" />
-                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Hint}"
-                                   Text="Your in-game name. Filled in from the first battle Foretop sees; used for Ship Statistics and the sidebar." />
-                    </Grid>
-                    <CheckBox Content="Detect battles automatically" IsChecked="{Binding AutoDetectBattles}" />
-                    <CheckBox Content="Switch to Live Battle when a battle starts" IsChecked="{Binding SwitchToLiveOnBattle}" />
-                    <CheckBox Content="Show bots in co-op and operations" IsChecked="{Binding ShowBots}" />
-                    <CheckBox Content="Show karma from WoWS Karma (sends the battle's account IDs to wows-karma.com)" IsChecked="{Binding ShowWowsKarma}" />
-                    <CheckBox Content="Colour clan tags by Clan Battles league (asks Wargaming's clan site about the clans in your battle)" IsChecked="{Binding ShowClanLeagues}"
-                              ToolTip="Hurricane, Typhoon, Storm, Gale and Squall League in the colours the game gives the tags; a clan without Clan Battles stays grey. Applies from the next battle or Refresh." />
-                </StackPanel>
-            </Border>
-
-            <!-- Interface -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="Interface and startup" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock x:Name="ThemeLabel" Text="Theme" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
-                        <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Theme}" Width="230" AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}" />
-                        <TextBlock Text="System follows the Windows app theme" Style="{StaticResource Dim}" FontSize="11"
-                                   VerticalAlignment="Center" Margin="10,0,0,0" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock x:Name="FontLabel" Text="Font" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
-                        <ComboBox ItemsSource="{Binding FontOptions}" SelectedItem="{Binding Font}" Width="240" MaxDropDownHeight="360"
-                                  VirtualizingPanel.IsVirtualizing="True" AutomationProperties.LabeledBy="{Binding ElementName=FontLabel}">
-                            <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ComboBox.ItemsPanel>
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Label}" FontFamily="{Binding Family}" FontSize="13" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Text="Any font installed on Windows; each is shown in its own style" Style="{StaticResource Dim}" FontSize="11"
-                                   VerticalAlignment="Center" Margin="10,0,0,0" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <TextBlock x:Name="TextScaleLabel" Text="Text size" Style="{StaticResource Dim}" VerticalAlignment="Center" Width="60" />
-                        <ComboBox ItemsSource="{Binding TextScaleOptions}" SelectedItem="{Binding TextScale}" Width="140" AutomationProperties.LabeledBy="{Binding ElementName=TextScaleLabel}" />
-                        <TextBlock Text="Scales the whole interface, so tables and charts keep their proportions" Style="{StaticResource Dim}"
-                                   FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0" />
-                    </StackPanel>
-                    <CheckBox Content="Compact mode (fewer columns, tighter rows)" IsChecked="{Binding CompactMode}" />
-                    <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" />
-                    <CheckBox Content="Start minimised" IsChecked="{Binding StartMinimized}" />
-                    <CheckBox Content="Show the startup screen (checks the Wargaming API and looks for updates while Foretop opens)"
-                              IsChecked="{Binding ShowStartupScreen}" />
-                </StackPanel>
-            </Border>
-
-            <!-- Cache -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="Cache" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="90" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Name="PlayerCacheLabel" Text="Player statistics" Style="{StaticResource Label}" />
-                        <TextBox Grid.Column="1" Text="{Binding PlayerCacheMinutes}" Margin="0,4"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=PlayerCacheLabel}" AutomationProperties.HelpText="minutes" />
-                        <TextBlock Grid.Column="2" Text="minutes" Style="{StaticResource Label}" Margin="8,0" />
-                        <TextBlock x:Name="ClanCacheLabel" Grid.Row="1" Text="Clan tags" Style="{StaticResource Label}" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ClanCacheHours}" Margin="0,4"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=ClanCacheLabel}" AutomationProperties.HelpText="hours" />
-                        <TextBlock Grid.Row="1" Grid.Column="2" Text="hours" Style="{StaticResource Label}" Margin="8,0" />
-                    </Grid>
-                    <TextBlock Text="{Binding CacheInfo}" Style="{StaticResource Hint}" Margin="0,8,0,6" />
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Mark cache stale" Command="{Binding InvalidateCacheCommand}" Margin="0,0,6,0" />
-                        <Button Content="Open data folder" Command="{Binding OpenDataFolderCommand}" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- Privacy -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="Privacy and stored data" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
-                        Foretop has no server and collects nothing: no account, no telemetry, no tracking. Its developer receives
-                        none of your data. Everything Foretop keeps stays on this PC, in the data folder.
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
-                        <Run FontWeight="SemiBold" Text="On this PC:" />
-                        your settings (the application ID encrypted for your Windows account), saved Wargaming answers, your
-                        battle history and results, ship data read from the game, ship icons and logs.
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
-                        <Run FontWeight="SemiBold" Text="Other players:" />
-                        their names, statistics, battle rosters and clan members are deleted automatically after 90 days, so a
-                        player who deletes their Wargaming account also disappears from Foretop (GDPR right to erasure).
-                        So are the profiles you viewed and your search history. A favourite stays until you take its star off.
-                        Saved Wargaming answers go after 30 days without use. Recorded battles older than 90 days keep the
-                        battle and your own entry. Your own results stay until you delete the data folder.
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
-                        <Run FontWeight="SemiBold" Text="Sent over the internet:" />
-                        only requests to the Wargaming API (statistics), Wargaming's clan site (the clan IDs of the players in
-                        your battle, only while the league colours are turned on), wows-numbers.com (expected values), wows-karma.com
-                        (the account IDs of the players in your battle, only while karma is turned on) and GitHub (the update check).
-                    </TextBlock>
-                    <TextBlock Text="{Binding PrivacyCleanupInfo}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-
-            <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
-                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" Padding="24,6" />
-                <TextBlock Text="{Binding SaveResult}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="12,0,0,0" />
-            </StackPanel>
-
-            <!-- Detection check -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" Content="Run check" Command="{Binding RunChecksCommand}" />
-                        <StackPanel>
-                            <TextBlock Text="Detection check" Style="{StaticResource H2}" />
-                            <TextBlock Text="Why a battle is or is not picked up: game, folder, replays, battle file and API. Uses the values above, even unsaved."
-                                       Style="{StaticResource Hint}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock Text="Checking…" Style="{StaticResource Dim}" Visibility="{Binding IsChecking, Converter={StaticResource BoolVis}}" />
-                    <ItemsControl ItemsSource="{Binding Checks}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="22" />
-                                        <ColumnDefinition Width="130" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="sym" Text="{Binding Symbol}" FontWeight="Bold" Foreground="{StaticResource TextDim}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" />
-                                    <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource Dim}" TextWrapping="Wrap" />
-                                </Grid>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Level}" Value="Ok">
-                                        <Setter TargetName="sym" Property="Foreground" Value="{StaticResource RateGreen}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Level}" Value="Warning">
-                                        <Setter TargetName="sym" Property="Foreground" Value="{StaticResource RateYellow}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding Level}" Value="Problem">
-                                        <Setter TargetName="sym" Property="Foreground" Value="{StaticResource RateRed}" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <!-- About -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,20">
-                <StackPanel>
-                    <TextBlock Text="{Binding VersionText}" Style="{StaticResource H2}" />
-                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0">
-                        Player statistics: Wargaming.net public API. Personal Rating expected values: wows-numbers.com.
-                        Foretop reads the battle roster from the file the game writes for replays; it does not modify or inject anything.
-                    </TextBlock>
-                    <TextBlock Style="{StaticResource Hint}">
-                        Foretop is not affiliated with or endorsed by Wargaming. World of Warships is a trademark of Wargaming.
-                    </TextBlock>
-                    <TextBlock Style="{StaticResource Hint}">
-                        Copyright 2026 herades-sys. Licensed under the Apache License 2.0; LICENSE, NOTICE and THIRD-PARTY-NOTICES.txt are next to Foretop.exe.
-                    </TextBlock>
-                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                        <Button Content="Open log folder" Command="{Binding OpenLogFolderCommand}" Margin="0,0,6,0" />
-                    </StackPanel>
-
-                    <!-- Updates -->
-                    <TextBlock Text="Updates" FontWeight="SemiBold" Margin="0,14,0,4" />
-                    <CheckBox Content="Check for new versions on GitHub after start and once a day (applies on Save)" IsChecked="{Binding CheckForUpdates}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <Button Content="Check now" Command="{Binding Updates.CheckCommand}" Margin="0,0,6,0" />
-                        <Button Content="Show update" Command="{Binding Updates.TogglePanelCommand}" Margin="0,0,10,0"
-                                Visibility="{Binding Updates.Available, Converter={StaticResource NullVis}}" />
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Updates.StatusText}" FontSize="12" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Updates.LastCheckedText}" Style="{StaticResource Dim}" FontSize="11" />
-                        </StackPanel>
-                    </StackPanel>
-                    <TextBlock Text="{Binding Updates.InstallNote}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
-                               Visibility="{Binding Updates.InstallNote, Converter={StaticResource NullVis}}" />
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+        </Grid>
+    </Grid>
 </UserControl>

@@ -158,6 +158,27 @@ public partial class App
             _ = shell.Clans.OpenTagAsync(clanTag, clanHost.Region);
         }
         if (Arg("--clan-search") is { } cq) { shell.SelectedPage = Page.Clans; shell.Clans.Query = cq; }
+        // --settings-section General|Appearance|Api|Interface|Data|Detection|About: the section Settings shows;
+        // --settings-page N: the page of that section (from 1) where it has more than one
+        if (Enum.TryParse<SettingsSection>(Arg("--settings-section"), true, out var settingsSection)) shell.Settings.Section = settingsSection;
+        // --settings-checks: the detection check's lines from the game files alone (what Run check finds on this PC,
+        // without its question to the Wargaming API), for pictures of that section
+        if (args.Contains("--settings-checks"))
+        {
+            foreach (var c in Core.Game.GameDiagnostics.Run(null)) shell.Settings.Checks.Add(SettingsViewModel.Row(c.Name, c.Detail, c.Level));
+            shell.Settings.Checks.Add(SettingsViewModel.Row("Wargaming API", "Not asked in a development picture.", Core.Game.CheckLevel.Info));
+        }
+        if (int.TryParse(Arg("--settings-page"), out var settingsPage) && settingsPage > 1)
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                if (FindAll<Views.FitDeck>(window).FirstOrDefault(d => d.IsVisible && d.Parent is System.Windows.Controls.Grid { Name: "Sections" }) is { } deck)
+                    deck.Page = settingsPage - 1;
+            };
+            t.Start();
+        }
         // --soak <minutes>: long-session test. Cycles through the real workload (recorded battle roster shown as live and
         // refreshed against the API, page switches, Analytics filters, replay playback) and logs memory, handles and
         // threads every minute; quits at the end. Only for a separate --data-dir.
