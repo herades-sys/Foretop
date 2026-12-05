@@ -126,6 +126,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     {
         _host = host;
         _selectedPeriod = Periods[0];
+        Pages.Shown += OnPageShown;
         AskReplayFiles = PickReplayFiles;
     }
 
@@ -136,7 +137,8 @@ public sealed partial class HistoryViewModel : ObservableObject
     public event Action<long?>? HistoryChanged;
 
     /// <summary>The rows of the page on screen.</summary>
-    public ObservableCollection<HistoryRow> Battles { get; } = [];
+    /// <summary>The battles of the page on screen.</summary>
+    public ObservableCollection<HistoryRow> Battles => Pages.Rows;
     public ObservableCollection<HistoryCompareLine> CompareLines { get; } = [];
 
     // ------------------------------------------------------------------ filters
@@ -227,53 +229,16 @@ public sealed partial class HistoryViewModel : ObservableObject
     /// <summary>The rows in the sort order; battles without a value in the sorted column come last either way.</summary>
     internal static List<HistoryRow> Sorted(IEnumerable<HistoryRow> rows, string key, bool descending)
     {
-        var by = Sorter(key) ?? Sorter("When")!;
-        var keyed = rows.Select(r => (Row: r, Key: by(r))).ToList();
-        var with = keyed.Where(x => x.Key is not null);
-        var ordered = descending
-            ? with.OrderByDescending(x => x.Key, Comparer<IComparable?>.Create(Compare)).ThenByDescending(x => x.Row.When)
-            : with.OrderBy(x => x.Key, Comparer<IComparable?>.Create(Compare)).ThenByDescending(x => x.Row.When);
-        return ordered.Concat(keyed.Where(x => x.Key is null).OrderByDescending(x => x.Row.When)).Select(x => x.Row).ToList();
-
-        static int Compare(IComparable? a, IComparable? b) =>
-            a is string s && b is string t ? string.Compare(s, t, StringComparison.CurrentCultureIgnoreCase) : a!.CompareTo(b);
+        return RowSort.By(rows, Sorter(key) ?? Sorter("When")!, descending, newestFirst: r => r.When);
     }
 
     // ------------------------------------------------------------------ pages
 
-    /// <summary>How many rows the table has room for; set by the view, so a page is as long as the window is high.</summary>
-    [ObservableProperty] private int _pageSize = 18;
+    /// <summary>The battles the filters leave, in the chosen order, a page at a time.</summary>
+    public PagedList<HistoryRow> Pages { get; } = new();
 
-    /// <summary>The page on screen, from 0.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(NextPageCommand), nameof(PreviousPageCommand))]
-    private int _pageIndex;
-
-    public int PageCount => Math.Max(1, (_listed.Count + Math.Max(1, PageSize) - 1) / Math.Max(1, PageSize));
-
-    /// <summary>"1–18 of 96".</summary>
-    [ObservableProperty] private string _rangeText = "";
     /// <summary>"96 of 412 battles" while a filter is set; empty without one.</summary>
     [ObservableProperty] private string _countText = "";
-
-    partial void OnPageSizeChanged(int oldValue, int newValue)
-    {
-        // The battle at the top of the page stays on the page when the window is resized.
-        var index = PageIndex * Math.Max(1, oldValue) / Math.Max(1, newValue);
-        if (index != PageIndex) PageIndex = index; // shows the page
-        else ShowPage();
-    }
-
-    partial void OnPageIndexChanged(int value) => ShowPage();
-
-    private bool CanGoNext() => PageIndex < PageCount - 1;
-    private bool CanGoPrevious() => PageIndex > 0;
-
-    [RelayCommand(CanExecute = nameof(CanGoNext))]
-    private void NextPage() => PageIndex++;
-
-    [RelayCommand(CanExecute = nameof(CanGoPrevious))]
-    private void PreviousPage() => PageIndex--;
 
     /// <summary>The game is in this battle right now (its key); its row carries the "Live" mark.</summary>
     public string? RunningKey { get; private set; }
@@ -282,43 +247,32 @@ public sealed partial class HistoryViewModel : ObservableObject
     {
         if (RunningKey == battleKey) return;
         RunningKey = battleKey;
-        ShowPage();
+        var onPage = Pages.Rows.Any(r => r.IsRunning != IsRunning(r));
+        MarkRunning();
+        if (onPage) Pages.Show(redraw: true); // the mark is part of the row: the rows go in again
+    }
+
+    private bool IsRunning(HistoryRow row) => RunningKey is not null && row.Record.BattleKey == RunningKey;
+
+    private void MarkRunning()
+    {
+        foreach (var r in _all) r.IsRunning = IsRunning(r);
     }
 
     /// <summary>Filters and sorts the whole history again and shows a page of it.</summary>
     private void Refill(bool firstPage)
     {
         var now = DateTime.Now;
+        MarkRunning();
         _listed = Sorted(_all.Where(r => Matches(r, FindText, SelectedType, SelectedPeriod, WithStatisticsOnly, now)), SortKey, SortDescending);
         OnPropertyChanged(nameof(HasFilters));
-        var index = firstPage ? 0 : Math.Clamp(PageIndex, 0, PageCount - 1);
-        if (index != PageIndex) PageIndex = index; // shows the page
-        else ShowPage();
+        Pages.Set(_listed, firstPage);
     }
 
-    private void ShowPage()
+    /// <summary>A page went on screen: the texts around the table follow.</summary>
+    private void OnPageShown()
     {
-        var size = Math.Max(1, PageSize);
-        if (PageIndex > PageCount - 1)
-        {
-            PageIndex = PageCount - 1; // comes back here
-            return;
-        }
-        var page = _listed.Skip(PageIndex * size).Take(size).ToList();
-        if (!page.SequenceEqual(Battles) || page.Any(r => r.IsRunning != (r.Record.BattleKey == RunningKey)))
-        {
-            Battles.Clear();
-            foreach (var r in page)
-            {
-                r.IsRunning = RunningKey is not null && r.Record.BattleKey == RunningKey;
-                Battles.Add(r);
-            }
-        }
-        OnPropertyChanged(nameof(PageCount));
-        NextPageCommand.NotifyCanExecuteChanged();
-        PreviousPageCommand.NotifyCanExecuteChanged();
         var c = CultureInfo.CurrentCulture;
-        RangeText = _listed.Count == 0 ? "" : $"{(PageIndex * size + 1).ToString("N0", c)}–{(PageIndex * size + page.Count).ToString("N0", c)} of {_listed.Count.ToString("N0", c)}";
         CountText = HasFilters ? $"{_listed.Count.ToString("N0", c)} of {_all.Count.ToString("N0", c)} battles" : "";
         if (!IsLoading && !LoadFailed)
             EmptyText = _all.Count == 0 ? "No battles recorded yet." : _listed.Count == 0 ? "No battle matches the filters." : null;

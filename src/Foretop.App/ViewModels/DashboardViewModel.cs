@@ -10,6 +10,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Foretop.App.ViewModels;
 
+/// <summary>The lists of the Dashboard's players card.</summary>
+public enum DashboardPlayers
+{
+    MetMost,
+    Viewed,
+    Searched,
+}
+
 /// <summary>
 /// Overview: the status tiles, the running battle, the last battle, your results, recent battles and frequent players.
 /// Only data the app already has.
@@ -46,6 +54,61 @@ public sealed partial class DashboardViewModel : ObservableObject
             _dirty = true; // a new battle also means a new history row; this reloads both
             EnsureLoadedAsync().LogFailure(_host.Log, "Loading the Dashboard");
         });
+        host.PlayerLists.Changed += () => ui.BeginInvoke(LoadPlayerLists);
+        LoadPlayerLists();
+    }
+
+    // ---- The players card: the players met most, the profiles viewed last, the searches made last ----
+
+    /// <summary>Which of its three lists the players card shows.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMetMost), nameof(ShowViewed), nameof(ShowSearched))]
+    private DashboardPlayers _playersShown;
+
+    public bool ShowMetMost => PlayersShown == DashboardPlayers.MetMost;
+    public bool ShowViewed => PlayersShown == DashboardPlayers.Viewed;
+    public bool ShowSearched => PlayersShown == DashboardPlayers.Searched;
+
+    /// <summary>How many entries the two lists take at most; the card shows as many of them as fit.</summary>
+    private const int PlayerListLength = 14;
+
+    public ObservableCollection<ListedPlayerRow> ViewedPlayers { get; } = [];
+    public ObservableCollection<SearchEntryRow> RecentSearches { get; } = [];
+
+    /// <summary>Open the profile of a viewed player (name, server).</summary>
+    public event Action<string, Core.Api.Region>? PlayerRequested;
+
+    /// <summary>Make this search again on Player Search.</summary>
+    public event Action<Core.Data.SearchEntry>? SearchRequested;
+
+    private void LoadPlayerLists()
+    {
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var favourites = _host.PlayerLists.Favourites();
+            ViewedPlayers.Clear();
+            foreach (var p in _host.PlayerLists.Viewed().Take(PlayerListLength))
+                ViewedPlayers.Add(new ListedPlayerRow(p, favourites.Any(f => f.Is(p.Region, p.Name)), now));
+            RecentSearches.Clear();
+            foreach (var s in _host.PlayerLists.Searches().Take(PlayerListLength)) RecentSearches.Add(new SearchEntryRow(s));
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex)
+        {
+            _host.Log.LogWarning(ex, "Viewed players and searches not read for the Dashboard");
+        }
+    }
+
+    [RelayCommand]
+    private void OpenViewed(ListedPlayerRow? row)
+    {
+        if (row is not null) PlayerRequested?.Invoke(row.Player.Name, row.Player.Region);
+    }
+
+    [RelayCommand]
+    private void RepeatSearch(SearchEntryRow? row)
+    {
+        if (row is not null) SearchRequested?.Invoke(row.Entry);
     }
 
     /// <summary>
@@ -57,6 +120,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         if (shown == _statusTimer.IsEnabled) return;
         if (shown)
         {
+            LoadPlayerLists(); // "2 min ago" moves on
             UpdateStatus();
             _statusTimer.Start();
         }

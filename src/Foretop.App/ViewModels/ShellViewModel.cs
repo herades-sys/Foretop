@@ -64,7 +64,7 @@ public sealed partial class ShellViewModel : ObservableObject
         });
         Live.ProfileRequested += (name, region) => OpenProfile(name, region);
         Statistics.ProfileRequested += OpenProfile;
-        PlayerSearch.ProfileRequested += OpenProfile;
+        PlayerSearch.ProfileRequested += (name, region) => OpenProfile(name, region);
         Clans.ProfileRequested += (name, region) => OpenProfile(name, region);
         void OpenClan(string tag, Region region)
         {
@@ -79,6 +79,12 @@ public sealed partial class ShellViewModel : ObservableObject
         }
         Live.ClanRequested += OpenClan;
         Dashboard.ProfileRequested += OpenProfile;
+        Dashboard.PlayerRequested += (name, region) => OpenProfile(name, region);
+        Dashboard.SearchRequested += entry =>
+        {
+            SelectedPage = Page.PlayerSearch;
+            PlayerSearch.RepeatSearchCommand.Execute(new SearchEntryRow(entry));
+        };
         Live.HistoryChanged += HistoryChanged;
         // The battle page under Battle History: a recorded battle, with the same tables as Live Battle.
         Battle.ProfileRequested += (name, region) => OpenProfile(name, region);
@@ -305,6 +311,7 @@ public sealed partial class ShellViewModel : ObservableObject
         if (newValue == Page.Live) Live.OnShown();
         if (oldValue == Page.Battle || newValue == Page.Battle) OnPropertyChanged(nameof(IsBattlePage));
         if (newValue == Page.PlayerSearch) PlayerSearch.OnShown();
+        if (newValue == Page.Profiles) Profiles.OnShown();
         if (newValue == Page.Clans) Clans.OnShown();
         if (newValue == Page.Ships) Ships.OnShown();
         UpdateBreadcrumb();
@@ -384,7 +391,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private void UpdateStatus()
     {
         var region = _host.Region;
-        RegionText = region switch { Region.Eu => "EU", Region.Na => "NA", Region.Asia => "ASIA", _ => region.ToString() };
+        RegionText = Regions.Short(region);
 
         var api = _host.Api;
         (ApiStatusText, ApiStatusLevel) = !api.HasApplicationId

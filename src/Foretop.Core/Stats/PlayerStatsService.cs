@@ -66,9 +66,11 @@ public sealed class PlayerStatsService
     /// <summary>(session key, new state). Raised from background threads.</summary>
     public event Action<string, PlayerSummary>? PlayerUpdated;
 
+    /// <param name="withExtras">False leaves out what only a battle table and a profile show: karma (a third party is
+    /// asked about every player) and the clans' leagues. The table of Player Search loads its rows that way.</param>
     public async Task<IReadOnlyList<PlayerSummary>> LoadAsync(
         string sessionKey, Region region, IReadOnlyList<PlayerRequest> players, RequestPriority priority,
-        CancellationToken ct, bool forceRefresh = false)
+        CancellationToken ct, bool forceRefresh = false, bool withExtras = true)
     {
         var state = new Dictionary<string, PlayerSummary>(StringComparer.OrdinalIgnoreCase);
         var gate = new object();
@@ -146,7 +148,7 @@ public sealed class PlayerStatsService
 
             // Karma (third party, optional) runs beside everything below; it never fails the load.
             var karmaTask = Task.CompletedTask;
-            if (KarmaLookup is { } karmaLookup && _settings().ShowWowsKarma)
+            if (withExtras && KarmaLookup is { } karmaLookup && _settings().ShowWowsKarma)
             {
                 karmaTask = karmaLookup(region, known.Select(h => ids[h.Name]).ToList(), ct).ContinueWith(t =>
                 {
@@ -303,7 +305,7 @@ public sealed class PlayerStatsService
                 if (clans.TryGetValue(id, out var clan) && clan is not null)
                     Set(name, s => s with { ClanTag = clan.Tag });
 
-            if (ClanLeagueLookup is not { } leagueLookup || !_settings().ShowClanLeagues) return;
+            if (!withExtras || ClanLeagueLookup is not { } leagueLookup || !_settings().ShowClanLeagues) return;
             var clanIds = clans.Values.Where(c => c is { ClanId: > 0 }).Select(c => c!.ClanId).Distinct().ToList();
             if (clanIds.Count == 0) return;
             IReadOnlyDictionary<long, Clans.ClanLeague> leagues;

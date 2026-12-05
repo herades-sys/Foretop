@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Foretop.App.Charts;
+using Foretop.App.Services;
 using Foretop.Core.Api;
 using Foretop.Core.Game;
 using Foretop.Core.Stats;
@@ -96,6 +97,49 @@ public sealed partial class ProfileViewModel : ObservableObject
         BestTierChips = ShipRanking.Tiers.Select(t => new FilterChip(ShipLabels.Roman(t), t, OnBestFilterChanged)).ToList();
         MinBattlesOptions = [new(1), new(5), new(10), new(DefaultMinBattles), new(50), new(100), new(null)];
         _selectedMinBattles = MinBattlesOptions[3];
+        Lists = new PlayerListsViewModel(host);
+        Lists.ProfileRequested += (name, region) => OpenAsync(name, region: region).LogFailure(_host.Log, "Opening a player profile");
+    }
+
+    // ---- The page while no profile is open: your account, favourites, recently viewed ----
+
+    /// <summary>Your account, your favourite players and the profiles viewed last.</summary>
+    public PlayerListsViewModel Lists { get; }
+
+    /// <summary>The page was brought to the front: the lists are read again ("2 min ago" moves on).</summary>
+    public void OnShown() => Lists.Reload();
+
+    /// <summary>The profile on screen is one of your favourites.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavouriteTip))]
+    private bool _isFavourite;
+
+    public string FavouriteTip => IsFavourite ? "Remove from favourites" : "Add to favourites";
+
+    /// <summary>The star in the head of a profile: onto the favourites, or off them.</summary>
+    [RelayCommand]
+    private void ToggleFavourite()
+    {
+        if (Player is not { } p) return;
+        _host.PlayerLists.SetFavourite(ListedPlayerRow.From(_region, p, DateTimeOffset.UtcNow), !IsFavourite);
+        IsFavourite = _host.PlayerLists.IsFavourite(_region, p.Name);
+    }
+
+    /// <summary>Back from a profile to the lists.</summary>
+    [RelayCommand]
+    private void Close()
+    {
+        _loadCts?.Cancel();
+        IsLoading = false;
+        Player = null;
+        Title = "";
+        ClanTag = null;
+        Message = null;
+        _suppressSearch = true;
+        SearchText = "";
+        _suppressSearch = false;
+        ShowSuggestions = false;
+        Lists.Reload();
     }
 
     // ---- Best performing ships: tier and minimum-battles filter (kept for the session, across players) ----
@@ -384,7 +428,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         }
     }
 
-    private void Show(PlayerSummary p, Region region)
+    internal void Show(PlayerSummary p, Region region)
     {
         if (p.State is LoadState.NotFound or LoadState.Error)
         {
@@ -404,6 +448,10 @@ public sealed partial class ProfileViewModel : ObservableObject
         if (p.StatsFetchedAt is { } f) parts.Add($"stats fetched {f.LocalDateTime:t}");
         Subtitle = string.Join("  ·  ", parts);
         Message = p.Hidden ? "This player has hidden their profile. Wargaming only shares the name and account dates." : null;
+
+        // The profile was on screen: it leads the recently viewed ones, and a favourite gets today's figures.
+        _host.PlayerLists.AddViewed(ListedPlayerRow.From(region, p, DateTimeOffset.UtcNow));
+        IsFavourite = _host.PlayerLists.IsFavourite(region, p.Name);
 
         BuildCards(p);
         BuildShips(p);

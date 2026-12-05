@@ -226,14 +226,15 @@ public partial class App : Application
                 {
                     var p = Core.Data.PrivacyCleanup.RunIfClockPlausible(host.Database, out var waiting,
                         logArchiveDir: System.IO.Path.Combine(Services.AppPaths.ArchiveDir, "logs"),
-                        ownAccount: host.Settings.Current.PlayerName is { Length: > 0 } own ? (host.Region, own) : null);
+                        ownAccount: host.Settings.Current.PlayerName is { Length: > 0 } own ? (host.Region, own) : null,
+                        lists: host.PlayerLists);
                     if (p is null) host.Log.LogWarning("Privacy cleanup waits: {Reason}", waiting);
                     else
                     {
                         host.LastPrivacyCleanup = p;
                         host.Log.LogInformation(
-                            "Privacy cleanup: other players removed from {Battles} battles; {Snapshots} snapshots, {Accounts} accounts, {Members} clan members, {Clans} clans, {Logs} log archives, {Copies} database copies deleted",
-                            p.BattlesCleared, p.Snapshots, p.Accounts, p.ClanMembers, p.Clans, p.LogArchives, p.DatabaseCopies);
+                            "Privacy cleanup: other players removed from {Battles} battles; {Snapshots} snapshots, {Accounts} accounts, {Members} clan members, {Clans} clans, {Logs} log archives, {Copies} database copies, {Entries} viewed players and searches deleted",
+                            p.BattlesCleared, p.Snapshots, p.Accounts, p.ClanMembers, p.Clans, p.LogArchives, p.DatabaseCopies, p.ListEntries);
                     }
                 }
                 catch (Exception ex) { host.Log.LogWarning(ex, "Privacy cleanup failed"); }

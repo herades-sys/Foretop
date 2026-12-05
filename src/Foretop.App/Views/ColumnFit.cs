@@ -53,6 +53,12 @@ public static class ColumnFit
         grid.IsVisibleChanged += (_, _) => group.Request();
         if (grid.IsLoaded) group.Add(grid);
     }
+
+    /// <summary>
+    /// Fits the columns of an <see cref="AutoProperty"/> table again: for cells whose text changed while their rows
+    /// stayed (figures that arrive after the rows), which the table itself does not report.
+    /// </summary>
+    public static void Refit(DataGrid grid) => (grid.GetValue(GroupProperty) as ColumnFitGroup)?.Request();
 }
 
 /// <summary>

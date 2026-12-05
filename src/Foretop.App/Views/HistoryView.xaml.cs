@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -12,27 +11,18 @@ public partial class HistoryView : UserControl
     public HistoryView()
     {
         InitializeComponent();
-        foreach (var column in Grid.Columns) _headers[column] = column.Header as string ?? "";
+        _headers = new SortHeaders(Grid);
         DataContextChanged += (_, _) => MarkSortedColumn();
         MarkSortedColumn();
     }
 
-    /// <summary>The columns' own header texts; the sorted one carries an arrow behind it.</summary>
-    private readonly Dictionary<DataGridColumn, string> _headers = [];
+    private readonly SortHeaders _headers;
 
-    /// <summary>
-    /// Shows which column the list is sorted by and which way, as an arrow in the header (the header style of the
-    /// tables draws no sort mark of its own).
-    /// </summary>
+    /// <summary>Shows which column the list is sorted by and which way, as an arrow in its header.</summary>
     private void MarkSortedColumn()
     {
         var (key, descending) = Vm is { } vm ? (vm.SortKey, vm.SortDescending) : ("When", true);
-        foreach (var (column, header) in _headers)
-        {
-            var sorted = column.SortMemberPath == key;
-            column.SortDirection = !sorted ? null : descending ? ListSortDirection.Descending : ListSortDirection.Ascending;
-            column.Header = !sorted ? header : header + (descending ? " ↓" : " ↑");
-        }
+        _headers.Mark(key, descending);
     }
 
     private HistoryViewModel? Vm => DataContext as HistoryViewModel;
@@ -65,11 +55,11 @@ public partial class HistoryView : UserControl
         if (e.OriginalSource is TextBoxBase or ComboBox or ComboBoxItem) return;
         switch (e.Key)
         {
-            case Key.PageDown when vm.NextPageCommand.CanExecute(null):
-                Turn(vm.NextPageCommand);
+            case Key.PageDown when vm.Pages.NextCommand.CanExecute(null):
+                PageTurn.Turn(Grid, vm.Pages.NextCommand);
                 break;
-            case Key.PageUp when vm.PreviousPageCommand.CanExecute(null):
-                Turn(vm.PreviousPageCommand);
+            case Key.PageUp when vm.Pages.PreviousCommand.CanExecute(null):
+                PageTurn.Turn(Grid, vm.Pages.PreviousCommand);
                 break;
             case Key.Delete when Grid.IsKeyboardFocusWithin && Grid.SelectedItems.Count == 1 && Grid.SelectedItem is HistoryRow row:
                 vm.DeleteCommand.Execute(row);
@@ -81,24 +71,6 @@ public partial class HistoryView : UserControl
                 return;
         }
         e.Handled = true;
-    }
-
-    /// <summary>
-    /// Turns the page from the keyboard. Where the list had the keyboard focus, the first battle of the new page gets
-    /// it, so the arrow keys and Enter go on from there (the rows that had it are gone).
-    /// </summary>
-    private void Turn(ICommand command)
-    {
-        var inList = Grid.IsKeyboardFocusWithin;
-        command.Execute(null);
-        if (!inList) return;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
-        {
-            if (Grid.Items.Count == 0) return;
-            Grid.SelectedIndex = 0;
-            if (Grid.ItemContainerGenerator.ContainerFromIndex(0) is DataGridRow row)
-                row.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-        });
     }
 
     // ------------------------------------------------------------------ the menu of a battle

@@ -34,6 +34,7 @@ public sealed class AppHost : IDisposable
         Snapshots = new SnapshotStore(Database);
         History = new BattleHistoryStore(Database);
         Kv = new KvStore(Database);
+        PlayerLists = new PlayerListStore(Kv, note => Log.LogWarning("{Note}", note));
 
         Http = HttpFactory.Create();
         Limiter = new RateLimiter(Math.Clamp(Settings.Current.ApiRatePerSecond, 1, 10));
@@ -89,6 +90,9 @@ public sealed class AppHost : IDisposable
     public SnapshotStore Snapshots { get; }
     public BattleHistoryStore History { get; }
     public KvStore Kv { get; }
+
+    /// <summary>Favourite players, recently viewed profiles and the searches made.</summary>
+    public PlayerListStore PlayerLists { get; }
     public HttpClient Http { get; }
     public RateLimiter Limiter { get; }
     public RequestScheduler Scheduler { get; }

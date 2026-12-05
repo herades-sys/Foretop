@@ -300,12 +300,31 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
   The Dashboard's status tiles, the facts of the running battle and the columns of its totals use it.
 - **`RowFit`** (attached to a `DataGrid` that is stretched to the height it gets): reports how many whole rows have
   room (`RowFit.Capacity`, bound one way to the view model), and the view model fills the list with that many. A
-  page that must not scroll so never cuts a row or shows a scroll bar. Battle History pages with the same number:
-  `HistoryViewModel` keeps every battle (`_all`), filters and sorts them into `_listed`, and puts `PageSize` of
-  them (the table's capacity) into `Battles`. Sorting is the view model's (the table's `Sorting` event is handled),
-  so it covers every page. What the list does to the history (import, delete) is told to the shell through
+  page that must not scroll so never cuts a row or shows a scroll bar.
+- **`PagedList<T>`** (`ViewModels/PagedList.cs`): the list behind such a table. It keeps every row (`Set`), shows
+  `PageSize` of them (the table's capacity) in `Rows`, and has the page commands and the range text ("1–18 of
+  96"); a resized table keeps the row at the top of its page. `RowSort.By` sorts all rows by a column, rows
+  without a value last in either direction. Sorting is the view model's (the table's `Sorting` event is handled and
+  `SortHeaders` only draws the arrow), so it covers every page; `PageTurn` turns pages from Page Up / Page Down and
+  moves the keyboard focus to the new page's first row. The pager buttons, a player's name with clan tag and
+  "Hidden" mark, and the PR chip are templates in `App.xaml` (`PagerButtons`, `PlayerNameCell`, `PrChip`).
+  Battle History (`HistoryViewModel`: `_all` filtered and sorted into `Pages`), Player Search and the lists of
+  Player Profiles use them. What a list does to the history (import, delete) is told to the shell through
   `HistoryChanged`; dialogs are functions on the view model (`ConfirmDelete`, `Tell`, `AskSavePath`,
-  `AskReplayFiles`) that tests replace.
+  `AskReplayFiles`, `Confirm`) that tests replace.
+- **Player Search** (`PlayerSearchViewModel`): a search asks `account/list` once per server (`FindNames`; all three
+  in parallel for "All") and then loads the statistics of the players found through `PlayerStatsService.LoadAsync`
+  at low priority with `withExtras: false` (no karma, no clan leagues: one `ships/stats` request per player, from
+  the cache where it has it). Each search has a generation number in its session key (`search:<n>:<region>`), so
+  answers of an earlier search are dropped. The filters and the sort order work on the rows already there and ask
+  nothing. `HasApplicationId`, `FindNames`, `FindAccount` and `LoadStatistics` are functions that tests replace.
+  The table's column widths are refitted when figures arrive (`ColumnFit.Refit` on `FiguresChanged`), because the
+  rows stay while their texts change.
+- **Favourites, recently viewed, search history** (`PlayerListStore`, `Foretop.Core/Data/PlayerLists.cs`): three
+  small lists, each one JSON value in the `kv` table (`players.favourites`, `players.viewed`, `players.searches`),
+  so the database format is unchanged and an older Foretop ignores them. At most 200 viewed profiles and 30
+  searches. `ProfileViewModel.Show` records a view; `Changed` tells Player Search, Player Profiles
+  (`PlayerListsViewModel`) and the Dashboard to read again. A list that cannot be read starts empty and is logged.
 - **`ColumnFit.Auto`** (attached to a `DataGrid` that stands alone): the table gets a `ColumnFitGroup` of its own, so
   its columns are as wide as their content, share spare width by `ColumnFit.Flex` and step out by
   `ColumnFit.HidePriority`, as the team tables' do.
@@ -362,6 +381,7 @@ tempArenaInfo.json ──► BattleWatcher ──► ArenaInfo (roster, ship IDs
 | `player_snapshots` | totals per player per fetch | kept; basis for trends |
 | `battles` | history: time, type, map, source (live / replay), arena JSON, every player's stats at the time (`BattleSummaryCodec`) | kept |
 | `battle_results` | your own result per battle: mode, ship, baseline totals, difference, status (Pending / Ok / Combined / Merged / Unavailable / Expired) | kept |
+| `kv` | single values (the day of the last cleanup, the version an update is installing and others), and the player lists as JSON (`players.favourites`: kept; `players.viewed`, `players.searches`: entries older than 90 days are removed by the privacy cleanup) | see left |
 
 All expiries are user-configurable.
 
@@ -391,6 +411,8 @@ other players they contain. A database with a higher format number than this ver
   files was written since; only the three database files, and the folder only if it is then empty. Connections run
   with `PRAGMA secure_delete = ON`, so deleted rows are overwritten (free pages left by earlier versions are not; no
   `VACUUM` is run). The account named in Settings counts as "own" besides the accounts with recorded results.
+  The cleanup also removes viewed profiles and searches older than 90 days (`PlayerListStore.Prune`; counted as
+  `PrivacyCleanupResult.ListEntries`). Favourites are the user's own choice and stay.
 
 ### Errors, development switches, release build
 

@@ -1,67 +1,335 @@
 <UserControl x:Class="Foretop.App.Views.PlayerSearchView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="clr-namespace:Foretop.App.Views">
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             PreviewKeyDown="OnPreviewKeyDown">
     <UserControl.Resources>
-        <DataTemplate x:Key="PlayerChip">
-            <Button Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                    Margin="0,0,8,8" HorizontalContentAlignment="Left" Padding="12,0" MinWidth="170">
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="200" />
-            </Button>
-        </DataTemplate>
+        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Setter Property="Margin" Value="6,0,8,0" />
+        </Style>
+        <!-- A text cell with air to the next column (the columns are as wide as what they show) -->
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Margin" Value="0,0,14,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <!-- The label before a filter -->
+        <Style x:Key="FilterLabel" TargetType="TextBlock" BasedOn="{StaticResource SectionLabel}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,7,0" />
+        </Style>
+
+        <!-- Right-click on a player. The entries act on that player, selected or not. -->
+        <ContextMenu x:Key="RowMenu" x:Shared="False" Opened="OnRowMenuOpened">
+            <MenuItem Header="Open profile" Click="OnMenuOpen" FontWeight="SemiBold" />
+            <MenuItem Tag="favourite" Click="OnMenuFavourite" />
+            <Separator />
+            <MenuItem Header="Copy name" Click="OnMenuCopy" />
+        </ContextMenu>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="22,18,22,22" MaxWidth="1100" HorizontalAlignment="Left">
-            <TextBlock Text="Player Search" Style="{StaticResource H1}" />
-            <TextBlock Text="Find any player on the selected server and open their profile." Style="{StaticResource Dim}" Margin="0,2,0,16" />
+    <Grid Margin="16,10,16,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Open profile" Style="{StaticResource AccentButton}" Command="{Binding OpenTypedCommand}" Margin="8,0,0,0" />
-                        <TextBox x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" FontSize="14" MinHeight="34"
-                                 AutomationProperties.Name="Player name">
-                            <TextBox.InputBindings>
-                                <KeyBinding Key="Enter" Command="{Binding OpenTypedCommand}" />
-                            </TextBox.InputBindings>
-                        </TextBox>
-                    </DockPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,10">
-                        <TextBlock Text="{Binding Message}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource Dim}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding MessageIsError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StatusRed}" /></DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                        <TextBlock Text="  · searching…" Style="{StaticResource Dim}" Visibility="{Binding IsSearching, Converter={StaticResource BoolVis}}" />
+        <DockPanel MinHeight="32" LastChildFill="True">
+            <TextBlock DockPanel.Dock="Left" Text="Player Search" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <TextBlock Text="A battle does not need to be running" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="16,3,0,0"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- What to search and where. Enter or the button searches. -->
+        <views:FitOrFallback x:Name="SearchLine" Grid.Row="1" Margin="0,8,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="220" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource SegmentedHost}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton GroupName="searchKind" Style="{StaticResource Segment}" Content="Username"
+                                     IsChecked="{Binding Kind, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Username}"
+                                     ToolTip="Players whose name starts with what you type (at least three characters)" />
+                        <RadioButton GroupName="searchKind" Style="{StaticResource Segment}" Content="Account ID"
+                                     IsChecked="{Binding Kind, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=AccountId}"
+                                     ToolTip="The player with this account ID, the number in a profile link" />
                     </StackPanel>
-                    <ItemsControl ItemsSource="{Binding Results}" ItemTemplate="{StaticResource PlayerChip}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </StackPanel>
+                </Border>
+                <TextBox x:Name="QueryBox" Grid.Column="1" Style="{StaticResource FilterBox}" Tag="{Binding QueryHint}" Margin="8,0" MaxWidth="660"
+                         VerticalAlignment="Center" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnQueryKey" />
+                <Border Grid.Column="2" Style="{StaticResource SegmentedHost}" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton GroupName="searchServer" Style="{StaticResource Segment}" Content="All" ToolTip="Search on every server"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=All}" />
+                        <RadioButton GroupName="searchServer" Style="{StaticResource Segment}" Content="EU"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Eu}" />
+                        <RadioButton GroupName="searchServer" Style="{StaticResource Segment}" Content="NA"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Na}" />
+                        <RadioButton GroupName="searchServer" Style="{StaticResource Segment}" Content="ASIA"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Asia}" />
+                    </StackPanel>
+                </Border>
+                <Button Grid.Column="3" Content="Search" Style="{StaticResource AccentButton}" Command="{Binding SearchCommand}" VerticalAlignment="Center"
+                        MinWidth="84" ToolTip="Search (Enter)" />
+            </Grid>
+            <!-- Narrow: the two choices as drop-downs -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ComboBox ItemsSource="{Binding KindNames}" SelectedIndex="{Binding KindIndex}" Width="112" VerticalAlignment="Center"
+                          AutomationProperties.Name="Search by" />
+                <TextBox Grid.Column="1" Style="{StaticResource FilterBox}" Tag="{Binding QueryHint}" Margin="6,0" VerticalAlignment="Center"
+                         Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnQueryKey" />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding ServerNames}" SelectedIndex="{Binding ServerIndex}" Width="104" Margin="0,0,6,0"
+                          VerticalAlignment="Center" AutomationProperties.Name="Server" />
+                <Button Grid.Column="3" Content="Search" Style="{StaticResource AccentButton}" Command="{Binding SearchCommand}" VerticalAlignment="Center"
+                        ToolTip="Search (Enter)" />
+            </Grid>
+        </views:FitOrFallback>
+
+        <!-- Filters on the players listed -->
+        <views:FitOrFallback x:Name="FilterLine" Grid.Row="2" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" Height="32">
+                <TextBlock Text="MIN BATTLES" Style="{StaticResource FilterLabel}" />
+                <TextBox Text="{Binding MinBattlesText, UpdateSourceTrigger=PropertyChanged}" Width="74" VerticalAlignment="Center"
+                         AutomationProperties.Name="Minimum battles" ToolTip="Lists only players with at least this many Random battles. Empty: any number." />
+                <TextBlock Text="MIN WIN RATE" Style="{StaticResource FilterLabel}" Margin="14,0,7,0" />
+                <TextBox Text="{Binding MinWinRateText, UpdateSourceTrigger=PropertyChanged}" Width="56" VerticalAlignment="Center"
+                         AutomationProperties.Name="Minimum win rate in percent" ToolTip="Lists only players with at least this win rate in percent. Empty: any." />
+                <TextBlock Text="%" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                <TextBlock Text="RATING" Style="{StaticResource FilterLabel}" Margin="14,0,7,0" />
+                <ComboBox ItemsSource="{Binding Ratings}" SelectedItem="{Binding SelectedRating}" Width="176" VerticalAlignment="Center"
+                          AutomationProperties.Name="Rating" ToolTip="Lists only players whose Personal Rating reaches this step of the scale" />
+                <CheckBox Content="Hide hidden profiles" IsChecked="{Binding HideHidden}" VerticalAlignment="Center" Margin="14,0,0,0"
+                          ToolTip="Leaves out players who have hidden their statistics" />
+                <Button Content="Clear" Style="{StaticResource LinkButton}" Command="{Binding ClearFiltersCommand}" VerticalAlignment="Center" Margin="14,0,0,0"
+                        ToolTip="Clear the filters" Visibility="{Binding HasFilters, Converter={StaticResource BoolVis}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Height="32">
+                <TextBlock Text="BATTLES" Style="{StaticResource FilterLabel}" ToolTip="Minimum battles" />
+                <TextBox Text="{Binding MinBattlesText, UpdateSourceTrigger=PropertyChanged}" Width="60" VerticalAlignment="Center"
+                         AutomationProperties.Name="Minimum battles" ToolTip="Lists only players with at least this many Random battles. Empty: any number." />
+                <TextBlock Text="WR %" Style="{StaticResource FilterLabel}" Margin="10,0,7,0" ToolTip="Minimum win rate in percent" />
+                <TextBox Text="{Binding MinWinRateText, UpdateSourceTrigger=PropertyChanged}" Width="46" VerticalAlignment="Center"
+                         AutomationProperties.Name="Minimum win rate in percent" ToolTip="Lists only players with at least this win rate in percent. Empty: any." />
+                <ComboBox ItemsSource="{Binding Ratings}" SelectedItem="{Binding SelectedRating}" Width="142" VerticalAlignment="Center" Margin="10,0,0,0"
+                          AutomationProperties.Name="Rating" ToolTip="Lists only players whose Personal Rating reaches this step of the scale" />
+                <CheckBox Content="No hidden" IsChecked="{Binding HideHidden}" VerticalAlignment="Center" Margin="10,0,0,0"
+                          AutomationProperties.Name="Hide hidden profiles" ToolTip="Hide hidden profiles: leaves out players who have hidden their statistics" />
+            </StackPanel>
+        </views:FitOrFallback>
+
+        <!-- A failed search, a text that cannot be searched, a name on several servers, a filter value that is no number -->
+        <StackPanel Grid.Row="3">
+            <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}"
+                    Padding="12,6" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource NullVis}}">
+                <TextBlock x:Name="MessageText" Text="{Binding Message}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MessageIsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource StatusRed}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Border>
+            <TextBlock Text="{Binding FilterError}" Foreground="{DynamicResource StatusRed}" FontSize="11.5" Margin="2,6,0,0" TextTrimming="CharacterEllipsis"
+                       Visibility="{Binding FilterError, Converter={StaticResource NullVis}}" />
+        </StackPanel>
+
+        <!-- The table, and beside it the searches made and the profiles viewed last (they step out in a narrow window) -->
+        <views:FitRow x:Name="Body" Grid.Row="4" Margin="0,8,0,0" MinItemWidth="225">
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True" views:FitRow.Weight="3">
+                <DockPanel LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Height="38" Margin="14,0,14,0" LastChildFill="True">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ResultText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Margin="16,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding ResultText}" />
+                    </DockPanel>
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="14,0,8,0" Height="36">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding Pages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Pages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                            <!-- The hint only where the line has room for it -->
+                            <views:FitOrFallback VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,10,0"
+                                                 Visibility="{Binding HasRows, Converter={StaticResource BoolVis}}">
+                                <TextBlock Text="Double-click a player for the profile · right-click for more" Style="{StaticResource Dim}" FontSize="11.5"
+                                           Foreground="{DynamicResource TextFaint}" />
+                            </views:FitOrFallback>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="Grid" ItemsSource="{Binding Pages.Rows}" SelectionMode="Single" RowHeight="30"
+                                  MouseDoubleClick="OnDoubleClick" Sorting="OnSorting" views:GridKeys.EnterOpens="True"
+                                  AutomationProperties.Name="Players" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                  views:ColumnFit.Auto="True" views:RowFit.Watch="True" views:RowFit.Capacity="{Binding Pages.PageSize, Mode=OneWayToSource}">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Setter Property="ContextMenu" Value="{StaticResource RowMenu}" />
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <!-- Where the table is too narrow, columns step out: first the day the account was created, then the last
+                                 battle, the average damage, the server and the battles. The player, the win rate and the rating stay longest. -->
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="PLAYER" SortMemberPath="Name" views:ColumnFit.Flex="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayerNameCell}" Focusable="False"
+                                                            Margin="8,0,14,0" ToolTip="{Binding Tip}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="SERVER" SortMemberPath="Server" views:ColumnFit.HidePriority="4">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource ServerChip}" HorizontalAlignment="Left" Margin="0,0,14,0">
+                                                <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="CREATED" Binding="{Binding CreatedText}" SortMemberPath="Created" ElementStyle="{StaticResource Cell}"
+                                                    views:ColumnFit.HidePriority="7" />
+                                <DataGridTemplateColumn Header="BATTLES" SortMemberPath="Battles" views:ColumnFit.HidePriority="3">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding BattlesText}" Style="{StaticResource Num}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="WIN RATE" SortMemberPath="WinRate" views:ColumnFit.HidePriority="2">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding WinRateText}" Style="{StaticResource Num}" FontWeight="SemiBold"
+                                                                 Foreground="{Binding WinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="AVG DAMAGE" SortMemberPath="AvgDamage" views:ColumnFit.HidePriority="5">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding AvgDamageText}" Style="{StaticResource Num}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="PR" SortMemberPath="Pr" views:ColumnFit.HidePriority="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PrChip}" Focusable="False" Margin="6,0,8,0" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="LAST BATTLE" SortMemberPath="LastBattle" views:ColumnFit.HidePriority="6">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding LastBattleText}" Style="{StaticResource Num}" Foreground="{DynamicResource TextDim}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- In place of the rows while there are none -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="460"
+                                    Visibility="{Binding EmptyText, Converter={StaticResource NullVis}}">
+                            <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Dim}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                            <Button Content="Clear filters" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Center" Margin="0,10,0,0"
+                                    Visibility="{Binding ShowClearFilters, Converter={StaticResource BoolVis}}" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="FROM YOUR RECENT BATTLES" Style="{StaticResource SectionLabel}" Margin="0,0,0,10" />
-                    <TextBlock Text="No battles recorded yet." Style="{StaticResource Dim}">
-                        <TextBlock.Visibility>
-                            <Binding Path="RecentPlayers.Count" Converter="{x:Static views:ZeroToVisible.Instance}" />
-                        </TextBlock.Visibility>
-                    </TextBlock>
-                    <ItemsControl ItemsSource="{Binding RecentPlayers}" ItemTemplate="{StaticResource PlayerChip}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+            <Grid Margin="12,0,0,0" views:FitRow.StepOut="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Style="{StaticResource Card}" Padding="14,6,10,10" ClipToBounds="True">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="30" LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding ClearSearchHistoryCommand}"
+                                    ToolTip="Clear the search history" VerticalAlignment="Center"
+                                    Visibility="{Binding HasSearchHistory, Converter={StaticResource BoolVis}}">
+                                <Path Data="{StaticResource IconTrash}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" />
+                            </Button>
+                            <TextBlock Text="SEARCH HISTORY" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Grid>
+                            <TextBlock Text="The searches you make are listed here." Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,4,0"
+                                       Visibility="{Binding HasSearchHistory, Converter={StaticResource InvBoolVis}}" />
+                            <ItemsControl x:Name="SearchHistoryList" ItemsSource="{Binding SearchHistory}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource ListRowButton}" ToolTip="{Binding Tip}" Margin="-6,0,0,0"
+                                                Command="{Binding DataContext.RepeatSearchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <DockPanel LastChildFill="True" Height="28">
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource ServerChip}" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                                </Border>
+                                                <Path DockPanel.Dock="Left" Data="{StaticResource IconClock}" Stroke="{DynamicResource TextDim}" StrokeThickness="1.5"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="13" Stretch="Uniform" Margin="0,0,9,0"
+                                                      VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="14,6,10,10" ClipToBounds="True">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="30">
+                            <TextBlock Text="RECENTLY VIEWED" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Grid>
+                            <TextBlock Text="The profiles you open are listed here." Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,4,0"
+                                       Visibility="{Binding HasViewed, Converter={StaticResource InvBoolVis}}" />
+                            <ItemsControl x:Name="ViewedList" ItemsSource="{Binding Viewed}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel LastChildFill="True" Height="28" Margin="-6,0,0,0">
+                                            <ToggleButton DockPanel.Dock="Left" Style="{StaticResource StarToggle}" IsChecked="{Binding IsFavourite, Mode=OneWay}"
+                                                          ToolTip="{Binding StarTip}" VerticalAlignment="Center"
+                                                          Command="{Binding DataContext.ToggleFavouriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource ListRowButton}" ToolTip="{Binding Figures}"
+                                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <DockPanel LastChildFill="True" Height="28">
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource ServerChip}" Margin="8,0,0,0">
+                                                        <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                            </Button>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </views:FitRow>
+    </Grid>
 </UserControl>

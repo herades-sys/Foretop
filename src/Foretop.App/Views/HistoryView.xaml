@@ -127,17 +127,8 @@
             <DockPanel LastChildFill="True">
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="14,0,8,0" Height="36">
                     <DockPanel LastChildFill="True">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding NextPageCommand}" ToolTip="Next page (Page Down)"
-                                VerticalAlignment="Center">
-                            <Path Data="{StaticResource IconForward}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" />
-                        </Button>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding PreviousPageCommand}" ToolTip="Previous page (Page Up)"
-                                VerticalAlignment="Center" Margin="0,0,2,0">
-                            <Path Data="{StaticResource IconBack}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" />
-                        </Button>
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                        <ContentControl DockPanel.Dock="Right" Content="{Binding Pages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Pages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
                         <!-- The hint only where the line has room for it -->
                         <views:FitOrFallback VerticalAlignment="Center" Margin="0,0,10,0" Visibility="{Binding HasRows, Converter={StaticResource BoolVis}}">
                             <DockPanel LastChildFill="True">
@@ -153,7 +144,7 @@
                     <DataGrid x:Name="Grid" ItemsSource="{Binding Battles}" SelectedItem="{Binding Selected}" SelectionMode="Extended" RowHeight="30"
                               SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnDoubleClick" Sorting="OnSorting" views:GridKeys.EnterOpens="True"
                               AutomationProperties.Name="Battle history" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
-                              views:ColumnFit.Auto="True" views:RowFit.Watch="True" views:RowFit.Capacity="{Binding PageSize, Mode=OneWayToSource}">
+                              views:ColumnFit.Auto="True" views:RowFit.Watch="True" views:RowFit.Capacity="{Binding Pages.PageSize, Mode=OneWayToSource}">
                         <DataGrid.RowStyle>
                             <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                 <Setter Property="ContextMenu" Value="{StaticResource RowMenu}" />

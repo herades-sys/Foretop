@@ -77,6 +77,39 @@
   - **Compare two battles** is a panel that opens over the right of the list while two battles are selected
     (Ctrl+click), no longer a card that is always there. Two battles on different pages are compared from the menu:
     *Compare with another battle* on the first, *Compare with …* on the second. × or Esc closes it.
+- **Player Search in the new look, on one page that does not scroll.**
+  - **Search by username or by account ID** (two buttons beside the box), **on one server or on all three** (All,
+    EU, NA, ASIA; the server of Settings to start with). The search is made when you press Enter or **Search**, no
+    longer while you type. Up to 40 players of a server are listed, 20 of each when all servers are searched; the
+    line above the table says when more exist. A server that does not answer is named, and the others are listed.
+    Digits typed as a username are no longer taken for an account ID: choose **Account ID**.
+  - **A table with statistics** in place of the list of names: server, the day the account was created, battles,
+    win rate, average damage, Personal Rating and last battle, filled in player by player. They are the same
+    statistics as on Live Battle, without karma and clan leagues; win rate and Personal Rating get their colour
+    from 10 battles. The table shows as many players as the window is
+    high and turns pages with the arrows under it or Page Up and Page Down; a click on a column header sorts every
+    player found. In a narrow window columns step out (created and last battle first); player, win rate and PR
+    stay.
+  - **Filters** above the table: minimum battles, minimum win rate, a rating (*Strong or better* …) and **Hide
+    hidden profiles**. They pick from the players found; **Clear** removes them.
+  - **Until you search**, the table lists the players of your 30 newest recorded battles, the one met last first,
+    with the statistics recorded in those battles. It takes the place of the name chips *From your recent battles*.
+  - **Search history** and **Recently viewed** beside the table: a click makes a search again as it was made, or
+    opens the profile. The bin clears the search history. In a narrow window both lists step out.
+  - **Right-click a player**: Open profile, Add to favourites / Remove from favourites, Copy name. The button
+    *Open profile* for a typed name is gone; type the name on Player Profiles to open it directly.
+- **Favourites and recently viewed profiles.** The star beside a profile's name, beside a viewed player or in the
+  menu of a search result puts a player on your favourites. Every profile you open is added to the recently viewed
+  ones, with server, clan, battles, win rate and Personal Rating as they were then. Favourites stay until you take
+  the star off; viewed profiles and the search history are removed after 90 days like other players' data, or
+  when you clear them (Settings → Privacy and stored data counts them in what the cleanup removed).
+- **Player Profiles opens with three lists** while no profile is open: **Your account** (the name of Settings with
+  the figures of the last time you opened it, and **Open**), **Favourites** and **Recently viewed** (sortable by
+  its columns, with **Clear**, which asks first). Double-click a player, or press Enter, to open the profile on
+  the player's own server. An open profile has a back arrow to the lists and the favourite star beside the name.
+- **Dashboard: the players card has three lists**, chosen with the buttons at its top: **Met most** (as before),
+  **Viewed** (the profiles opened last) and **Searched** (the searches made last; a click makes one again on Player
+  Search).
 - **Live Battle: Retry for one player.** A row whose statistics could not be loaded says "Failed" (up to 1.13:
   "Error") with **Retry** beside it; the row menu has the same as *Load statistics again*. Only that player is asked
   for again, the other rows stay, and the battle in the history gets the player's statistics. Not offered for a

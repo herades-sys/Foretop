@@ -208,10 +208,46 @@ performance; it is not a prediction of the result.
 Type a name (suggestions appear after three letters) or double-click a player in a
 battle. You get overall and ranked statistics, recent activity, most played and
 best ships, battles by class and tier, every ship, a win-rate chart and the battles
-you recorded with that player.
+you recorded with that player. A player opened from a recorded battle is looked up on that battle's server.
 
-**Player Search** finds names by their first letters on the server chosen in Settings, or a player by account id
-(type the digits, as in a profile link). A player opened from a recorded battle is looked up on that battle's server.
+While no profile is open, the page shows three lists:
+
+- **Your account**: the name from Settings → Your account, with win rate and Personal Rating from the last time
+  you opened your own profile. **Open** shows it.
+- **Favourites**: the players you gave a star. The star is beside the name of an open profile, beside every
+  viewed player and in the right-click menu of a search result; a second click takes it off.
+- **Recently viewed**: every profile you opened, the last one first, with server, battles, win rate and Personal
+  Rating as they were then. Click a column header to sort; **Clear** empties the list after a question.
+
+Double-click a player in either list, or select one and press Enter, to open the profile on the player's own
+server. The lists show as many players as the window is high and turn pages with the arrows under them. The arrow
+left of an open profile's name leads back to the lists.
+
+### Player Search
+
+Choose **Username** or **Account ID**, a server (**All**, EU, NA, ASIA; the server of Settings to start with), type
+and press Enter or **Search**.
+
+- A username search finds the names that start with what you typed (at least three characters): up to 40 on one
+  server, up to 20 on each when all servers are searched. The line above the table says when more exist; type
+  more of the name then. An account ID (the digits of a profile link) finds that one account.
+- On **All**, the same name can be found on several servers; these are different players, and the SERVER column
+  tells them apart. A server that does not answer is named above the table and the others are listed.
+- The table fills in each player's statistics one after the other: the day the account was created, battles, win
+  rate, average damage, Personal Rating and last battle (Random battles, as everywhere; a hidden profile says so).
+  Click a column header to sort all players found; the arrows under the table, or Page Up and Page Down, turn the
+  pages.
+- **Filters**: minimum battles, minimum win rate, a rating (*Strong or better* and so on, by Personal Rating) and
+  **Hide hidden profiles**. A player whose statistics are still loading or unknown does not pass a minimum.
+- Double-click a player or press Enter to open the profile. Right-click: **Open profile**, **Add to favourites**,
+  **Copy name**.
+- Before you search, the table lists the players of your 30 newest recorded battles with the statistics recorded
+  then (not today's), the one met last first. Empty the box to get that list back.
+- **Search history** (the last searches; a click makes one again, the bin clears the list) and **Recently viewed**
+  are beside the table; in a narrow window they step out.
+
+Searching needs your application ID. Every player found costs one statistics request the first time; the answers
+are saved like those of a battle.
 
 Above the ship list, the **Tier** (I–X, ★) and **Class** (DD, CA, BB, CV, SS) buttons filter it, like the
 ship carousel filters in the game: nothing selected shows every ship; select one or more tiers and/or classes
@@ -305,8 +341,9 @@ The first page is an overview that fits on one screen; it does not scroll.
 - **Your results / Recent battles**: one card with two buttons at its top. *Your results* are described below;
   *Recent battles* are the battles recorded last with their strength estimate. Double-click a row, or press Enter,
   to open the battle. Without results from the last two days the card shows the recent battles.
-- **Players you meet most**: the players seen in at least two recorded battles, with how often on your side and
-  against you. A click opens the profile.
+- **Players**: three lists, chosen with the buttons at the card's top. **Met most**: the players seen in at
+  least two recorded battles, with how often on your side and against you. **Viewed**: the profiles you opened
+  last. **Searched**: your last searches. A click opens the profile, or makes the search again on Player Search.
 
 The lists show as many whole rows as the window has room for, and columns step out in a narrow window; Battle
 History has every battle.
@@ -557,6 +594,8 @@ your data. Everything it keeps stays on your PC in `%LOCALAPPDATA%\Foretop`:
 | Your own battle results, your statistics snapshots and your own entry in each recorded battle | until you delete the folder |
 | Saved Wargaming answers (statistics, ship lists) | 30 days without use |
 | Other players: names, statistics snapshots, battle rosters and their statistics, clan members and departures | **90 days** |
+| Recently viewed profiles and your search history (name or account ID, server, and for a profile the clan tag, battles, win rate and Personal Rating of that view) | **90 days**, or until you clear the list |
+| Favourite players (the same as for a viewed profile) | until you take the star off |
 | Logs | 30 days as files, then in monthly zips, deleted once the whole month is older than 90 days |
 | Ship data read from the game (`shipdata\`), ship icons (`icons\`), downloaded updates (`updates\`) | no personal data; only the newest installer is kept |
 | A copy of the database from before an update changed its format (`archive\before-format-<n>\`) | **90 days** |
@@ -566,6 +605,9 @@ Other players' data is deleted automatically after 90 days (shortly after start 
 deletes their Wargaming account also disappears from Foretop: the GDPR right to erasure. A recorded battle older than
 90 days keeps the battle (time, map, mode, your ship, your statistics) and shows *other players removed after 90 days
 (privacy)*; Battle History, a player's past encounters and *Players you meet most* then count only the last 90 days.
+The profiles you viewed and the searches you made go the same way. A favourite is the one thing about another player
+that Foretop keeps longer: you chose it, and it stays (name, server, clan tag and the figures of your last view)
+until you take the star off.
 Settings → **Privacy and stored data** says the same and shows what the last cleanup removed. If the PC's clock is
 suddenly more than 30 days ahead of the last cleanup, the cleanup waits until the date is still the same 12 hours later,
 so a wrong clock cannot delete everything at once. A database Foretop could not read is moved to

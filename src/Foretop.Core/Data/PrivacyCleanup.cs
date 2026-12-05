@@ -13,13 +13,17 @@ public sealed record PrivacyCleanupResult(
     /// damaged databases that were set aside at a start (<see cref="DatabaseRecovery"/>).</summary>
     public int DatabaseCopies { get; init; }
 
-    public int Total => BattlesCleared + Snapshots + Accounts + ClanMembers + Clans + LogArchives + DatabaseCopies;
+    /// <summary>Recently viewed profiles and searches that left the lists of <see cref="PlayerListStore"/>.</summary>
+    public int ListEntries { get; init; }
+
+    public int Total => BattlesCleared + Snapshots + Accounts + ClanMembers + Clans + LogArchives + DatabaseCopies + ListEntries;
 }
 
 /// <summary>
 /// Removes data about other players once it is older than <see cref="Retention"/> (GDPR right to erasure: a player who
 /// deletes their Wargaming account must not stay in Foretop's database for good). Your own account's data stays:
-/// battle results, your snapshots and your own entry in each recorded battle. Cached API responses are pruned
+/// battle results, your snapshots and your own entry in each recorded battle. So do your favourite players: you put
+/// them on that list and can take them off (<see cref="PlayerListStore"/>). Cached API responses are pruned
 /// separately after 30 days (<see cref="ApiCache.Prune"/>).
 /// </summary>
 public static class PrivacyCleanup
@@ -56,8 +60,9 @@ public static class PrivacyCleanup
     /// start). Returns null with the reason in <paramref name="skipped"/> when it waited.
     /// </summary>
     /// <param name="ownAccount">See <see cref="Run"/>.</param>
+    /// <param name="lists">See <see cref="Run"/>.</param>
     public static PrivacyCleanupResult? RunIfClockPlausible(Database db, out string? skipped, DateTimeOffset? now = null, string? logArchiveDir = null,
-        (Region Region, string Nickname)? ownAccount = null)
+        (Region Region, string Nickname)? ownAccount = null, PlayerListStore? lists = null)
     {
         skipped = null;
         var at = now ?? DateTimeOffset.UtcNow;
@@ -80,7 +85,7 @@ public static class PrivacyCleanup
             }
         }
 
-        var result = Run(db, at, logArchiveDir, ownAccount);
+        var result = Run(db, at, logArchiveDir, ownAccount, lists);
         kv.Set(LastRunKey, t.ToString(CultureInfo.InvariantCulture));
         kv.Set(ClockStepKey, "");
         return result;
@@ -89,8 +94,10 @@ public static class PrivacyCleanup
     /// <param name="logArchiveDir">Folder of the monthly log zips (logs-yyyy-MM.zip); they can hold player names.</param>
     /// <param name="ownAccount">Your own account as Settings has it (server and nickname): its data is kept like that
     /// of an account with battle results. Null when no nickname is set.</param>
+    /// <param name="lists">The running app's lists of viewed players and searches, so it hears of the change; null: the
+    /// lists are pruned in the database directly.</param>
     public static PrivacyCleanupResult Run(Database db, DateTimeOffset? now = null, string? logArchiveDir = null,
-        (Region Region, string Nickname)? ownAccount = null)
+        (Region Region, string Nickname)? ownAccount = null, PlayerListStore? lists = null)
     {
         var at = now ?? DateTimeOffset.UtcNow;
         var cut = (at - Retention).ToUnixTimeSeconds();
@@ -124,6 +131,7 @@ public static class PrivacyCleanup
         return new PrivacyCleanupResult(at, battles, snapshots, accounts, members, clans, logs)
         {
             DatabaseCopies = db.DeleteMigrationBackups(at - Retention) + db.DeleteSetAsideDatabases(at - Retention),
+            ListEntries = (lists ?? new PlayerListStore(new KvStore(db))).Prune(at - Retention),
         };
     }
 

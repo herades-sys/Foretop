@@ -127,8 +127,22 @@ public partial class App
             shell.Personal.Filters.MinBattles = mo;
         if (Arg("--analytics-class") is { } acls)
             foreach (var chip in shell.Personal.Filters.ClassChips.Where(c => c.Tip.StartsWith(acls, StringComparison.OrdinalIgnoreCase))) chip.IsChecked = true;
-        // --player-search <text>: types the text into Player Search (name prefix or account id)
-        if (Arg("--player-search") is { } q) { shell.SelectedPage = Page.PlayerSearch; shell.PlayerSearch.Query = q; }
+        // --player-search <text>: searches the text on Player Search (the start of a name; an account ID with
+        // --player-search-id); --player-search-all on every server instead of the one in Settings. With an application
+        // ID in the data folder this asks the Wargaming API.
+        if (Arg("--player-search") is { } q)
+        {
+            shell.SelectedPage = Page.PlayerSearch;
+            if (args.Contains("--player-search-id")) shell.PlayerSearch.Kind = SearchKind.AccountId;
+            if (args.Contains("--player-search-all")) shell.PlayerSearch.Server = SearchServer.All;
+            shell.PlayerSearch.Query = q;
+            shell.PlayerSearch.SearchCommand.Execute(null);
+        }
+        // --dashboard-players MetMost|Viewed|Searched: the list the Dashboard's players card shows
+        if (Enum.TryParse<DashboardPlayers>(Arg("--dashboard-players"), true, out var dashboardPlayers)) shell.Dashboard.PlayersShown = dashboardPlayers;
+        // --player-filter <battles>,<win rate>: the two minimum filters of Player Search
+        if (Arg("--player-filter") is { } playerFilter && playerFilter.Split(',') is { Length: 2 } minimums)
+            (shell.PlayerSearch.MinBattlesText, shell.PlayerSearch.MinWinRateText) = (minimums[0], minimums[1]);
         // --clan <tag>: opens the clan with this tag on the Clans page; --clan-search <text> only types the search
         if (Arg("--clan") is { } clanTag && ((App)Current)._host is { } clanHost)
         {

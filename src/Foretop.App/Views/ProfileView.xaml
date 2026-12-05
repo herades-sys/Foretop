@@ -14,21 +14,26 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="22,18,22,12">
+    <Grid Margin="16,10,16,10">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Search -->
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal">
-                <TextBox x:Name="SearchBox" Width="300" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnSearchKey"
-                         ToolTip="Player name (at least 3 characters for suggestions)" AutomationProperties.Name="Player name" />
+        <!-- Head: the page's name, or the way back from a profile; and the box that opens a profile by name -->
+        <DockPanel MinHeight="32" LastChildFill="True">
+            <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding CloseCommand}" VerticalAlignment="Center" Margin="-4,0,8,0"
+                    ToolTip="Back to your favourites and the profiles viewed last" Visibility="{Binding HasPlayer, Converter={StaticResource BoolVis}}">
+                <Path Data="{StaticResource IconBack}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" />
+            </Button>
+            <TextBlock DockPanel.Dock="Left" Text="Player Profiles" Style="{StaticResource H1}" VerticalAlignment="Center" Margin="0,0,16,0"
+                       Visibility="{Binding HasPlayer, Converter={StaticResource InvBoolVis}}" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Show profile" Command="{Binding SearchCommand}" Style="{StaticResource AccentButton}" Margin="6,0,0,0" />
-                <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="6,0,0,0" ToolTip="Fetch fresh statistics, ignoring the cache" />
-                <TextBlock Text="Loading…" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="12,0,0,0"
-                           Visibility="{Binding IsLoading, Converter={StaticResource BoolVis}}" />
+                <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="6,0,0,0" ToolTip="Fetch fresh statistics, ignoring the cache"
+                        Visibility="{Binding HasPlayer, Converter={StaticResource BoolVis}}" />
             </StackPanel>
             <Popup IsOpen="{Binding ShowSuggestions}" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
@@ -45,28 +50,196 @@
                     </ItemsControl>
                 </Border>
             </Popup>
+            <TextBlock DockPanel.Dock="Right" Text="Loading…" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,10,0"
+                       Visibility="{Binding IsLoading, Converter={StaticResource BoolVis}}" />
+            <TextBox x:Name="SearchBox" Style="{StaticResource FilterBox}" Tag="Player name" MaxWidth="300" MinWidth="110" HorizontalAlignment="Right"
+                     VerticalAlignment="Center" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnSearchKey"
+                     ToolTip="A player's name on the server chosen in Settings (at least 3 characters for suggestions). Enter shows the profile." />
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="{DynamicResource NoticeBg}" BorderBrush="{StaticResource RateYellow}" BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusSmall}" Padding="12,8" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource NullVis}}">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        </Border>
+
+        <!-- No profile open: your account, your favourites and the profiles viewed last. Nothing here scrolls: the two
+             tables show as many rows as fit and turn pages. -->
+        <Grid x:Name="Lists" Grid.Row="2" Margin="0,8,0,0" DataContext="{Binding Lists}"
+              Visibility="{Binding DataContext.HasPlayer, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource InvBoolVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="1.7*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="12" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="14,10,14,12">
+                <StackPanel>
+                    <TextBlock Text="YOUR ACCOUNT" Style="{StaticResource SectionLabel}" />
+                    <DockPanel Margin="0,8,0,0" LastChildFill="True" Visibility="{Binding HasOwnName, Converter={StaticResource BoolVis}}">
+                        <Button DockPanel.Dock="Right" Content="Open" Style="{StaticResource LinkButton}" Command="{Binding OpenOwnCommand}"
+                                VerticalAlignment="Center" Margin="10,0,0,0" ToolTip="Open my profile" AutomationProperties.Name="Open my profile" />
+                        <Border DockPanel.Dock="Right" Style="{StaticResource ServerChip}" Margin="8,0,0,0">
+                            <TextBlock Text="{Binding OwnServer}" Style="{StaticResource ChipText}" />
+                        </Border>
+                        <TextBlock Text="{Binding OwnDisplayName}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding OwnFigures}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"
+                               ToolTip="{Binding OwnFigures}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                <DockPanel LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Height="38" Margin="14,0,14,0">
+                        <TextBlock Text="FAVOURITES" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="14,0,8,0" Height="36"
+                            Visibility="{Binding HasFavourites, Converter={StaticResource BoolVis}}">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding Favourites}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock Text="{Binding Favourites.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="FavouritesGrid" ItemsSource="{Binding Favourites.Rows}" SelectionMode="Single" RowHeight="30" CanUserSortColumns="False"
+                                  MouseDoubleClick="OnListDoubleClick" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Favourites"
+                                  VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" views:ColumnFit.Auto="True"
+                                  views:RowFit.Watch="True" views:RowFit.Capacity="{Binding Favourites.PageSize, Mode=OneWayToSource}">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="PLAYER" views:ColumnFit.Flex="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel LastChildFill="True" Margin="4,0,10,0">
+                                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource StarToggle}" IsChecked="{Binding IsFavourite, Mode=OneWay}"
+                                                              ToolTip="{Binding StarTip}" Margin="0,0,4,0"
+                                                              Command="{Binding DataContext.ToggleFavouriteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                              CommandParameter="{Binding}" />
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayerNameCell}" Focusable="False" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="SERVER" views:ColumnFit.HidePriority="3">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource ServerChip}" HorizontalAlignment="Left" Margin="0,0,12,0">
+                                                <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="WIN RATE" views:ColumnFit.HidePriority="2">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding WinRateText}" Style="{StaticResource Num}" FontWeight="SemiBold" Margin="6,0,8,0"
+                                                                 Foreground="{Binding WinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="PR" views:ColumnFit.HidePriority="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PrChip}" Focusable="False" Margin="6,0,8,0" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="20" MaxWidth="320" Visibility="{Binding HasFavourites, Converter={StaticResource InvBoolVis}}"
+                                   Text="No favourites yet. The star on a profile, or beside a viewed player, keeps that player here until you take the star off." />
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Grid.RowSpan="3" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                <DockPanel LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Height="38" Margin="14,0,10,0" LastChildFill="True">
+                        <TextBlock DockPanel.Dock="Left" Text="RECENTLY VIEWED" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource LinkButton}" Command="{Binding ClearViewedCommand}" VerticalAlignment="Center"
+                                Margin="12,0,4,0" ToolTip="Clear this list (asks first). Favourites stay."
+                                Visibility="{Binding HasViewed, Converter={StaticResource BoolVis}}" />
+                        <TextBlock Text="{Binding ViewedCountText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Visibility="{Binding HasViewed, Converter={StaticResource BoolVis}}" />
+                    </DockPanel>
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="14,0,8,0" Height="36"
+                            Visibility="{Binding HasViewed, Converter={StaticResource BoolVis}}">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding Viewed}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Viewed.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                            <views:FitOrFallback VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,10,0">
+                                <TextBlock Text="Kept for 90 days at most, or until you clear the list" Style="{StaticResource Dim}" FontSize="11.5"
+                                           Foreground="{DynamicResource TextFaint}" />
+                            </views:FitOrFallback>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="ViewedGrid" ItemsSource="{Binding Viewed.Rows}" SelectionMode="Single" RowHeight="30" Sorting="OnViewedSorting"
+                                  MouseDoubleClick="OnListDoubleClick" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Recently viewed profiles"
+                                  VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" views:ColumnFit.Auto="True"
+                                  views:RowFit.Watch="True" views:RowFit.Capacity="{Binding Viewed.PageSize, Mode=OneWayToSource}">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="PLAYER" SortMemberPath="Name" views:ColumnFit.Flex="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel LastChildFill="True" Margin="4,0,10,0">
+                                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource StarToggle}" IsChecked="{Binding IsFavourite, Mode=OneWay}"
+                                                              ToolTip="{Binding StarTip}" Margin="0,0,4,0"
+                                                              Command="{Binding DataContext.ToggleFavouriteCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                              CommandParameter="{Binding}" />
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayerNameCell}" Focusable="False" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="SERVER" SortMemberPath="Server" views:ColumnFit.HidePriority="4">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource ServerChip}" HorizontalAlignment="Left" Margin="0,0,12,0">
+                                                <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="BATTLES" SortMemberPath="Battles" views:ColumnFit.HidePriority="5">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding BattlesText}" Style="{StaticResource Num}" Margin="6,0,8,0" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="WIN RATE" SortMemberPath="WinRate" views:ColumnFit.HidePriority="2">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding WinRateText}" Style="{StaticResource Num}" FontWeight="SemiBold" Margin="6,0,8,0"
+                                                                 Foreground="{Binding WinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="PR" SortMemberPath="Pr" views:ColumnFit.HidePriority="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PrChip}" Focusable="False" Margin="6,0,8,0" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="VIEWED" SortMemberPath="At" views:ColumnFit.HidePriority="3">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding AtText}" Style="{StaticResource Num}" Margin="6,0,10,0"
+                                                                 Foreground="{DynamicResource TextDim}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="24" MaxWidth="460" Visibility="{Binding HasViewed, Converter={StaticResource InvBoolVis}}"
+                                   Text="No profile viewed yet. Type a player's name above, find one on Player Search, or double-click a player in Live Battle. A profile shows overall and per-ship statistics, the best and most played ships, recent activity, win-rate history and the recorded battles you shared with that player." />
+                    </Grid>
+                </DockPanel>
+            </Border>
         </Grid>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="2" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasPlayer, Converter={StaticResource BoolVis}}">
             <StackPanel>
-                <Border Background="{DynamicResource NoticeBg}" BorderBrush="{StaticResource RateYellow}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="12,8"
-                        Margin="0,0,0,12" Visibility="{Binding Message, Converter={StaticResource NullVis}}">
-                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-                </Border>
-
-                <!-- Empty state -->
-                <Border Style="{StaticResource Card}" MaxWidth="620" HorizontalAlignment="Left"
-                        Visibility="{Binding HasPlayer, Converter={StaticResource InvBoolVis}}">
-                    <StackPanel>
-                        <TextBlock Text="Player profiles" Style="{StaticResource H2}" />
-                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,0">
-                            Search for any player on the selected server, or double-click a player in Live Battle. The profile shows overall
-                            and per-ship statistics, the best and most played ships, recent activity, win-rate history and the recorded
-                            battles you shared with them.
-                        </TextBlock>
-                    </StackPanel>
-                </Border>
-
                 <StackPanel Visibility="{Binding HasPlayer, Converter={StaticResource BoolVis}}">
                     <!-- Header -->
                     <DockPanel Margin="0,0,0,12">
@@ -76,6 +249,8 @@
                         </StackPanel>
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
+                                <ToggleButton Style="{StaticResource StarToggle}" IsChecked="{Binding IsFavourite, Mode=OneWay}" Command="{Binding ToggleFavouriteCommand}"
+                                              ToolTip="{Binding FavouriteTip}" VerticalAlignment="Center" Margin="-4,0,6,0" />
                                 <TextBlock Text="{Binding ClanTag}" Style="{StaticResource H1}" Foreground="{StaticResource TextDim}" Margin="0,0,8,0"
                                            Visibility="{Binding ClanTag, Converter={StaticResource NullVis}}" />
                                 <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" />

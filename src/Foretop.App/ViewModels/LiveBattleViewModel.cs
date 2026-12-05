@@ -754,7 +754,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             : stored.Source == "live" ? "Live recording" : "From a replay";
         BattleTypeText = BattleTypes.Label(info.BattleType, info.MatchGroup);
         ScenarioText = BattleTypes.ScenarioLabel(info.ScenarioName);
-        RegionChipText = battleRegion switch { Region.Eu => "EU", Region.Na => "NA", Region.Asia => "ASIA", _ => battleRegion.ToString() };
+        RegionChipText = Regions.Short(battleRegion);
         var self = _rowsByName.Values.FirstOrDefault(r => r.IsSelf);
         DetailsText = string.Join("  ·  ", new[]
         {

@@ -147,34 +147,34 @@ public class BattleHistoryTests(AppFixture app)
         var rankedType = BattleTypes.Label(Arena("10.10.2026 19:00:00", "71_histlist", "ranked").BattleType, "ranked");
         Assert.Contains(rankedType, vm.TypeChoices);
 
-        vm.PageSize = 3;
+        vm.Pages.PageSize = 3;
         Assert.Equal(3, vm.Battles.Count);
         Assert.Equal(ranked.Id, vm.Battles[0].Record.Id); // newest first
-        Assert.Equal("1–3 of 8", vm.RangeText);
+        Assert.Equal("1–3 of 8", vm.Pages.RangeText);
         Assert.StartsWith("8 of ", vm.CountText);
-        Assert.Equal(3, vm.PageCount);
-        Assert.False(vm.PreviousPageCommand.CanExecute(null));
+        Assert.Equal(3, vm.Pages.PageCount);
+        Assert.False(vm.Pages.PreviousCommand.CanExecute(null));
 
-        vm.NextPageCommand.Execute(null);
-        vm.NextPageCommand.Execute(null);
-        Assert.Equal("7–8 of 8", vm.RangeText);
+        vm.Pages.NextCommand.Execute(null);
+        vm.Pages.NextCommand.Execute(null);
+        Assert.Equal("7–8 of 8", vm.Pages.RangeText);
         Assert.Equal(2, vm.Battles.Count);
-        Assert.False(vm.NextPageCommand.CanExecute(null));
+        Assert.False(vm.Pages.NextCommand.CanExecute(null));
 
         // The history is read again (a result arrived, a battle was recorded): the page in view stays.
         await vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Equal("7–8 of 8", vm.RangeText);
+        Assert.Equal("7–8 of 8", vm.Pages.RangeText);
 
         // The window gets higher: the battle at the top of the page stays on the page.
         var top = vm.Battles[0];
-        vm.PageSize = 4;
-        Assert.Equal("5–8 of 8", vm.RangeText);
+        vm.Pages.PageSize = 4;
+        Assert.Equal("5–8 of 8", vm.Pages.RangeText);
         Assert.Contains(top, vm.Battles);
 
         // A filter lists from the first page again.
         vm.WithStatisticsOnly = true;
-        Assert.Equal(0, vm.PageIndex);
-        Assert.Equal("1–4 of 4", vm.RangeText);
+        Assert.Equal(0, vm.Pages.PageIndex);
+        Assert.Equal("1–4 of 4", vm.Pages.RangeText);
         Assert.All(vm.Battles, r => Assert.True(r.HasStatistics));
 
         vm.SelectedType = rankedType; // the ranked battle has no statistics
@@ -197,20 +197,20 @@ public class BattleHistoryTests(AppFixture app)
         var none = Record("11.10.2026 11:00:00", "72_histsort");
         var high = Record("11.10.2026 12:00:00", "72_histsort", friendlyWr: 55);
         var vm = await Loaded("histsort");
-        vm.PageSize = 2;
+        vm.Pages.PageSize = 2;
         Assert.Equal(("When", true), (vm.SortKey, vm.SortDescending));
         Assert.Equal(new[] { high.Id, none.Id }, vm.Battles.Select(r => r.Record.Id));
 
-        vm.NextPageCommand.Execute(null);
+        vm.Pages.NextCommand.Execute(null);
         vm.SortBy("FriendlyWr");
         Assert.Equal(("FriendlyWr", false), (vm.SortKey, vm.SortDescending));
-        Assert.Equal(0, vm.PageIndex);
+        Assert.Equal(0, vm.Pages.PageIndex);
         Assert.Equal(new[] { low.Id, high.Id }, vm.Battles.Select(r => r.Record.Id));
 
         vm.SortBy("FriendlyWr");
         Assert.True(vm.SortDescending);
         Assert.Equal(new[] { high.Id, low.Id }, vm.Battles.Select(r => r.Record.Id));
-        vm.NextPageCommand.Execute(null);
+        vm.Pages.NextCommand.Execute(null);
         Assert.Equal(new[] { none.Id }, vm.Battles.Select(r => r.Record.Id)); // no value: last either way
 
         vm.SortBy("Nonsense");
@@ -264,7 +264,7 @@ public class BattleHistoryTests(AppFixture app)
         vm.AskSavePath = name => { suggested = name; return path; };
 
         // Every battle the filters list, one line each.
-        vm.PageSize = 1;
+        vm.Pages.PageSize = 1;
         vm.ExportAllCommand.Execute(null);
         var lines = File.ReadAllLines(path);
         Assert.StartsWith("foretop-battles-", suggested);
@@ -440,8 +440,8 @@ public class BattleHistoryTests(AppFixture app)
         await Shown(vm, new Size(1240, 700), view =>
         {
             var grid = Assert.IsType<DataGrid>(view.FindName("Grid"));
-            Assert.InRange(vm.PageSize, 10, 30);
-            Assert.Equal(vm.PageSize, vm.Battles.Count);
+            Assert.InRange(vm.Pages.PageSize, 10, 30);
+            Assert.Equal(vm.Pages.PageSize, vm.Battles.Count);
             var scroller = Descendants(grid).OfType<ScrollViewer>().First();
             Assert.Equal(0, scroller.ScrollableHeight);
             Assert.Equal(0, scroller.ScrollableWidth);
@@ -455,8 +455,8 @@ public class BattleHistoryTests(AppFixture app)
         await Shown(vm, new Size(480, 330), view =>
         {
             var grid = Assert.IsType<DataGrid>(view.FindName("Grid"));
-            Assert.InRange(vm.PageSize, 1, 9);
-            Assert.Equal(vm.PageSize, vm.Battles.Count);
+            Assert.InRange(vm.Pages.PageSize, 1, 9);
+            Assert.Equal(vm.Pages.PageSize, vm.Battles.Count);
             var scroller = Descendants(grid).OfType<ScrollViewer>().First();
             Assert.Equal(0, scroller.ScrollableHeight);
             Assert.Equal(0, scroller.ScrollableWidth);

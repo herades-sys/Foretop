@@ -8,7 +8,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Foretop.App.ViewModels;
 
-public sealed record EncounteredPlayer(string Name, int Times, int With, int Against, DateTime LastSeen, string LastStats);
+public sealed record EncounteredPlayer(string Name, int Times, int With, int Against, DateTime LastSeen, string LastStats)
+{
+    /// <summary>The name as lists show it (a picture for others shows "Player 7").</summary>
+    public string DisplayName => Services.Anonymizer.Name(Name);
+}
 
 /// <summary>Aggregates over the recorded battles. Battle results are not in tempArenaInfo.json, so there are no own win/loss figures.</summary>
 public sealed partial class StatisticsViewModel : ObservableObject

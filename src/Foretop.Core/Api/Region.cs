@@ -44,4 +44,13 @@ public static class Regions
         Region.Asia => "Asia",
         _ => r.ToString(),
     };
+
+    /// <summary>The server in short, as chips and narrow columns show it: "EU", "NA", "ASIA".</summary>
+    public static string Short(Region r) => r switch
+    {
+        Region.Eu => "EU",
+        Region.Na => "NA",
+        Region.Asia => "ASIA",
+        _ => r.ToString(),
+    };
 }

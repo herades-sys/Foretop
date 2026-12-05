@@ -202,6 +202,7 @@
                         <Run FontWeight="SemiBold" Text="Other players:" />
                         their names, statistics, battle rosters and clan members are deleted automatically after 90 days, so a
                         player who deletes their Wargaming account also disappears from Foretop (GDPR right to erasure).
+                        So are the profiles you viewed and your search history. A favourite stays until you take its star off.
                         Saved Wargaming answers go after 30 days without use. Recorded battles older than 90 days keep the
                         battle and your own entry. Your own results stay until you delete the data folder.
                     </TextBlock>

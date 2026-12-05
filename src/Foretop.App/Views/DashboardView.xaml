@@ -517,25 +517,104 @@
                         </DockPanel>
                     </Border>
 
-                    <!-- Players you meet most: as many as the card has room for -->
+                    <!-- Players: the ones you meet most, the profiles viewed last, or the searches made last; of each as
+                         many as the card has room for -->
                     <Border Grid.Column="1" Style="{StaticResource Card}" Padding="14,8,6,8">
                         <DockPanel LastChildFill="True">
-                            <DockPanel DockPanel.Dock="Top" MinHeight="26" Margin="0,0,8,6">
-                                <TextBlock Text="PLAYERS YOU MEET MOST" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
-                            </DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" MinHeight="26" Margin="-2,0,8,6">
+                                <RadioButton GroupName="dashboardPlayers" Style="{StaticResource Chip}" Content="Met most"
+                                             IsChecked="{Binding PlayersShown, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=MetMost}"
+                                             ToolTip="The players you met most often in your recorded battles" />
+                                <RadioButton GroupName="dashboardPlayers" Style="{StaticResource Chip}" Content="Viewed"
+                                             IsChecked="{Binding PlayersShown, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Viewed}"
+                                             ToolTip="The profiles you viewed last" />
+                                <RadioButton GroupName="dashboardPlayers" Style="{StaticResource Chip}" Content="Searched"
+                                             IsChecked="{Binding PlayersShown, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Searched}"
+                                             ToolTip="The searches you made last on Player Search" />
+                            </StackPanel>
                             <Grid>
-                                <TextBlock Text="Nobody seen twice yet." Style="{StaticResource Dim}">
-                                    <TextBlock.Visibility>
-                                        <Binding Path="FrequentPlayers.Count" Converter="{x:Static views:ZeroToVisible.Instance}" />
-                                    </TextBlock.Visibility>
+                                <!-- Profiles viewed last -->
+                                <Grid Visibility="{Binding ShowViewed, Converter={StaticResource BoolVis}}">
+                                    <TextBlock Text="No profile viewed yet." Style="{StaticResource Dim}">
+                                        <TextBlock.Visibility>
+                                            <Binding Path="ViewedPlayers.Count" Converter="{x:Static views:ZeroToVisible.Instance}" />
+                                        </TextBlock.Visibility>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding ViewedPlayers}" Margin="-8,0,0,0" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource ListRowButton}" AutomationProperties.Name="{Binding DisplayName, TargetNullValue=''}"
+                                                        ToolTip="Open this player's profile"
+                                                        Command="{Binding DataContext.OpenViewedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <DockPanel LastChildFill="True">
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding AtText}" Style="{StaticResource Dim}" FontSize="12" Margin="8,0,0,0" />
+                                                        <Border DockPanel.Dock="Right" Style="{StaticResource ServerChip}" Margin="8,0,0,0">
+                                                            <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding DisplayName}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                                <!-- Searches made last -->
+                                <Grid Visibility="{Binding ShowSearched, Converter={StaticResource BoolVis}}">
+                                    <TextBlock Text="No search made yet." Style="{StaticResource Dim}">
+                                        <TextBlock.Visibility>
+                                            <Binding Path="RecentSearches.Count" Converter="{x:Static views:ZeroToVisible.Instance}" />
+                                        </TextBlock.Visibility>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding RecentSearches}" Margin="-8,0,0,0" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource ListRowButton}" AutomationProperties.Name="{Binding Text, TargetNullValue=''}"
+                                                        ToolTip="{Binding Tip}"
+                                                        Command="{Binding DataContext.RepeatSearchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <DockPanel LastChildFill="True">
+                                                        <Border DockPanel.Dock="Right" Style="{StaticResource ServerChip}" Margin="8,0,0,0">
+                                                            <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Text}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                                <!-- Players met most -->
+                                <TextBlock Text="Nobody seen twice yet.">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding ShowMetMost}" Value="True" />
+                                                        <Condition Binding="{Binding FrequentPlayers.Count}" Value="0" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
                                 </TextBlock>
-                                <ItemsControl ItemsSource="{Binding FrequentPlayers}" Margin="-8,0,0,0" Focusable="False">
+                                <ItemsControl ItemsSource="{Binding FrequentPlayers}" Margin="-8,0,0,0" Focusable="False"
+                                              Visibility="{Binding ShowMetMost, Converter={StaticResource BoolVis}}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Button Style="{StaticResource ListRowButton}" AutomationProperties.Name="{Binding Name, TargetNullValue=''}"
+                                            <Button Style="{StaticResource ListRowButton}" AutomationProperties.Name="{Binding DisplayName, TargetNullValue=''}"
                                                     ToolTip="Open this player's profile"
                                                     Command="{Binding DataContext.OpenPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}">
@@ -543,7 +622,7 @@
                                                     <TextBlock DockPanel.Dock="Right" Style="{StaticResource Dim}" FontSize="12" Margin="8,0,0,0">
                                                         <Run Text="{Binding Times, Mode=OneWay}" />× · <Run Text="{Binding With, Mode=OneWay}" /> with, <Run Text="{Binding Against, Mode=OneWay}" /> against
                                                     </TextBlock>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
                                                 </DockPanel>
                                             </Button>
                                         </DataTemplate>
