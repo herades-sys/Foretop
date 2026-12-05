@@ -142,8 +142,9 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <!-- Shown by the code-behind where the window is too narrow for the three columns -->
-            <Border x:Name="ArmamentChoice" Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed">
+            <!-- Offered only where the window is too narrow for the three columns -->
+            <Border Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                    Visibility="{Binding AllShown, ElementName=ArmamentRow, Converter={StaticResource InvBoolVis}}">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton GroupName="armamentPart" Style="{StaticResource Segment}" Content="Main battery" ToolTip="Firing arcs, figures and turret armour"
                                  IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Guns}" />

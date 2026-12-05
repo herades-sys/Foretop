@@ -294,7 +294,23 @@ public partial class App
                 if (Arg("--shell") is { } kind) shell.Ships.ShowShellCommand.Execute(shell.Ships.Shells.FirstOrDefault(x => x.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)));
                 if (Arg("--ships-section") is { } sec && Enum.TryParse<ShipSection>(sec, true, out var section)) shell.Ships.Section = section;
                 if (Arg("--armour-view") is { } view) shell.Ships.SetArmourViewCommand.Execute(view);
+                // --armour-part <Model|Layers|Plate> / --equipment-part <Upgrades|Modules>: the part a narrow window shows;
+                // --armour-table: the table of all plates instead of the selected plate.
+                if (Arg("--armour-part") is { } armourPart && Enum.TryParse<ArmourPart>(armourPart, true, out var ap)) shell.Ships.ArmourPart = ap;
+                if (Arg("--equipment-part") is { } equipPart && Enum.TryParse<EquipmentPart>(equipPart, true, out var ep)) shell.Ships.EquipPart = ep;
+                if (args.Contains("--armour-table")) shell.Ships.ShowArmourTable = true;
                 if (Arg("--plate") is { } plate && int.TryParse(plate, out var key)) shell.Ships.SelectedPlateKey = key;
+                // --plate thickest: the thickest plate, once the model is read
+                if (Arg("--plate") == "thickest")
+                {
+                    var whenRead = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                    whenRead.Tick += (_, _) =>
+                    {
+                        whenRead.Stop();
+                        if (shell.Ships.PlateMap is { Count: > 0 } plates) shell.Ships.SelectedPlateKey = plates.Values.MaxBy(p => p.Thickness)!.Key;
+                    };
+                    whenRead.Start();
+                }
                 if (args.Contains("--citadel-only"))
                 {
                     var later = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };

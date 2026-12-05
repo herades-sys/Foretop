@@ -32,6 +32,30 @@ public enum ArmamentPart
     Defences,
 }
 
+/// <summary>The part of the equipment page a window too narrow for both keeps on screen.</summary>
+public enum EquipmentPart
+{
+    Upgrades,
+    Modules,
+}
+
+/// <summary>The part of the armour page a window too narrow for all three keeps on screen.</summary>
+public enum ArmourPart
+{
+    Model,
+    Layers,
+    Plate,
+}
+
+/// <summary>A line of the upgrades list: an option of a slot (name, what it does), or the heading of a slot.</summary>
+public sealed record UpgradeLine(string Name, string Effects, bool ShipSpecific, bool IsHeader = false);
+
+/// <summary>
+/// A line of the list of modules, of what the modules change and of the consumables: a label and up to three
+/// values, or a heading with the names of the three columns. A wide line has one value across all three.
+/// </summary>
+public sealed record EquipLine(string Label, string A, string B = "", string C = "", string? Tag = null, bool IsHeader = false, bool Wide = false, bool Strong = false);
+
 /// <summary>A zone of continuous anti-aircraft damage with a bar against the strongest zone of the ship.</summary>
 public sealed record AaLine(string Label, string Reach, double BarScale, string Figures, string Tip);
 
@@ -532,6 +556,82 @@ public sealed partial class ShipIntelligenceViewModel
         CurveReferenceText = belt > 0 ? $"{Current!.DisplayName} belt {belt.ToString("0", C)} mm" : "";
         CurveNote = "Penetration is calculated for vertical armour hit at the angle of fall.";
     }
+
+    // ------------------------------------------------------------------ armour: lists a page at a time
+
+    /// <summary>The part of the armour page a window too narrow for all three keeps on screen.</summary>
+    [ObservableProperty] private ArmourPart _armourPart;
+
+    /// <summary>The panel beside the model shows the table of all plates instead of the plate that is selected.</summary>
+    [ObservableProperty] private bool _showArmourTable;
+
+    /// <summary>The layers of the model that can be shown and hidden.</summary>
+    public PagedList<ZoneToggle> ZonePages { get; } = new();
+
+    /// <summary>All plates of the hull by zone, thickest first.</summary>
+    public PagedList<ArmourRow> ArmourPages { get; } = new();
+
+    /// <summary>Where the plate that is selected sits: the lines of its card before the game mechanics.</summary>
+    public IReadOnlyList<FactRow> PlateFacts => SelectedPlate.TakeWhile(r => r.Tag != FactSectionTag).ToList();
+
+    /// <summary>What it takes to get through the selected plate: the heading and its lines. Empty for a plate without thickness.</summary>
+    public IReadOnlyList<FactRow> PlateMechanics => SelectedPlate.SkipWhile(r => r.Tag != FactSectionTag).ToList();
+
+    public bool HasPlate => SelectedPlateKey is not null;
+
+    partial void OnArmourRowsChanged(IReadOnlyList<ArmourRow> value) => ArmourPages.Set(value, firstPage: true);
+
+    partial void OnSelectedPlateChanged(IReadOnlyList<FactRow> value)
+    {
+        OnPropertyChanged(nameof(PlateFacts));
+        OnPropertyChanged(nameof(PlateMechanics));
+        OnPropertyChanged(nameof(HasPlate));
+        OnPropertyChanged(nameof(ArmourStatus));
+        // A click on a plate is a question about that plate: the panel answers it, also when the table was open.
+        if (value.Count > 0) ShowArmourTable = false;
+    }
+
+    /// <summary>The line under the model.</summary>
+    public string ArmourStatus => HasPlate ? $"{SelectedPlateTitle} selected" : "Click a plate to see what it is";
+
+    // ------------------------------------------------------------------ equipment: two lists, a page at a time
+
+    /// <summary>The upgrade options of every slot under the slot's heading.</summary>
+    public PagedList<UpgradeLine> UpgradePages { get; } = new();
+
+    /// <summary>Modules, what they change between stock and fully upgraded, and the consumables.</summary>
+    public PagedList<EquipLine> EquipPages { get; } = new();
+
+    [ObservableProperty] private EquipmentPart _equipPart;
+
+    partial void OnUpgradeColumnsChanged(IReadOnlyList<UpgradeColumn> value) =>
+        UpgradePages.Set(value.SelectMany(c => c.Options.Select(o => new UpgradeLine(o.Name, o.Effects, o.ShipSpecific)).Prepend(new UpgradeLine(c.Title, "", false, true))).ToList(),
+            firstPage: true);
+
+    partial void OnModulesChanged(IReadOnlyList<ModuleRow> value) => ListEquipment();
+    partial void OnDifferencesChanged(IReadOnlyList<DiffRow> value) => ListEquipment();
+    partial void OnConsumablesChanged(IReadOnlyList<FactRow> value) => ListEquipment();
+
+    private void ListEquipment()
+    {
+        var lines = new List<EquipLine> { new("MODULES", "MODULE", "RESEARCH", "CREDITS", IsHeader: true) };
+        lines.AddRange(Modules.Select(m => new EquipLine(m.Type, m.Name, m.Research, m.Credits, m.Top ? "top" : m.Stock ? "stock" : null)));
+        if (Modules.Count == 0) lines.Add(new("", "The game data lists no modules for this ship.", Wide: true));
+        lines.Add(new("MODULES CHANGE", "STOCK", "UPGRADED", "CHANGE", IsHeader: true));
+        lines.AddRange(Differences.Select(d => new EquipLine(d.Label, d.Stock, d.Top, d.Change, Strong: true)));
+        if (Differences.Count == 0) lines.Add(new("", "Stock and fully upgraded are identical.", Wide: true));
+        lines.Add(new("CONSUMABLES", "ONE OF", IsHeader: true));
+        lines.AddRange(Consumables.Select(c => new EquipLine(c.Label, c.Value, Wide: true)));
+        if (Consumables.Count == 0) lines.Add(new("", "This ship has no consumables.", Wide: true));
+        EquipPages.Set(lines, firstPage: true);
+    }
+
+    // ------------------------------------------------------------------ comparison: pages
+
+    /// <summary>The lines of the comparison, as many as the card is high for.</summary>
+    public PagedList<CompareRow> ComparePages { get; } = new();
+
+    partial void OnComparisonRowsChanged(IReadOnlyList<CompareRow> value) => ComparePages.Set(value, firstPage: false);
 
     // ------------------------------------------------------------------ your ships: pages and order
 

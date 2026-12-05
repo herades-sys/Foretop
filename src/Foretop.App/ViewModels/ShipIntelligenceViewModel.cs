@@ -106,6 +106,7 @@ public sealed class OwnShipRow(Foretop.Core.Stats.ShipPerformance perf, ShipData
     public string SurvivalText => Survival is double s ? s.ToString("0", CultureInfo.CurrentCulture) + "%" : ShipFacts.Missing;
     public double? Pr => perf.Pr;
     public string PrText => Pr?.ToString("N0", CultureInfo.CurrentCulture) ?? ShipFacts.Missing;
+    public bool HasPr => Pr is not null;
     public DateTime? LastBattle => perf.LastBattle?.LocalDateTime;
     public string LastBattleText => LastBattle?.ToString("d", CultureInfo.CurrentCulture) ?? ShipFacts.Missing;
 }
@@ -399,13 +400,8 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     [ObservableProperty] private bool _showProfile;
     [ObservableProperty] private bool _useTop = true;
     [ObservableProperty] private ImageSource? _preview;
-    [ObservableProperty] private IReadOnlyList<FactRow> _keyFigures = [];
-    [ObservableProperty] private FactSection? _general;
-    [ObservableProperty] private FactSection? _mainArmament;
     [ObservableProperty] private IReadOnlyList<ShellCard> _shells = [];
     [ObservableProperty] private IReadOnlyList<FactRow> _turretArmour = [];
-    [ObservableProperty] private IReadOnlyList<FactRow> _summary = [];
-    [ObservableProperty] private string _shipTags = "";
 
     partial void OnUseTopChanged(bool value)
     {
@@ -480,9 +476,6 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ShowEquipment() => Section = ShipSection.Equipment;
-
-    [RelayCommand]
     private void ShowArmour() => Section = ShipSection.Armour;
 
     private ShipConfig Config(ShipData s) => UseTop ? s.Top : s.Stock;
@@ -491,17 +484,8 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     {
         if (Current is not { } s) return;
         var c = Config(s);
-        KeyFigures = ShipFacts.KeyFigures(c);
-        General = ShipFacts.General(c);
-        MainArmament = ShipFacts.MainArmament(c);
         Shells = ShipFacts.Shells(c);
         TurretArmour = c.Main?.TurretArmour.Select(p => new FactRow(p.Title, ShipFacts.Mm(p.Thickness))).ToList() ?? [];
-        Summary = ShipFacts.Summary(s, c, _host.ShipData.Data?.Upgrades ?? []);
-        ShipTags = string.Join("  ·  ", new[]
-        {
-            s.NationName, "Tier " + Core.Stats.ShipLabels.TierMark(s.Tier), Core.Stats.ShipLabels.ClassName(s.Species), s.Availability,
-            s.Year is null ? null : "Commissioned " + s.Year, s.IsPaperShip ? "Paper ship" : null,
-        }.Where(x => x is not null));
         Preview = LoadImage(_host.ShipData.PreviewPath(s));
         BuildTiles(s, c);
         BuildArmament(s, c);
@@ -675,7 +659,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     [ObservableProperty] private string _statsTitle = "";
     [ObservableProperty] private string? _statsMessage;
     [ObservableProperty] private bool _statsLoading;
-    [ObservableProperty] private IReadOnlyList<FactRow> _statsCards = [];
+    [ObservableProperty] private IReadOnlyList<ProfileTile> _statsCards = [];
     private string? _statsFor;
 
     partial void OnSectionChanged(ShipSection oldValue, ShipSection newValue)
@@ -741,13 +725,19 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
             var dmg = ships.Sum(s => s.Totals.Damage);
             StatsTitle = $"{Services.Anonymizer.Name(p.Name)} · Random battles · {ships.Count:N0} ships played" +
                          (p.StatsFetchedAt is { } at ? $" · fetched {at.LocalDateTime:g}" : "") + (p.StaleData ? " · offline copy" : "");
+            var culture = CultureInfo.CurrentCulture;
+            double? winRate = battles > 0 ? 100.0 * wins / battles : null;
+            var rated = battles >= Core.Stats.RatingScale.MinBattles;
+            // In a narrow window the last figures step out: the highest number first.
             StatsCards =
             [
-                new("Ships played", ships.Count.ToString("N0", CultureInfo.CurrentCulture)),
-                new("Battles", battles.ToString("N0", CultureInfo.CurrentCulture)),
-                new("Win rate", battles > 0 ? (100.0 * wins / battles).ToString("0.0", CultureInfo.CurrentCulture) + "%" : ShipFacts.Missing),
-                new("Average damage", battles > 0 ? ((double)dmg / battles).ToString("N0", CultureInfo.CurrentCulture) : ShipFacts.Missing),
-                new("Personal rating", p.Pr?.ToString("N0", CultureInfo.CurrentCulture) ?? ShipFacts.Missing),
+                new("BATTLES", battles.ToString("N0", culture), $"{wins.ToString("N0", culture)} victories", null, 0, "Random battles in all ships of the account."),
+                new("WIN RATE", winRate is double wr ? wr.ToString("0.0", culture) + "%" : ShipFacts.Missing, "all ships",
+                    RatingBrushConverter.For(rated ? winRate : null, "wr"), 1, "Win rate over all ships, Random battles."),
+                new("PERSONAL RATING", p.Pr?.ToString("N0", culture) ?? ShipFacts.Missing, "all ships", RatingBrushConverter.For(rated ? p.Pr : null, "pr"), 2,
+                    "Personal Rating over all ships: the results against the averages of all players in the same ships."),
+                new("AVG DAMAGE", battles > 0 ? ((double)dmg / battles).ToString("N0", culture) : ShipFacts.Missing, "per battle", null, 3, "Average damage over all ships."),
+                new("SHIPS PLAYED", ships.Count.ToString("N0", culture), "with a Random battle", null, 4, "Ships with at least one Random battle on the account."),
             ];
         }
         catch (Exception ex)
@@ -803,6 +793,10 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     [ObservableProperty] private int? _selectedPlateKey;
     [ObservableProperty] private IReadOnlyList<FactRow> _selectedPlate = [];
     [ObservableProperty] private string _selectedPlateTitle = "";
+    [ObservableProperty] private string _selectedPlateZone = "";
+    [ObservableProperty] private string _selectedPlateThickness = "";
+    [ObservableProperty] private string _selectedPlateClass = "";
+    [ObservableProperty] private Brush? _selectedPlateSwatch;
     public ObservableCollection<ZoneToggle> Zones { get; } = [];
     public bool ShowTwoViews => ArmourView == "Profile + plan";
     public string SingleView => ArmourView == "Profile + plan" ? "Side" : ArmourView;
@@ -853,6 +847,7 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
     {
         foreach (var z in Zones) z.PropertyChanged -= OnZoneToggled;
         Zones.Clear();
+        ZonePages.Set([], firstPage: true);
         if (ArmourMesh is null || PlateMap is null) return;
         var keys = ArmourMesh.Triangles.Select(t => t.Key).ToHashSet();
         var byZone = keys.Select(k => PlateMap.TryGetValue(k, out var p) ? p : new Views.PlateInfo(k, "", Views.ArmourCanvas.NoThickness, 0, default))
@@ -860,12 +855,13 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         foreach (var g in byZone)
         {
             var mm = g.Where(p => p.Thickness > 0).Select(p => p.Thickness).ToList();
-            var range = mm.Count == 0 ? $"{g.Count()} plates · 0 mm"
-                : mm.Min() == mm.Max() ? $"{mm.Max():0} mm" : $"{mm.Min():0}–{mm.Max():0} mm";
+            // In mm, as the head of the list says
+            var range = mm.Count == 0 ? "0" : mm.Min() == mm.Max() ? $"{mm.Max():0}" : $"{mm.Min():0}–{mm.Max():0}";
             var z = new ZoneToggle(g.Key == Views.ArmourCanvas.NoThickness ? "Section boundaries" : g.Key, g.Key, range, !HiddenZones.Contains(g.Key));
             z.PropertyChanged += OnZoneToggled;
             Zones.Add(z);
         }
+        ZonePages.Set(Zones.ToList(), firstPage: true);
     }
 
     private void OnZoneToggled(object? sender, PropertyChangedEventArgs e)
@@ -901,20 +897,31 @@ public sealed partial class ShipIntelligenceViewModel : ObservableObject
         var ys = tris.SelectMany(t => new[] { t.A.Y, t.B.Y, t.C.Y }).ToList();
         var bow = ArmourMesh.Max.X;
         static string M(double v) => v.ToString("0.#", CultureInfo.CurrentCulture);
-        static string Height(double y) => Math.Abs(y) < 0.05 ? "the waterline" : y < 0 ? $"{M(-y)} m below the waterline" : $"{M(y)} m above the waterline";
+        // Below the waterline counts negative
+        static string Height(double y) => Math.Abs(y) < 0.05 ? "0" : y < 0 ? $"−{M(-y)}" : M(y);
         var mm = info?.Thickness ?? 0;
         SelectedPlateTitle = info?.Title is { Length: > 0 } t ? t : material.Replace('_', ' ');
-        SelectedPlate =
-        [
-            new("Thickness", mm > 0 ? $"{mm:0} mm" : "0 mm · no thickness in the game data"),
-            new("Class", ThicknessClass(mm)),
-            new("Zone", info is { Thickness: > 0 } ? info.Zone : ShipExtractor.Zone(material)),
+        SelectedPlateZone = info is { Thickness: > 0 } ? info.Zone : ShipExtractor.Zone(material);
+        SelectedPlateThickness = $"{mm:0} mm";
+        SelectedPlateClass = mm > 0 ? ThicknessClass(mm) : "No thickness in the game data";
+        SelectedPlateSwatch = ArmourBrush(mm);
+        var rows = new List<FactRow>
+        {
             new("Layer", (key >> 16).ToString(CultureInfo.CurrentCulture)),
             new("Location", $"{M(bow - xs.Max())}–{M(bow - xs.Min())} m from the bow"),
-            new("Height", $"from {Height(ys.Min())} to {Height(ys.Max())}"),
+            new("Above the waterline", $"{Height(ys.Min())} to {Height(ys.Max())} m"),
             new("Triangles", tris.Count.ToString("N0", CultureInfo.CurrentCulture)),
             new("Game ID", $"{material} · key {key}"),
-        ];
+        };
+        if (mm > 0)
+        {
+            // The two rules of the game a thickness is read by: AP ignores the angle of a plate thinner than its
+            // calibre ÷ 14.3, and HE damages a plate its penetration reaches.
+            rows.Add(new("GAME MECHANICS", "", FactSectionTag));
+            rows.Add(new("Overmatched by AP", $"over {(mm * Ballistics.OvermatchRatio).ToString("N0", CultureInfo.CurrentCulture)} mm"));
+            rows.Add(new("HE needs", $"{mm:0} mm penetration"));
+        }
+        SelectedPlate = rows;
     }
 
     private static string ThicknessClass(double mm) => mm switch

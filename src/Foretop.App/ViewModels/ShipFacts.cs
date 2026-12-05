@@ -38,16 +38,6 @@ public static class ShipFacts
 
     public static string Turrets(MainBattery m) => string.Join(" + ", m.Turrets.Select(t => $"{t.Count} × {t.Barrels}"));
 
-    public static IReadOnlyList<FactRow> KeyFigures(ShipConfig c) =>
-    [
-        new("Hit points", N0(c.HitPoints)),
-        new("Main battery", MainSummary(c)),
-        new("Firing range", Km(c.Main?.Range)),
-        new("Maximum speed", Kn(c.MaxSpeed)),
-        new("Surface detectability", Km(c.DetectSea)),
-        new("Armour", ArmourRange(c)),
-    ];
-
     public static FactSection General(ShipConfig c) => new("General characteristics",
     [
         new("Hit points", N0(c.HitPoints)),
@@ -62,22 +52,6 @@ public static class ShipFacts
         new("Torpedo range", c.Torpedoes is { } tp ? Km(tp.Range) : "No torpedoes"),
         new("AA range", c.AntiAir is { } aa ? Km(aa.MaxRange) : "No AA guns"),
     ]);
-
-    public static FactSection? MainArmament(ShipConfig c)
-    {
-        if (c.Main is not { } m) return null;
-        return new FactSection("Main armament",
-        [
-            new("Turrets", Turrets(m)),
-            new("Guns", m.Guns.ToString(C)),
-            new("Calibre", Mm(m.Calibre)),
-            new("Reload time", Sec(m.Reload)),
-            new("180° turn time", Sec(m.Turn180)),
-            new("Maximum range", Km(m.Range)),
-            new("Dispersion at maximum range", m.Dispersion is double d ? d.ToString("0", C) + " m" : Missing),
-            new("Sigma", N(m.Sigma, "0.0#")),
-        ], $"{Turrets(m)} {m.GunName}");
-    }
 
     public static IReadOnlyList<ShellCard> Shells(ShipConfig c)
     {

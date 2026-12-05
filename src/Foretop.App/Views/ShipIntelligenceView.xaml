@@ -109,9 +109,16 @@
             </views:FitOrFallback>
 
             <!-- Armour viewer, Equipment & upgrades: the ship is chosen here -->
-            <DockPanel LastChildFill="True" Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Picker}">
-                <TextBlock DockPanel.Dock="Left" Text="{Binding SectionTitle}" Style="{StaticResource H1}" VerticalAlignment="Center" />
-                <Button DockPanel.Dock="Right" Content="Open ship profile" Command="{Binding ShowProfileSectionCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+            <!-- The box takes up to 230 and gives way before the title does; the note has what is left -->
+            <Grid Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Picker}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="10" />
+                    <ColumnDefinition Width="200*" MaxWidth="230" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding SectionTitle}" Style="{StaticResource H1}" VerticalAlignment="Center" />
+                <Button Grid.Column="3" Content="Open ship profile" Command="{Binding ShowProfileSectionCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding HasCurrent, Converter={StaticResource BoolVis}}" />
                 <Popup IsOpen="{Binding HasPickSuggestions, Mode=OneWay}" PlacementTarget="{Binding ElementName=PickBox}" Placement="Bottom" StaysOpen="True"
                        AllowsTransparency="True">
@@ -134,15 +141,15 @@
                         </ItemsControl>
                     </Border>
                 </Popup>
-                <TextBox x:Name="PickBox" DockPanel.Dock="Right" Style="{StaticResource FilterBox}" Tag="{Binding PickHint}" Width="230" VerticalAlignment="Center"
+                <TextBox x:Name="PickBox" Grid.Column="2" Style="{StaticResource FilterBox}" Tag="{Binding PickHint}" VerticalAlignment="Center"
                          Text="{Binding PickText, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnPickKey" LostKeyboardFocus="OnPickLostFocus"
                          AutomationProperties.Name="Ship on this page"
                          ToolTip="The ship on this page. Type a name (two letters at least) to show another one; Enter takes the first match." />
-                <Canvas x:Name="PickNoteHost" Height="18" Margin="14,3,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                <Canvas x:Name="PickNoteHost" Grid.Column="1" Height="18" Margin="14,3,12,0" VerticalAlignment="Center" ClipToBounds="True">
                     <TextBlock Text="{Binding HeadNote}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" ToolTip="{Binding HeadNote}"
                                Width="{Binding ActualWidth, ElementName=PickNoteHost}" />
                 </Canvas>
-            </DockPanel>
+            </Grid>
 
             <!-- Ship comparison -->
             <DockPanel LastChildFill="True" Visibility="{Binding Head, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Comparison}">

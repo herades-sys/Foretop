@@ -39,6 +39,17 @@ public sealed class FitRow : Panel
     public static double GetWeight(DependencyObject d) => (double)d.GetValue(WeightProperty);
     public static void SetWeight(DependencyObject d, double value) => d.SetValue(WeightProperty, value);
 
+    private static readonly DependencyPropertyKey AllShownKey =
+        DependencyProperty.RegisterReadOnly(nameof(AllShown), typeof(bool), typeof(FitRow), new PropertyMetadata(true));
+
+    public static readonly DependencyProperty AllShownProperty = AllShownKey.DependencyProperty;
+
+    /// <summary>
+    /// No block has stepped out. A choice of which part to keep on screen binds its visibility to this, so it is
+    /// offered only in a window too narrow for all the parts.
+    /// </summary>
+    public bool AllShown => (bool)GetValue(AllShownProperty);
+
     private readonly List<UIElement> _shown = [];
 
     /// <summary>How many blocks are on screen.</summary>
@@ -59,6 +70,9 @@ public sealed class FitRow : Panel
                 _shown.Remove(leaving);
             }
         }
+
+        var all = _shown.Count == InternalChildren.Count;
+        if (AllShown != all) SetValue(AllShownKey, all);
 
         var weights = _shown.Sum(GetWeight);
         double width = 0, height = 0;

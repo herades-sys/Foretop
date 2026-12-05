@@ -161,6 +161,12 @@ public sealed partial class ShellViewModel : ObservableObject
         Dashboard.PageRequested += p => SelectedPage = p;
         Live.PageRequested += p => SelectedPage = p;
         Ships.SettingsRequested += () => SelectedPage = Page.Settings;
+        // "Open your battles in this ship": the Battle History with the ship's name in its find box
+        Ships.BattlesRequested += ship =>
+        {
+            History.FindText = ship;
+            SelectedPage = Page.History;
+        };
         Profiles.ShipOpener = name =>
         {
             if (!Ships.TryOpenShip(name)) return false;

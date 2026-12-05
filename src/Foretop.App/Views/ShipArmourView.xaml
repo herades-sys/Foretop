@@ -1,190 +1,301 @@
 <UserControl x:Class="Foretop.App.Views.ShipArmourView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="clr-namespace:Foretop.App.Views">
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             xmlns:vm="clr-namespace:Foretop.App.ViewModels">
+    <!-- The armour model of one ship: a page of its own (the ship is chosen in the head) and the Armour tab of an open
+         ship. Layers at the left, the model in the middle, the selected plate or the table of all plates at the right.
+         In a window too narrow for the three, the part that is chosen stays; the lists turn pages. -->
     <UserControl.Resources>
         <Style x:Key="Swatch" TargetType="Border">
-            <Setter Property="Width" Value="14" />
+            <Setter Property="Width" Value="10" />
             <Setter Property="Height" Value="10" />
             <Setter Property="CornerRadius" Value="2" />
-            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="LegendText" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </UserControl.Resources>
-    <Grid Margin="22,14,22,12">
-        <Border Style="{StaticResource Card}" MaxWidth="560" HorizontalAlignment="Left" VerticalAlignment="Top"
-                Visibility="{Binding Current, Converter={StaticResource InvNullVis}}">
-            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap"
-                       Text="Open a ship in the Ship Database to see its armour. The armour model and plate thicknesses are read from the game client." />
+    <Grid>
+        <Border Style="{StaticResource Card}" Visibility="{Binding Current, Converter={StaticResource InvNullVis}}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                <TextBlock Text="No ship chosen" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource Dim}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Text="Type a ship's name in the box above, or open one from the ship database, to see its armour. The armour model and the plate thicknesses are read from the game client." />
+            </StackPanel>
         </Border>
 
-        <DockPanel Visibility="{Binding Current, Converter={StaticResource NullVis}}">
-            <!-- Header -->
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                <Button DockPanel.Dock="Right" Content="Open ship profile" Command="{Binding ShowProfileSectionCommand}" VerticalAlignment="Center" />
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Dim}" FontSize="12" Text="{Binding ShipTags}" />
-                    <TextBlock Style="{StaticResource H1}" Text="{Binding Current.DisplayName}" />
-                    <TextBlock Style="{StaticResource Dim}" Text="{Binding ArmourTitle}" Margin="0,2,0,0" />
+        <Grid Visibility="{Binding Current, Converter={StaticResource NullVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <!-- Offered only where the window is too narrow for the three parts -->
+            <Border Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                    Visibility="{Binding AllShown, ElementName=Parts, Converter={StaticResource InvBoolVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton GroupName="armourPart" Style="{StaticResource Segment}" Content="Model" ToolTip="The armour model"
+                                 IsChecked="{Binding ArmourPart, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Model}" />
+                    <RadioButton GroupName="armourPart" Style="{StaticResource Segment}" Content="Layers" ToolTip="Which layers of the armour the model shows"
+                                 IsChecked="{Binding ArmourPart, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Layers}" />
+                    <RadioButton GroupName="armourPart" Style="{StaticResource Segment}" Content="Plate &amp; table" ToolTip="The plate that is selected, and the table of all plates"
+                                 IsChecked="{Binding ArmourPart, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Plate}" />
                 </StackPanel>
-            </DockPanel>
+            </Border>
 
-            <!-- Toolbar -->
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Thickness" Style="{StaticResource Dim}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
-                    <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour1}" />
-                    <TextBlock Text="under 20" Style="{StaticResource Dim}" FontSize="12" Margin="0,0,10,0" />
-                    <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour2}" />
-                    <TextBlock Text="20–49" Style="{StaticResource Dim}" FontSize="12" Margin="0,0,10,0" />
-                    <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour3}" />
-                    <TextBlock Text="50–149" Style="{StaticResource Dim}" FontSize="12" Margin="0,0,10,0" />
-                    <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour4}" />
-                    <TextBlock Text="150–299" Style="{StaticResource Dim}" FontSize="12" Margin="0,0,10,0" />
-                    <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour5}" />
-                    <TextBlock Text="300 mm and more" Style="{StaticResource Dim}" FontSize="12" />
-                </StackPanel>
-                <Border Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left">
-                    <ItemsControl ItemsSource="{Binding ArmourViews}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton Style="{StaticResource Segment}" GroupName="armourView" Content="{Binding}"
-                                             Command="{Binding DataContext.SetArmourViewCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                             CommandParameter="{Binding}">
-                                    <RadioButton.IsChecked>
-                                        <MultiBinding Converter="{x:Static views:AllEqual.Instance}" Mode="OneWay">
-                                            <Binding />
-                                            <Binding Path="DataContext.ArmourView" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
-                                        </MultiBinding>
-                                    </RadioButton.IsChecked>
-                                </RadioButton>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Border>
-            </DockPanel>
-
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="210" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="320" />
-                </Grid.ColumnDefinitions>
-
+            <views:FitRow x:Name="Parts" Grid.Row="1" Margin="0,0,-10,0" MinItemWidth="190">
                 <!-- Layers -->
-                <Border Style="{StaticResource Card}" VerticalAlignment="Top">
-                    <StackPanel>
-                        <TextBlock Text="LAYERS · MM" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
-                        <ItemsControl ItemsSource="{Binding Zones}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsVisible}" Margin="0,3" AutomationProperties.Name="{Binding Label, TargetNullValue=''}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Label}" />
-                                            <TextBlock Text="{Binding Range}" Style="{StaticResource Dim}" FontSize="11" />
-                                        </StackPanel>
-                                    </CheckBox>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <Button Content="Show all" Command="{Binding ShowAllZonesCommand}" Margin="0,0,6,0" />
-                            <Button Content="Citadel only" Command="{Binding CitadelOnlyCommand}" />
-                        </StackPanel>
-                        <TextBlock Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"
-                                   Text="Hull armour only. Turret armour is listed on the ship profile." />
-                    </StackPanel>
-                </Border>
-
-                <!-- Model -->
-                <Border Grid.Column="2" Style="{StaticResource Card}" Padding="4">
-                    <Grid>
-                        <TextBlock Text="Reading the armour model…" Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{Binding ArmourMeshLoading, Converter={StaticResource BoolVis}}" />
-                        <TextBlock Text="{Binding ArmourMeshMessage}" Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
-                        <Grid Visibility="{Binding ShowTwoViews, Converter={StaticResource BoolVis}}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="PROFILE · STARBOARD SIDE" Style="{StaticResource SectionLabel}" Margin="10,6,0,0" />
-                            <views:ArmourCanvas Grid.Row="1" View="Side" Mesh="{Binding ArmourMesh}" Plates="{Binding PlateMap}"
-                                                HiddenZones="{Binding HiddenZones}" SelectedKey="{Binding SelectedPlateKey}" />
-                            <TextBlock Grid.Row="2" Text="PLAN · FROM ABOVE" Style="{StaticResource SectionLabel}" Margin="10,6,0,0" />
-                            <views:ArmourCanvas Grid.Row="3" View="Top" Mesh="{Binding ArmourMesh}" Plates="{Binding PlateMap}"
-                                                HiddenZones="{Binding HiddenZones}" SelectedKey="{Binding SelectedPlateKey}" />
+                <Border Padding="14,8,14,10" Margin="0,0,10,0" views:FitRow.Weight="1.15">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Setter Property="views:FitRow.StepOut" Value="3" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ArmourPart}" Value="{x:Static vm:ArmourPart.Layers}">
+                                    <Setter Property="views:FitRow.StepOut" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="26">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding ZonePages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False"
+                                            Visibility="{Binding ZonePages.HasPages, Converter={StaticResource BoolVis}}" />
+                            <TextBlock Text="LAYERS · MM" Style="{StaticResource SectionLabel}" VerticalAlignment="Center"
+                                       ToolTip="The armour of the hull by zone, with its thinnest and thickest plate. The armour of the gun turrets is listed on the Armament tab of the ship." />
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="False">
+                            <Button DockPanel.Dock="Left" Content="Show all" Command="{Binding ShowAllZonesCommand}" Padding="7,2" Margin="0,0,6,0" />
+                            <Button DockPanel.Dock="Left" Content="Citadel only" Command="{Binding CitadelOnlyCommand}" Padding="7,2" ToolTip="Only the citadel, the turrets and the steering gear" />
+                        </DockPanel>
+                        <Grid>
+                            <ItemsControl ItemsSource="{Binding ZonePages.Rows}" Focusable="False"
+                                          views:LineFit.Height="28" views:LineFit.Capacity="{Binding ZonePages.PageSize, Mode=OneWayToSource}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Height="28" Background="Transparent" ToolTip="{Binding Label}">
+                                            <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Opacity="0.55" />
+                                            <DockPanel VerticalAlignment="Center">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Range}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                                           Margin="6,0,0,0" Typography.NumeralAlignment="Tabular" />
+                                                <CheckBox IsChecked="{Binding IsVisible}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label, TargetNullValue=''}">
+                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                </CheckBox>
+                                            </DockPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="The layers are listed once the model is read." Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,6,0,0"
+                                       Visibility="{Binding ZonePages.HasRows, Converter={StaticResource InvBoolVis}}" />
                         </Grid>
-                        <views:ArmourCanvas View="{Binding SingleView}" Mesh="{Binding ArmourMesh}" Plates="{Binding PlateMap}"
-                                            HiddenZones="{Binding HiddenZones}" SelectedKey="{Binding SelectedPlateKey}"
-                                            Visibility="{Binding ShowTwoViews, Converter={StaticResource InvBoolVis}}" />
-                    </Grid>
+                    </DockPanel>
                 </Border>
 
-                <!-- Plate card and table -->
-                <DockPanel Grid.Column="4">
-                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="ARMOUR SECTION" Style="{StaticResource SectionLabel}" />
-                            <TextBlock Text="Click a plate in the model to see it here." Style="{StaticResource Dim}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                       Visibility="{Binding SelectedPlateKey, Converter={StaticResource InvNullVis}}" />
-                            <StackPanel Visibility="{Binding SelectedPlateKey, Converter={StaticResource NullVis}}">
-                                <TextBlock Text="{Binding SelectedPlateTitle}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,6" TextWrapping="Wrap" />
-                                <ItemsControl ItemsSource="{Binding SelectedPlate}">
+                <!-- The model -->
+                <Border Padding="4,4,4,0" Margin="0,0,10,0" views:FitRow.Weight="2.6">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Setter Property="views:FitRow.StepOut" Value="1" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ArmourPart}" Value="{x:Static vm:ArmourPart.Model}">
+                                    <Setter Property="views:FitRow.StepOut" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" Margin="6,4,0,2">
+                            <ItemsControl ItemsSource="{Binding ArmourViews}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="armourView" Content="{Binding}"
+                                                     Command="{Binding DataContext.SetArmourViewCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                     CommandParameter="{Binding}">
+                                            <RadioButton.IsChecked>
+                                                <MultiBinding Converter="{x:Static views:AllEqual.Instance}" Mode="OneWay">
+                                                    <Binding />
+                                                    <Binding Path="DataContext.ArmourView" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                </MultiBinding>
+                                            </RadioButton.IsChecked>
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                        <!-- What is selected, and what the colours mean -->
+                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Height="30" Padding="10,0,6,0">
+                            <DockPanel LastChildFill="True">
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding ArmourStatus}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="260" Margin="0,0,12,0" ToolTip="{Binding ArmourStatus}" />
+                                <views:FitOrFallback VerticalAlignment="Center" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour1}" /><TextBlock Text="under 20" Style="{StaticResource LegendText}" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour2}" /><TextBlock Text="20–49" Style="{StaticResource LegendText}" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour3}" /><TextBlock Text="50–149" Style="{StaticResource LegendText}" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour4}" /><TextBlock Text="150–299" Style="{StaticResource LegendText}" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour5}" /><TextBlock Text="300 mm and more" Style="{StaticResource LegendText}" Margin="0" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" ToolTip="Thickness in mm: under 20, 20–49, 50–149, 150–299, 300 and more">
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour1}" /><TextBlock Text="&lt;20" Style="{StaticResource LegendText}" Margin="0,0,7,0" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour2}" /><TextBlock Text="20" Style="{StaticResource LegendText}" Margin="0,0,7,0" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour3}" /><TextBlock Text="50" Style="{StaticResource LegendText}" Margin="0,0,7,0" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour4}" /><TextBlock Text="150" Style="{StaticResource LegendText}" Margin="0,0,7,0" />
+                                        <Border Style="{StaticResource Swatch}" Background="{DynamicResource Armour5}" /><TextBlock Text="300+" Style="{StaticResource LegendText}" Margin="0" />
+                                    </StackPanel>
+                                </views:FitOrFallback>
+                            </DockPanel>
+                        </Border>
+                        <Grid>
+                            <TextBlock Text="Reading the armour model…" Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding ArmourMeshLoading, Converter={StaticResource BoolVis}}" />
+                            <TextBlock Text="{Binding ArmourMeshMessage}" Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" Margin="16,0" />
+                            <!-- Both views where the card is high enough for the two; else the profile alone (the plan is the Top view) -->
+                            <Grid Visibility="{Binding ShowTwoViews, Converter={StaticResource BoolVis}}">
+                                <views:FitDeck>
+                                    <DockPanel views:FitDeck.Fill="True" MinHeight="120" LastChildFill="True">
+                                        <TextBlock DockPanel.Dock="Top" Text="PROFILE · STARBOARD SIDE" Style="{StaticResource SectionLabel}" Margin="10,4,0,0" />
+                                        <views:ArmourCanvas View="Side" Mesh="{Binding ArmourMesh}" Plates="{Binding PlateMap}"
+                                                            HiddenZones="{Binding HiddenZones}" SelectedKey="{Binding SelectedPlateKey}" />
+                                    </DockPanel>
+                                    <DockPanel views:FitDeck.Fill="True" MinHeight="120" LastChildFill="True">
+                                        <TextBlock DockPanel.Dock="Top" Text="PLAN · FROM ABOVE" Style="{StaticResource SectionLabel}" Margin="10,2,0,0" />
+                                        <views:ArmourCanvas View="Top" Mesh="{Binding ArmourMesh}" Plates="{Binding PlateMap}"
+                                                            HiddenZones="{Binding HiddenZones}" SelectedKey="{Binding SelectedPlateKey}" />
+                                    </DockPanel>
+                                </views:FitDeck>
+                            </Grid>
+                            <views:ArmourCanvas View="{Binding SingleView}" Mesh="{Binding ArmourMesh}" Plates="{Binding PlateMap}"
+                                                HiddenZones="{Binding HiddenZones}" SelectedKey="{Binding SelectedPlateKey}"
+                                                Visibility="{Binding ShowTwoViews, Converter={StaticResource InvBoolVis}}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+
+                <!-- The plate that is selected, or the table of all plates -->
+                <Border Padding="14,8,14,10" Margin="0,0,10,0" views:FitRow.Weight="1.4">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Setter Property="views:FitRow.StepOut" Value="2" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ArmourPart}" Value="{x:Static vm:ArmourPart.Plate}">
+                                    <Setter Property="views:FitRow.StepOut" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="30" Margin="0,0,0,4">
+                            <Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <ContentControl Content="{Binding ElementName=PlateDeck}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False">
+                                    <ContentControl.Style>
+                                        <Style TargetType="ContentControl">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding ShowArmourTable}" Value="False" />
+                                                        <Condition Binding="{Binding HasPages, ElementName=PlateDeck}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ContentControl.Style>
+                                </ContentControl>
+                                <ContentControl Content="{Binding ArmourPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False">
+                                    <ContentControl.Style>
+                                        <Style TargetType="ContentControl">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding ShowArmourTable}" Value="True" />
+                                                        <Condition Binding="{Binding ArmourPages.HasPages}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ContentControl.Style>
+                                </ContentControl>
+                            </Grid>
+                            <Border Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton GroupName="armourSide" Style="{StaticResource Segment}" Content="Plate" ToolTip="The plate that is selected in the model"
+                                                 IsChecked="{Binding ShowArmourTable, Converter={x:Static views:InvertBool.Instance}}" />
+                                    <RadioButton GroupName="armourSide" Style="{StaticResource Segment}" Content="Armour table" ToolTip="All plates of the hull by zone, the thickest first"
+                                                 IsChecked="{Binding ShowArmourTable}" />
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
+
+                        <Grid>
+                            <!-- The plate -->
+                            <Grid Visibility="{Binding ShowArmourTable, Converter={StaticResource InvBoolVis}}">
+                                <TextBlock Text="Click a plate in the model to see it here: its thickness, where it sits, and what it takes to get through it."
+                                           Style="{StaticResource Dim}" TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,6,0,0"
+                                           Visibility="{Binding HasPlate, Converter={StaticResource InvBoolVis}}" />
+                                <!-- What it is, where it sits, what gets through it: one under the other, or a page each where the card is low -->
+                                <Grid Visibility="{Binding HasPlate, Converter={StaticResource BoolVis}}">
+                                    <views:FitDeck x:Name="PlateDeck">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedPlateZone}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock Text="{Binding SelectedPlateTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,1,0,6" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding SelectedPlateTitle}" />
+                                            <Border Background="{DynamicResource Input}" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,7" Margin="0,0,0,4">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Left" Width="8" CornerRadius="2" Background="{Binding SelectedPlateSwatch}" Margin="0,2,10,2" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding SelectedPlateThickness}" FontSize="19" FontWeight="SemiBold" FontFamily="{DynamicResource HeadingFont}"
+                                                                   Typography.NumeralAlignment="Tabular" />
+                                                        <TextBlock Text="{Binding SelectedPlateClass}" Style="{StaticResource Dim}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                        <ItemsControl ItemsSource="{Binding PlateFacts}" ItemTemplate="{StaticResource FactLine}" Focusable="False" />
+                                        <ItemsControl ItemsSource="{Binding PlateMechanics}" ItemTemplate="{StaticResource FactLine}" Focusable="False" />
+                                    </views:FitDeck>
+                                </Grid>
+                            </Grid>
+
+                            <!-- The table -->
+                            <Grid Visibility="{Binding ShowArmourTable, Converter={StaticResource BoolVis}}">
+                                <ItemsControl ItemsSource="{Binding ArmourPages.Rows}" Focusable="False"
+                                              views:LineFit.Height="24" views:LineFit.Capacity="{Binding ArmourPages.PageSize, Mode=OneWayToSource}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,3">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="80" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Label}" Style="{StaticResource Dim}" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                            <Grid Height="24" Background="Transparent">
+                                                <Grid.ToolTip>
+                                                    <TextBlock><Run Text="{Binding Plate, Mode=OneWay}" /> · <Run Text="{Binding Zone, Mode=OneWay}" /><LineBreak /><Run Text="{Binding Layers, Mode=OneWay}" /></TextBlock>
+                                                </Grid.ToolTip>
+                                                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Opacity="0.55" />
+                                                <DockPanel VerticalAlignment="Center">
+                                                    <Border DockPanel.Dock="Left" Style="{StaticResource Swatch}" Background="{Binding Swatch}" Margin="0,0,8,0" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Thickness}" FontWeight="SemiBold" Margin="8,0,0,0" Typography.NumeralAlignment="Tabular" />
+                                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                                        <Run Text="{Binding Plate, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Zone, Mode=OneWay}" Foreground="{DynamicResource TextDim}" FontSize="11" />
+                                                    </TextBlock>
+                                                </DockPanel>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}" Padding="0">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="ARMOUR TABLE" Style="{StaticResource SectionLabel}" Margin="12,12,12,4" />
-                            <DataGrid ItemsSource="{Binding ArmourRows}" RowHeight="26" HeadersVisibility="None" AutomationProperties.Name="Armour table">
-                                <DataGrid.Columns>
-                                    <DataGridTemplateColumn Width="26">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Style="{StaticResource Swatch}" Background="{Binding Swatch}" HorizontalAlignment="Center" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="*">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <TextBlock TextTrimming="CharacterEllipsis">
-                                                    <Run Text="{Binding Plate, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Zone, Mode=OneWay}" Foreground="{DynamicResource TextDim}" FontSize="11" />
-                                                </TextBlock>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="Auto">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate><TextBlock Text="{Binding Thickness}" FontWeight="SemiBold" Margin="0,0,8,0" /></DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                    </Border>
-                </DockPanel>
-            </Grid>
-        </DockPanel>
+                                <TextBlock Text="{Binding ArmourTitle}" Style="{StaticResource Dim}" TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,6,0,0"
+                                           Visibility="{Binding ArmourPages.HasRows, Converter={StaticResource InvBoolVis}}" />
+                            </Grid>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </views:FitRow>
+        </Grid>
     </Grid>
 </UserControl>
