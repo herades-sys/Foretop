@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: with some fonts the last line of a tile was cut off.** A font chosen in Settings whose lines are taller
+  than those of the default font (Yu Gothic, Lucida Sans Unicode, Segoe Print and others) pushed the bottom line out
+  of the figures in Analytics and of other boxes with a set height. Such a font now keeps its letters and gets the
+  line height of the default font, so every page has the room it was drawn for.
+
 ## 1.14.0 (pre-release) — 2026-12-05
 
 - **Win rate, Personal Rating and damage are coloured in six steps** on every page and in every theme: red (weak),

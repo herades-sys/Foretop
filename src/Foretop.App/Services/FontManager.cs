@@ -42,14 +42,32 @@ public static class FontManager
         var res = Application.Current.Resources;
         if (string.IsNullOrWhiteSpace(family))
         {
-            res["UiFont"] = res["ThemeFontUi"] as FontFamily ?? new FontFamily(DefaultFamily);
-            res["HeadingFont"] = res["ThemeFontHeading"] as FontFamily ?? res["UiFont"];
+            res["UiFont"] = FitLines(res["ThemeFontUi"] as FontFamily ?? new FontFamily(DefaultFamily));
+            res["HeadingFont"] = res["ThemeFontHeading"] is FontFamily heading ? FitLines(heading) : res["UiFont"];
         }
         else
         {
-            res["UiFont"] = new FontFamily(family);
+            res["UiFont"] = FitLines(new FontFamily(family));
             res["HeadingFont"] = res["UiFont"];
         }
+    }
+
+    /// <summary>The line height and the baseline of the default font, in ems: what the tiles, rows and cards are made for.</summary>
+    internal const double DefaultLineSpacing = 1.33, DefaultBaseline = 1.079;
+
+    /// <summary>
+    /// A font with taller lines than the default font (Yu Gothic, Lucida Sans Unicode and many others; any installed
+    /// font can be chosen) gets the default font's line height: the same letters, without the extra space above and
+    /// below them. The pages give two or three lines of text a set height, so with taller lines the last line of a
+    /// tile was pushed out of it and cut. A font with lower lines is left as it is.
+    /// </summary>
+    internal static FontFamily FitLines(FontFamily family)
+    {
+        if (family.LineSpacing <= DefaultLineSpacing + 0.005 || string.IsNullOrEmpty(family.Source)) return family;
+        // A composite font: the letters of the chosen font (the default font for those it lacks), with lines of its own.
+        var fitted = new FontFamily { LineSpacing = DefaultLineSpacing, Baseline = DefaultBaseline };
+        fitted.FamilyMaps.Add(new FontFamilyMap { Target = family.Source + ", " + DefaultFamily });
+        return fitted;
     }
 
     public static double ClampScale(double scale) => scale is >= 0.8 and <= 2.0 ? scale : 1.0;
