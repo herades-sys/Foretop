@@ -17,9 +17,9 @@ game data). It does not touch the game process, memory or network traffic.
 
 ## Screenshots
 
-**Live Battle**: both teams with each player's statistics as the battle loads, here counting only Tier VI+ battles.
+**Live Battle**: both teams with each player's statistics as the battle loads.
 
-![Live Battle with the Tier VI+ statistics filter](docs/screenshots/live-battle.png)
+![Live Battle](docs/screenshots/live-battle.png)
 
 **Analytics → My performance**: your own results over any period, with where each value comes from.
 
@@ -46,8 +46,8 @@ shows sample battles; everything else is real game and API data.</sub>
 
 | File | Size | |
 |---|---|---|
-| [Foretop-1.13.1-x64.msi](https://github.com/herades-sys/Foretop/releases/download/v1.13.1/Foretop-1.13.1-x64.msi) | 57 MB | Installer, for your Windows account only (no administrator prompt), adds a Start menu entry |
-| [Foretop-1.13.1-portable-x64.zip](https://github.com/herades-sys/Foretop/releases/download/v1.13.1/Foretop-1.13.1-portable-x64.zip) | 70 MB | Portable: unzip anywhere and run `Foretop.exe` |
+| [Foretop-1.14.1-x64.msi](https://github.com/herades-sys/Foretop/releases/download/v1.14.1/Foretop-1.14.1-x64.msi) | 58 MB | Installer, for your Windows account only (no administrator prompt), adds a Start menu entry |
+| [Foretop-1.14.1-portable-x64.zip](https://github.com/herades-sys/Foretop/releases/download/v1.14.1/Foretop-1.14.1-portable-x64.zip) | 71 MB | Portable: unzip anywhere and run `Foretop.exe` |
 
 Both are self-contained: no .NET install needed. Installing a newer MSI replaces the
 old version and keeps your settings and history. From 1.4.0 on, Foretop finds new releases itself and
@@ -58,8 +58,8 @@ PC": click *More info* → *Run anyway*. To check a download, compare its SHA-25
 (`Get-FileHash <file>` in PowerShell) with the release:
 
 ```
-Foretop-1.13.1-x64.msi            C72A063B1E3CD68150660712BD05CF1F6AADBE89E329B3B261EE27B4484EE916
-Foretop-1.13.1-portable-x64.zip   F4BCCB341E8084926295A3DA8C9DFA22EC8B24FEC27E2AEBBBEA03B462E47312
+Foretop-1.14.1-x64.msi            12E8175E52C43B6E6AF8A9A6155EB256FC783B209ADA470065EDAB8FB25F420F
+Foretop-1.14.1-portable-x64.zip   DAC4ED2843E67507B2023B79B9B697F0B46D5FA5F470850F34DCB616A246CD13
 ```
 
 ## Install

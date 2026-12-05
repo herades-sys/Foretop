@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.14.1 (pre-release) — 2026-12-05
+## 1.14.1 — 2026-12-05
+
+The first full release of the redesign (1.14.0 was a pre-release). Everything listed under 1.14.0 is part of it.
 
 - **Fixed: with some fonts the last line of a tile was cut off.** A font chosen in Settings whose lines are taller
   than those of the default font (Yu Gothic, Lucida Sans Unicode, Segoe Print and others) pushed the bottom line out
