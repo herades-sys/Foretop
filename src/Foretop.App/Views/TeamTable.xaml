@@ -99,6 +99,26 @@
         <Storyboard x:Key="Pulse" RepeatBehavior="Forever" AutoReverse="True">
             <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.25" Duration="0:0:0.7" />
         </Storyboard>
+        <!-- "Retry" beside a name whose lookup failed: a word to click, no box around it (the cell is 16 px high) -->
+        <Style x:Key="CellLink" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource AccentLight}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <TextBlock x:Name="t" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}"
+                                   Background="Transparent" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="t" Property="TextDecorations" Value="Underline" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <ContextMenu x:Key="RowMenu" x:Shared="False">
             <MenuItem Header="Open profile" Click="OnOpenProfile" FontWeight="SemiBold" />
             <MenuItem Header="Open official profile" Click="OnOpenOfficial" />
@@ -106,6 +126,8 @@
             <MenuItem Header="Open on WoWS Karma" Click="OnOpenKarma" />
             <MenuItem Header="Open clan" Click="OnOpenClan" />
             <Separator />
+            <MenuItem Header="Load statistics again" Click="OnRetry" IsEnabled="{Binding CanRetry}"
+                      ToolTip="For a player whose statistics could not be loaded (&quot;Failed&quot; beside the name)" ToolTipService.ShowOnDisabled="True" />
             <MenuItem Header="Copy player name" Click="OnCopyName" />
         </ContextMenu>
         <!-- Right-click on the column headers: which statistics to show (same list as Live Battle → Columns) -->
@@ -182,6 +204,10 @@
                     <DataTemplate>
                         <StackPanel VerticalAlignment="Center">
                             <DockPanel x:Name="nameLine" LastChildFill="True" HorizontalAlignment="Left" Height="16">
+                                <!-- "Failed · Retry": one player again, the other rows stay -->
+                                <Button x:Name="retry" DockPanel.Dock="Right" Content="Retry" Click="OnRetry" Style="{StaticResource CellLink}" Margin="5,0,0,0"
+                                        VerticalAlignment="Center" ToolTip="Load this player's statistics again"
+                                        Visibility="{Binding CanRetry, Converter={StaticResource BoolVis}}" />
                                 <TextBlock x:Name="state" DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Dim}" FontSize="11"
                                            FontStyle="Italic" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 <!-- "You", "Hidden" or "Few battles" -->
@@ -239,6 +265,8 @@
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Mirrored, RelativeSource={RelativeSource AncestorType=views:TeamTable}}" Value="True">
                                 <Setter TargetName="nameLine" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="retry" Property="DockPanel.Dock" Value="Left" />
+                                <Setter TargetName="retry" Property="Margin" Value="0,0,5,0" />
                                 <Setter TargetName="state" Property="DockPanel.Dock" Value="Left" />
                                 <Setter TargetName="state" Property="Margin" Value="0,0,6,0" />
                                 <Setter TargetName="badge" Property="DockPanel.Dock" Value="Left" />

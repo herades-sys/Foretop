@@ -131,10 +131,16 @@ public sealed class PlayerRowViewModel : ObservableObject
         LoadState.Hidden => "hidden", // short: it shares the cell with the name; the row tooltip says more
         LoadState.NotFound => "Not found",
         LoadState.Bot => "Bot",
-        LoadState.Error => "Error",
+        LoadState.Error => "Failed",
         LoadState.Ready when Summary.StaleData => "offline data",
         _ => "",
     };
+
+    /// <summary>The page can load this player again by itself (not for a recorded battle, which shows the statistics of its time).</summary>
+    public bool RetryAllowed { get; set; }
+
+    /// <summary>The lookup failed and can be tried again: "Retry" beside the name.</summary>
+    public bool CanRetry => RetryAllowed && Summary.State == LoadState.Error;
 
     // ---- the mark beside the name
     /// <summary>Fewer battles in the ship than this: its ship line says little yet.</summary>

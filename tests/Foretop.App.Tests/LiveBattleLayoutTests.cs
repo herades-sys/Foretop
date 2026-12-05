@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Foretop.App.ViewModels;
 using Foretop.App.Views;
 using Foretop.Core.Game;
+using Foretop.Core.Stats;
 
 namespace Foretop.App.Tests;
 
@@ -52,6 +53,23 @@ public class LiveBattleLayoutTests(AppFixture app)
             Assert.InRange(grid.RowHeight, 32, 46); // both lines of a row: in this ship, whole account
         }
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_failed_row_offers_Retry_beside_the_name_and_no_other_row_does() => app.OnUi(async () =>
+    {
+        var live = Live(perTeam: 3);
+        var failed = live.EnemyRows[1];
+        failed.Update(failed.Summary with { State = LoadState.Error, StatusText = "timeout" });
+        await Shown(live, Wide, view =>
+        {
+            var retry = Descendants(view).OfType<Button>().Where(b => b.Content as string == "Retry").ToList();
+            Assert.Equal(6, retry.Count); // one in every row's cell, shown in one
+            var shown = Assert.Single(retry, b => b.IsVisible);
+            Assert.Same(failed, shown.DataContext);
+            Assert.InRange(shown.ActualHeight, 1, 16); // inside the name line, which keeps its height
+            return Task.CompletedTask;
+        });
     });
 
     [Fact]

@@ -85,6 +85,48 @@ public class LiveBattleRosterTests(AppFixture app)
     }
 
     [Fact]
+    public void Only_a_failed_lookup_of_a_battle_that_loads_can_be_tried_again()
+    {
+        var failed = new PlayerSummary { Name = "F", ShipId = 1, Relation = 2, State = LoadState.Error, StatusText = "timeout" };
+
+        var row = new PlayerRowViewModel(failed, null, Region.Eu) { RetryAllowed = true };
+        Assert.Equal("Failed", row.StateText);
+        Assert.True(row.CanRetry);
+
+        row.Update(failed with { State = LoadState.Resolving }); // the retry is under way: no second one
+        Assert.False(row.CanRetry);
+        row.Update(failed with { State = LoadState.Ready });
+        Assert.False(row.CanRetry);
+        row.Update(failed with { State = LoadState.NotFound }); // asking again would find no one again
+        Assert.False(row.CanRetry);
+
+        // A recorded battle shows the statistics of its time: a failure then stays a failure.
+        Assert.False(new PlayerRowViewModel(failed, null, Region.Eu).CanRetry);
+    }
+
+    [Fact]
+    public Task Rows_of_a_battle_from_a_file_can_be_retried_and_rows_from_the_history_cannot() => app.OnUi(() =>
+    {
+        var live = new LiveBattleViewModel(app.Host) { PersistStatsFilter = false, PersistColumns = false };
+        var arena = Arena();
+        live.ShowBattle(arena, live: false);
+        Assert.All(live.FriendlyRows.Concat(live.EnemyRows), r => Assert.True(r.RetryAllowed));
+        // Nothing failed: the command leaves the rows alone.
+        var first = live.EnemyRows[0];
+        var before = first.Summary;
+        live.RetryPlayerCommand.Execute(first);
+        Assert.Same(before, first.Summary);
+
+        var failed = new PlayerSummary { Name = "Eve", ShipId = 3, Relation = 2, State = LoadState.Error, StatusText = "timeout" };
+        live.ShowStored(new Core.Data.BattleRecord(1, arena.BattleKey, Region.Eu, null, DateTimeOffset.Now, "pvp", "19_OC_prey", "Me", arena.RawJson,
+            BattleSummaryCodec.Serialize([failed]), "live"));
+        var eve = live.EnemyRows.Single(r => r.Name == "Eve");
+        Assert.Equal("Failed", eve.StateText);
+        Assert.False(eve.CanRetry);
+        Assert.All(live.FriendlyRows.Concat(live.EnemyRows), r => Assert.False(r.RetryAllowed));
+    });
+
+    [Fact]
     public Task The_strip_marks_the_higher_of_the_two_team_averages() => app.OnUi(() =>
     {
         var live = new LiveBattleViewModel(app.Host) { PersistStatsFilter = false, PersistColumns = false };

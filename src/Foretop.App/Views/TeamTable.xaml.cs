@@ -226,6 +226,8 @@ public partial class TeamTable : UserControl
 
     private void OnOpenClan(object sender, RoutedEventArgs e) => Vm?.OpenClanCommand.Execute(RowFrom(sender));
 
+    private void OnRetry(object sender, RoutedEventArgs e) => Vm?.RetryPlayerCommand.Execute(RowFrom(sender));
+
     private void OnCopyName(object sender, RoutedEventArgs e)
     {
         if (RowFrom(sender) is { } row) Clipboard.SetText(row.Name);

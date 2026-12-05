@@ -20,6 +20,10 @@
   show. The file is outside Foretop's own clean-up of other players' data.
 - **Live Battle: sources and colour key** behind the small "i" button beside Columns, and a thin bar under the team
   strip while statistics are being fetched.
+- **Live Battle: Retry for one player.** A row whose statistics could not be loaded says "Failed" (up to 1.13:
+  "Error") with **Retry** beside it; the row menu has the same as *Load statistics again*. Only that player is asked
+  for again, the other rows stay, and the battle in the history gets the player's statistics. Not offered for a
+  recorded battle, which shows the statistics of its time.
 - **Live Battle between battles** says what the game is doing: waiting for a battle, the game is not running, the
   game folder was not found (with a button to Settings to choose it), or battle detection is switched off (with a
   button to Settings). Below it, the last recorded battle (map, battle type, how long ago, strength estimate) with

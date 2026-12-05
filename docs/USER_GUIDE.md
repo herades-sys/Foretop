@@ -114,6 +114,11 @@ there can be one mark: **You** (your own ship), **Hidden** (the profile is hidde
 battles in this ship, so its ship line says little yet). In the strip a small arrow marks the higher of the two
 teams' averages.
 
+**Failed · Retry.** When one player's statistics could not be loaded (the API did not answer, say), the row says
+*Failed*; **Retry** beside it, or *Load statistics again* in the row's right-click menu, asks for that player again
+and leaves the other rows alone. A battle opened from the history shows the statistics recorded at the time, so
+it has no Retry; **Refresh** loads current statistics for everyone.
+
 **Export** (top right) saves the roster on screen as a CSV file: team, player, clan, ship, tier, class, the ship
 values and the account values as the tables show them, karma and the state of the row. Numbers are written with a
 decimal point. The file is yours: Foretop's clean-up of other players' data after 90 days does not reach it. The

@@ -638,6 +638,9 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         _arena = info;
         _isLive = live;
         _stored = stored;
+        _saveLoads = save;
+        _loaded = null;
+        _retried.Clear();
         _sessionKey = info.BattleKey + (live ? "" : stored is null ? ":file" : ":history");
         var battleRegion = stored?.Region ?? region ?? _host.Region;
         var saved = BattleSummaryCodec.Deserialize(stored?.SummaryJson)
@@ -655,7 +658,10 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             var summary = saved.TryGetValue(v.Name, out var old)
                 ? old
                 : new PlayerSummary { Name = v.Name, Relation = v.Relation, ShipId = v.ShipId, IsBot = v.IsBot };
-            var row = new PlayerRowViewModel(summary, _host.Ships.Get(v.ShipId), battleRegion, _host.ShipData.FindById(v.ShipId));
+            var row = new PlayerRowViewModel(summary, _host.Ships.Get(v.ShipId), battleRegion, _host.ShipData.FindById(v.ShipId))
+            {
+                RetryAllowed = stored is null, // a recorded battle keeps the statistics of its time, failures included
+            };
             row.SetStatsFilter(StatsMinTier, EffectiveGameMode);
             _rowsByName[v.Name] = row;
             (v.IsFriendly ? FriendlyRows : EnemyRows).Add(row);
@@ -733,6 +739,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
             ProgressText = "Loading statistics…";
             _loadRunning = true;
+            if (key == _sessionKey) _retried.Clear(); // this load asks for everyone again
             UpdateLoadProgress();
             var sw = Stopwatch.StartNew();
             var requests = info.Vehicles.Select(v => new PlayerRequest(v.Name, v.Relation, v.ShipId, v.IsBot)).ToList();
@@ -746,7 +753,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             }
 
             ProgressText = $"Loaded in {sw.Elapsed.TotalSeconds:0.0} s";
-            if (save) SaveHistory(info, region, result, live ? "live" : "file");
+            if (key == _sessionKey) _loaded = result;
+            if (save) SaveHistory(info, region, key == _sessionKey ? WithRetried(result) : result, live ? "live" : "file");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -766,6 +774,54 @@ public sealed partial class LiveBattleViewModel : ObservableObject
                 _loadRunning = false;
                 UpdateLoadProgress();
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ one player again
+
+    /// <summary>The last finished load of the battle on screen; null until one has finished.</summary>
+    private IReadOnlyList<PlayerSummary>? _loaded;
+
+    /// <summary>Players loaded again by themselves after a failed lookup, by name, since the last load of everyone.</summary>
+    private readonly Dictionary<string, PlayerSummary> _retried = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Loads of the battle on screen are written to the history (not for current statistics shown over a recorded battle).</summary>
+    private bool _saveLoads;
+
+    /// <summary>The roster with the players that were loaded again in the place of their failed lookup.</summary>
+    private IReadOnlyList<PlayerSummary> WithRetried(IReadOnlyList<PlayerSummary> players) =>
+        _retried.Count == 0 ? players : [.. players.Select(p => _retried.GetValueOrDefault(p.Name) ?? p)];
+
+    /// <summary>Asks for one player's statistics again after a failed lookup ("Failed · Retry" beside the name). The other
+    /// rows stay as they are; what is cached is not asked for again.</summary>
+    [RelayCommand]
+    private void RetryPlayer(PlayerRowViewModel? row)
+    {
+        if (row is not { CanRetry: true } || _arena is null || _sessionKey is null || _loadCts is null) return;
+        _ = RetryAsync(row, _arena, _sessionKey, _loadCts.Token);
+    }
+
+    private async Task RetryAsync(PlayerRowViewModel row, ArenaInfo info, string key, CancellationToken ct)
+    {
+        var s = row.Summary;
+        try
+        {
+            IReadOnlyList<PlayerRequest> request = [new(s.Name, s.Relation, s.ShipId, s.IsBot)];
+            // The row follows through PlayerUpdated, as in the load of everyone.
+            var result = await Task.Run(() => _host.Stats.LoadAsync(key, row.Region, request, RequestPriority.High, ct), ct);
+            if (ct.IsCancellationRequested || key != _sessionKey || result.Count == 0 || result[0].State == LoadState.Error) return;
+            _retried[result[0].Name] = result[0];
+            // While everyone is still loading, that load saves the roster (with this player) when it ends.
+            if (_saveLoads && _loaded is { } loaded) SaveHistory(info, row.Region, WithRetried(loaded), _isLive ? "live" : "file");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Another battle was opened: its own load takes over.
+        }
+        catch (Exception ex)
+        {
+            _host.Log.LogError(ex, "Loading {Player} again failed", s.Name);
+            ProgressText = "Loading failed: " + FriendlyError.Of(ex);
         }
     }
 

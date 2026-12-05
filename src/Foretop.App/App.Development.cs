@@ -274,6 +274,22 @@ public partial class App
             t.Start();
         }
         if (args.Contains("--compare")) shell.Live.ShowComparison = true;
+        // --fail-rows: after the statistics have loaded, the third row of each team is shown as a failed lookup ("Failed · Retry")
+        if (args.Contains("--fail-rows"))
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                foreach (var row in new[] { shell.Live.FriendlyRows.Skip(2).FirstOrDefault(), shell.Live.EnemyRows.Skip(2).FirstOrDefault() })
+                    row?.Update(new Core.Stats.PlayerSummary
+                    {
+                        Name = row.Summary.Name, Relation = row.Summary.Relation, ShipId = row.Summary.ShipId,
+                        State = Core.Stats.LoadState.Error, StatusText = "The Wargaming API did not answer in time",
+                    });
+            };
+            t.Start();
+        }
         if (Arg("--switch-theme") is { } switchTo)
         {
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
