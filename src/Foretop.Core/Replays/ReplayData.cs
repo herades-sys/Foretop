@@ -31,13 +31,33 @@ public sealed record ReplayChat(float T, long SenderId, ReplayPlayer? Sender, st
 /// <summary>A capture point; Label is the in-game letter from its control-point index ("" for other zone kinds).</summary>
 public sealed record ReplayZone(int EntityId, float X, float Z, float Radius, string Label, IReadOnlyList<(float T, int Team)> Owners, float From, float To)
 {
+    /// <summary>The point's capture state as it changed, oldest first; empty when the replay did not carry it.</summary>
+    public IReadOnlyList<CaptureState> Capture { get; init; } = [];
+
     public int OwnerAt(float t)
     {
         var team = -1;
         foreach (var (ot, tm) in Owners) { if (ot <= t) team = tm; else break; }
         return team;
     }
+
+    /// <summary>The capture state at <paramref name="t"/>; null before the first one or without any.</summary>
+    public CaptureState? CaptureAt(float t)
+    {
+        CaptureState? state = null;
+        foreach (var c in Capture) { if (c.T <= t) state = c; else break; }
+        return state;
+    }
 }
+
+/// <summary>
+/// A capture point's state from the game's capture logic: Progress (0…1) is how far <see cref="InvaderTeam"/> (a team
+/// id, -1 for none) has taken the point; BothInside means both teams are in it, which stops the capture.
+/// </summary>
+public readonly record struct CaptureState(float T, float Progress, int InvaderTeam, bool HasInvaders, bool BothInside);
+
+/// <summary>A team's score (team id as in <see cref="ReplayData.SelfTeam"/>) from replay time T on.</summary>
+public readonly record struct TeamScore(float T, int Team, int Score);
 
 public sealed record ReplaySmoke(int EntityId, float From, float To, float Radius, IReadOnlyList<(float X, float Z)> Points);
 
@@ -74,6 +94,29 @@ public sealed class ReplayData
 
     /// <summary>In-game clock (seconds left) by replay time; empty when the replay did not carry it.</summary>
     public required IReadOnlyList<ValuePoint> TimeLeft { get; init; }
+
+    /// <summary>
+    /// The teams' scores as they changed (the battle's missions state), oldest first; empty when the battle type keeps
+    /// no score or the replay did not carry it.
+    /// </summary>
+    public IReadOnlyList<TeamScore> Scores { get; init; } = [];
+
+    /// <summary>The score that wins the battle (1,000 in a Random battle); null when the replay names none.</summary>
+    public int? WinScore { get; init; }
+
+    /// <summary>The team id the game named the winner at the end; null when the recording stops before the result.</summary>
+    public int? WinnerTeam { get; init; }
+
+    /// <summary>When the game named the winner (replay time); null without a result.</summary>
+    public float? ResultAt { get; init; }
+
+    /// <summary>A team's score at <paramref name="t"/>; null before its first score or when the replay carries none.</summary>
+    public int? ScoreAt(int team, float t)
+    {
+        int? score = null;
+        foreach (var s in Scores) { if (s.T > t) break; if (s.Team == team) score = s.Score; }
+        return score;
+    }
 
     /// <summary>Things the decoder could not read; the rest of the replay is still shown.</summary>
     public required IReadOnlyList<string> Warnings { get; init; }

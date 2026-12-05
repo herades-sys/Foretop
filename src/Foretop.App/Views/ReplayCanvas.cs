@@ -8,7 +8,8 @@ using Foretop.Core.Replays;
 namespace Foretop.App.Views;
 
 /// <summary>
-/// The replay minimap: map image, 10 × 10 grid, capture points, smoke, ship trails and markers at <see cref="Time"/>.
+/// The replay minimap: map image, 10 × 10 grid, capture points (with their capture progress), smoke, ship trails and
+/// markers at <see cref="Time"/>.
 /// Ships the recording client could not see are drawn hollow at their last known position, sunk ships as a cross.
 /// </summary>
 /// <remarks>
@@ -251,7 +252,28 @@ public sealed class ReplayCanvas : FrameworkElement
             var col = rel == -1 ? Colors.White : C(Team(rel));
             var r = proj.Length(z.Radius);
             var c = P(z.X, z.Z);
-            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(40, col.R, col.G, col.B)), new Pen(new SolidColorBrush(Color.FromArgb(200, col.R, col.G, col.B)), 1.5), c, r, r);
+            // A point both teams are in (the capture stops) has a dashed ring.
+            var capture = z.CaptureAt(t);
+            var ring = new Pen(new SolidColorBrush(Color.FromArgb(200, col.R, col.G, col.B)), 1.5);
+            if (capture is { HasInvaders: true, BothInside: true }) ring.DashStyle = DashStyles.Dash;
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(40, col.R, col.G, col.B)), ring, c, r, r);
+            // Capture progress as the game has it: an arc from the top, clockwise, in the colour of the team taking the point.
+            if (capture is { HasInvaders: true, Progress: > 0.005f } cs && cs.InvaderTeam >= 0 && scene.Data.SelfTeam >= 0)
+            {
+                var taker = C(Team(cs.InvaderTeam == scene.Data.SelfTeam ? 1 : 2));
+                var arcPen = new Pen(new SolidColorBrush(Color.FromArgb(235, taker.R, taker.G, taker.B)), 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                var sweep = Math.Min(cs.Progress, 0.999) * 2 * Math.PI;
+                var start = new Point(c.X, c.Y - r);
+                var end = new Point(c.X + r * Math.Sin(sweep), c.Y - r * Math.Cos(sweep));
+                var arc = new StreamGeometry();
+                using (var g = arc.Open())
+                {
+                    g.BeginFigure(start, false, false);
+                    g.ArcTo(end, new Size(r, r), 0, sweep > Math.PI, SweepDirection.Clockwise, true, false);
+                }
+                arc.Freeze();
+                dc.DrawGeometry(null, arcPen, arc);
+            }
             if (z.Label.Length > 0)
             {
                 var l = Label(z.Label, Math.Clamp(r * 0.7, 11, 28), new SolidColorBrush(Color.FromArgb(230, col.R, col.G, col.B)), FontWeights.SemiBold);

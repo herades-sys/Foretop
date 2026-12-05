@@ -497,6 +497,208 @@ public class ReplayTests
     public void Only_notes_about_the_game_files_are_tried_again(string note, bool again) =>
         Assert.Equal(again, Core.Personal.PersonalEnricher.IsGameFilesNote(note));
 
+    // ------------------------------------------------------------------ team scores and capture points
+
+    /// <summary>
+    /// Definitions shaped like those of build 13533378 where it matters for the nested updates: the same number of
+    /// properties and fields before the ones followed (BattleLogic.state at index 7 of 12, missions at 7 of 19,
+    /// teamsScore at 7 of 10; InteractiveZone.componentsState at 10 of 12), so the bytes of a real replay decode.
+    /// Fields the decoder does not follow are plain bytes here.
+    /// </summary>
+    private static EntityDefs ScoreDefs()
+    {
+        static string Bytes(string prefix, int from, int to) =>
+            string.Concat(Enumerable.Range(from, to - from).Select(i => $"<{prefix}{i}><Type>UINT8</Type></{prefix}{i}>"));
+        var files = new Dictionary<string, string>
+        {
+            ["scripts/entities.xml"] = "<root><ClientServerEntities><Avatar/><Vehicle/><BattleLogic/><InteractiveZone/></ClientServerEntities></root>",
+            ["scripts/entity_defs/alias.xml"] = $"""
+                <root>
+                  <ENTITY_ID>INT32</ENTITY_ID>
+                  <TEAM_ID>INT8</TEAM_ID>
+                  <PLAYER_ID>INT32</PLAYER_ID>
+                  <TEAM_SCORE>FIXED_DICT <Properties><teamId><Type>TEAM_ID</Type></teamId><score><Type>UINT16</Type></score></Properties></TEAM_SCORE>
+                  <MISSIONS_STATE>FIXED_DICT <Properties>{Bytes("m", 0, 7)}<teamsScore><Type>ARRAY<of>TEAM_SCORE</of></Type></teamsScore>
+                    <teamWinScore><Type>INT16</Type></teamWinScore><teamLoseScore><Type>INT16</Type></teamLoseScore></Properties>
+                    <AllowNone>true</AllowNone></MISSIONS_STATE>
+                  <BATTLE_LOGIC_STATE>FIXED_DICT <Properties>{Bytes("f", 0, 7)}<missions><Type>MISSIONS_STATE</Type></missions>{Bytes("f", 8, 19)}</Properties></BATTLE_LOGIC_STATE>
+                  <BATTLE_RESULT>FIXED_DICT <Properties><winnerTeamId><Type>TEAM_ID</Type></winnerTeamId><finishReason><Type>UINT8</Type></finishReason></Properties></BATTLE_RESULT>
+                  <CONTROL_POINT_STATE>FIXED_DICT <Properties><index><Type>INT8</Type></index></Properties><AllowNone>true</AllowNone></CONTROL_POINT_STATE>
+                  <CAPTURE_LOGIC_STATE>FIXED_DICT <Properties>
+                    <progress><Type>FLOAT</Type></progress><invaderTeam><Type>TEAM_ID</Type></invaderTeam><bothInside><Type>BOOL</Type></bothInside>
+                    <hasInvaders><Type>BOOL</Type></hasInvaders><isEnabled><Type>BOOL</Type></isEnabled><isVisible><Type>BOOL</Type></isVisible>
+                    <captureTime><Type>FLOAT</Type></captureTime><captureSpeed><Type>FLOAT</Type></captureSpeed>
+                    </Properties><AllowNone>true</AllowNone></CAPTURE_LOGIC_STATE>
+                  <INTERACTIVE_ZONE_STATE>FIXED_DICT <Properties><controlPoint><Type>CONTROL_POINT_STATE</Type></controlPoint>
+                    <captureLogic><Type>CAPTURE_LOGIC_STATE</Type></captureLogic></Properties></INTERACTIVE_ZONE_STATE>
+                </root>
+                """,
+            ["scripts/entity_defs/BattleLogic.def"] = """
+                <root><Properties>
+                  <battleType><Type>UINT16</Type><Flags>ALL_CLIENTS</Flags></battleType>
+                  <duration><Type>UINT16</Type><Flags>ALL_CLIENTS</Flags></duration>
+                  <timeLeft><Type>UINT16</Type><Flags>ALL_CLIENTS</Flags></timeLeft>
+                  <battleStage><Type>UINT8</Type><Flags>ALL_CLIENTS</Flags></battleStage>
+                  <state><Type>BATTLE_LOGIC_STATE</Type><Flags>ALL_CLIENTS</Flags></state>
+                  <teams><Type>STRING</Type><Flags>ALL_CLIENTS</Flags></teams>
+                  <debugText><Type>STRING</Type><Flags>ALL_CLIENTS</Flags></debugText>
+                  <prerequisiteData><Type>STRING</Type><Flags>ALL_CLIENTS</Flags></prerequisiteData>
+                  <mapBorder><Type>STRING</Type><Flags>ALL_CLIENTS</Flags></mapBorder>
+                  <battleResult><Type>BATTLE_RESULT</Type><Flags>ALL_CLIENTS</Flags></battleResult>
+                  <playerShipFoamEmission><Type>VECTOR3</Type><Flags>ALL_CLIENTS</Flags></playerShipFoamEmission>
+                  <battleGroup><Type>UINT8</Type><Flags>ALL_CLIENTS</Flags></battleGroup>
+                </Properties></root>
+                """,
+            ["scripts/entity_defs/InteractiveZone.def"] = $"""
+                <root><Properties>
+                  <radius><Type>FLOAT32</Type><Flags>ALL_CLIENTS</Flags></radius>
+                  <teamId><Type>TEAM_ID</Type><Flags>ALL_CLIENTS</Flags></teamId>
+                  {string.Concat(Enumerable.Range(1, 8).Select(i => $"<p{i}><Type>UINT8</Type><Flags>ALL_CLIENTS</Flags></p{i}>"))}
+                  <componentsState><Type>INTERACTIVE_ZONE_STATE</Type><Flags>ALL_CLIENTS</Flags></componentsState>
+                  <name><Type>STRING</Type><Flags>ALL_CLIENTS</Flags></name>
+                </Properties></root>
+                """,
+        };
+        // Avatar and Vehicle as in the other tests.
+        var plain = new Dictionary<string, string>
+        {
+            ["scripts/entity_defs/Avatar.def"] = "<root><ClientMethods><receiveVehicleDeath><Arg>ENTITY_ID</Arg><Arg>ENTITY_ID</Arg><Arg>UINT32</Arg></receiveVehicleDeath></ClientMethods></root>",
+            ["scripts/entity_defs/Vehicle.def"] = "<root><Properties><health><Type>FLOAT32</Type><Flags>ALL_CLIENTS</Flags></health></Properties></root>",
+        };
+        foreach (var (k, v) in plain) files[k] = v;
+        return EntityDefs.FromFiles(files);
+    }
+
+    private const int LogicId = 1091402, ZoneId = 430605;
+
+    /// <summary>Entity-create packet: id, type id, space, vehicle, position, direction, then the state.</summary>
+    private static void Create(BinaryWriter w, int id, short typeId, float x, float z, byte[] state)
+    {
+        w.Write(id); w.Write(typeId); w.Write(0); w.Write(0); Vec(w, x, 0, z); Vec(w, 0, 0, 0);
+        w.Write(state.Length); w.Write(state);
+    }
+
+    /// <summary>The battle logic at the start of a Random battle: 150 points each, 1,000 to win.</summary>
+    private static byte[] LogicState(EntityDef logic)
+    {
+        var st = new MemoryStream();
+        var s = new BinaryWriter(st);
+        s.Write((byte)1);
+        s.Write((byte)logic.PropertyIndex("state"));
+        s.Write(new byte[7]);                     // f0…f6
+        s.Write((byte)1);                         // missions: present
+        s.Write(new byte[7]);                     // m0…m6
+        s.Write((byte)2);                         // teamsScore: two teams
+        s.Write((sbyte)0); s.Write((ushort)150);
+        s.Write((sbyte)1); s.Write((ushort)150);
+        s.Write((short)1000); s.Write((short)0);  // teamWinScore, teamLoseScore
+        s.Write(new byte[11]);                    // f8…f18
+        return st.ToArray();
+    }
+
+    /// <summary>A capture point nobody holds, with radius 70 and an empty capture logic (60 s to take it).</summary>
+    private static byte[] ZoneState(EntityDef zone)
+    {
+        var st = new MemoryStream();
+        var s = new BinaryWriter(st);
+        s.Write((byte)3);
+        s.Write((byte)zone.PropertyIndex("radius")); s.Write(70f);
+        s.Write((byte)zone.PropertyIndex("teamId")); s.Write((sbyte)-1);
+        s.Write((byte)zone.PropertyIndex("componentsState"));
+        s.Write((byte)1); s.Write((sbyte)0);                   // controlPoint { index 0 }: point A
+        s.Write((byte)1); s.Write(0f); s.Write((sbyte)-1);     // captureLogic { progress 0, invaderTeam -1,
+        s.Write((byte)0); s.Write((byte)0); s.Write((byte)1); s.Write((byte)1); s.Write(60f); s.Write(1f); // …, captureTime 60, speed 1 }
+        return st.ToArray();
+    }
+
+    /// <summary>A nested-property packet with the bytes after the entity id as a real replay has them.</summary>
+    private static void Nested(BinaryWriter w, int id, string hex) { w.Write(id); w.Write(Convert.FromHexString(hex)); }
+
+    [Fact]
+    public void Team_scores_capture_progress_and_the_winner_are_read_from_the_battle_state()
+    {
+        var defs = ScoreDefs();
+        var logic = defs.Entity("BattleLogic")!;
+        var zone = defs.Entity("InteractiveZone")!;
+        Assert.Equal(7, logic.PropertyIndex("state"));          // as in the game: the bytes below address it
+        Assert.Equal(10, zone.PropertyIndex("componentsState"));
+
+        // Every nested update below is copied from a build 13533378 replay.
+        var p = new Packets()
+            .Add(0x00, 0, w => { w.Write(900001); w.Write((short)1); })
+            .Add(0x05, 0, w => Create(w, LogicId, 3, 0, 0, LogicState(logic)))
+            .Add(0x05, 0, w => Create(w, ZoneId, 4, -150, 120, ZoneState(zone)))
+            .Add(0x23, 109.5f, w => Nested(w, ZoneId, "0003000000D62001"))        // invaderTeam = 1
+            .Add(0x23, 109.5f, w => Nested(w, ZoneId, "0003000000D66001"))        // hasInvaders = true
+            .Add(0x23, 109.5f, w => Nested(w, ZoneId, "0006000000D6008988883C"))  // progress = 1/60
+            .Add(0x23, 115.6f, w => Nested(w, ZoneId, "0003000000D64001"))        // bothInside = true
+            .Add(0x23, 169.5f, w => Nested(w, LogicId, "0005000000BCF7907D00"))   // team 0: 125 (a ship lost)
+            .Add(0x23, 169.5f, w => Nested(w, LogicId, "0005000000BCF7D0BE00"))   // team 1: 190 (a ship sunk)
+            .Add(0x23, 812.5f, w => Nested(w, LogicId, "0005000000BCF790E803"))   // team 0: 1,000
+            .Add(0x07, 812.9f, w => { w.Write(LogicId); w.Write(logic.PropertyIndex("battleResult")); w.Write(2); w.Write((sbyte)0); w.Write((byte)13); });
+
+        var data = ReplayParser.Parse(ReplayFile.Parse(BuildReplay("{\"mapName\":\"spaces/x\"}", p.Bytes)), defs);
+
+        Assert.Empty(data.Warnings);
+        Assert.Equal(1000, data.WinScore);
+        Assert.Equal((150, 150), (data.ScoreAt(0, 100), data.ScoreAt(1, 100)));
+        Assert.Equal((125, 190), (data.ScoreAt(0, 170), data.ScoreAt(1, 170)));
+        Assert.Equal((1000, 190), (data.ScoreAt(0, 900), data.ScoreAt(1, 900)));
+        Assert.Null(data.ScoreAt(2, 900));                       // no such team
+        Assert.Equal(0, data.WinnerTeam);
+        Assert.Equal(812.9f, data.ResultAt);
+
+        var a = Assert.Single(data.Zones);
+        Assert.Equal("A", a.Label);
+        Assert.Null(a.CaptureAt(-1));
+        Assert.Equal(new CaptureState(0, 0, -1, false, false), a.CaptureAt(50));
+        var taking = a.CaptureAt(110)!.Value;
+        Assert.Equal((1, true, false), (taking.InvaderTeam, taking.HasInvaders, taking.BothInside));
+        Assert.Equal(1 / 60f, taking.Progress, 5);
+        Assert.True(a.CaptureAt(120)!.Value.BothInside);         // both teams inside: the capture stops
+    }
+
+    [Fact]
+    public void An_update_that_cannot_be_read_is_reported_and_leaves_the_scores_as_they_were()
+    {
+        var defs = ScoreDefs();
+        var logic = defs.Entity("BattleLogic")!;
+        var p = new Packets()
+            .Add(0x00, 0, w => { w.Write(900001); w.Write((short)1); })
+            .Add(0x05, 0, w => Create(w, LogicId, 3, 0, 0, LogicState(logic)))
+            .Add(0x23, 10, w => Nested(w, LogicId, "0105000000BCF7907D00"))   // a slice of an array: not decoded
+            .Add(0x23, 11, w => Nested(w, LogicId, "0005000000BCF7F07D00"))   // element 1 of 2, then a third level that is not there
+            .Add(0x23, 12, w => Nested(w, 777, "0005000000BCF7907D00"));      // an entity nobody created: ignored
+
+        var data = ReplayParser.Parse(ReplayFile.Parse(BuildReplay("{\"mapName\":\"spaces/x\"}", p.Bytes)), defs);
+
+        Assert.Equal((150, 150), (data.ScoreAt(0, 99), data.ScoreAt(1, 99)));
+        Assert.Contains(data.Warnings, w => w.StartsWith("2 update(s) of the battle state"));
+        Assert.Null(data.WinnerTeam);
+    }
+
+    [Fact]
+    public void A_replay_without_a_battle_state_has_no_scores()
+    {
+        var p = new Packets().Add(0x00, 0, w => { w.Write(900001); w.Write((short)0); });
+        var data = ReplayParser.Parse(ReplayFile.Parse(BuildReplay("{\"mapName\":\"spaces/x\"}", p.Bytes)), Defs());
+        Assert.Empty(data.Scores);
+        Assert.Null(data.WinScore);
+        Assert.Null(data.ScoreAt(0, 10));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    [InlineData(3, 2)]
+    [InlineData(10, 4)]
+    [InlineData(12, 4)]
+    [InlineData(16, 4)]
+    [InlineData(17, 5)]
+    [InlineData(19, 5)]
+    public void An_index_takes_the_bits_its_count_needs(int count, int bits) => Assert.Equal(bits, NestedProperty.BitsFor(count));
+
     [Fact]
     public void Opening_a_build_that_is_not_installed_fails_cleanly()
     {

@@ -20,6 +20,7 @@ public static class ReplayParser
     private const uint Position = 0x0A;
     private const uint PlayerPosition = 0x2C;
     private const uint BattleResults = 0x22;
+    private const uint NestedPropertyUpdate = 0x23;
 
     // Player lists kept for one replay. A 24-player battle of client 15.x holds 97 of them, 36 KB together (the
     // largest 28 KB); a crafted file could otherwise fill the memory with them. About 100 times the real need.
@@ -65,6 +66,14 @@ public static class ReplayParser
         var zones = new Dictionary<int, ZoneBuilder>();
         var smokes = new Dictionary<int, SmokeBuilder>();
         var timeLeft = new List<ValuePoint>();
+        // The battle logic's properties as decoded so far (its missions state holds the team scores), kept up to date
+        // with the nested updates; the capture points keep theirs in ZoneBuilder.Values.
+        Dictionary<string, object?>? logic = null;
+        var logicId = -1;
+        var scores = new List<TeamScore>();
+        int? winScore = null, winner = null;
+        float? resultAt = null;
+        var nestedNotApplied = 0;
         var playerBlobs = new List<byte[]>();
         var playerBlobBytes = 0;
         var chat = new List<(float T, long Sender, string Channel, string Text)>();
@@ -128,8 +137,10 @@ public static class ReplayParser
                                     Radius = values.GetValueOrDefault("radius") is double r ? (float)r : 0,
                                     Name = values.GetValueOrDefault("name") as string ?? "",
                                     Kind = values.GetValueOrDefault("type") is long k ? (int)k : -1,
+                                    Values = values,
                                 };
                                 zones[id].Owners.Add((t, values.GetValueOrDefault("teamId") is long tm ? (int)tm : -1));
+                                AddCapture(zones[id], t);
                                 break;
                             case "SmokeScreen":
                                 smokes[id] = new SmokeBuilder(id, t)
@@ -140,6 +151,9 @@ public static class ReplayParser
                                 break;
                             case "BattleLogic":
                                 if (values.GetValueOrDefault("timeLeft") is long tl) timeLeft.Add(new ValuePoint(t, tl));
+                                logic = values;
+                                logicId = id;
+                                AddScores(scores, logic, t, null, ref winScore);
                                 break;
                         }
                         break;
@@ -195,6 +209,11 @@ public static class ReplayParser
                             var prop = Prop(zoneDef, index);
                             if (prop?.Name == "teamId") zone.Owners.Add((t, (int)(long)new BigWorldReader(data, defs).Read(prop.Type)!));
                             else if (prop?.Name == "radius") zone.Radius = (float)(double)new BigWorldReader(data, defs).Read(prop.Type)!;
+                            else if (prop?.Name == "componentsState" && zone.Values is { } zv)
+                            {
+                                zv["componentsState"] = new BigWorldReader(data, defs).Read(prop.Type);
+                                AddCapture(zone, t);
+                            }
                         }
                         else if (typeName == "SmokeScreen" && smokeDef is not null && smokes.TryGetValue(id, out var smoke))
                         {
@@ -202,9 +221,47 @@ public static class ReplayParser
                             if (prop?.Name == "points") smoke.Points = Points(new BigWorldReader(data, defs).Read(prop.Type));
                             else if (prop?.Name == "radius") smoke.Radius = (float)(double)new BigWorldReader(data, defs).Read(prop.Type)!;
                         }
-                        else if (typeName == "BattleLogic" && logicDef is not null && Prop(logicDef, index)?.Name == "timeLeft")
+                        else if (typeName == "BattleLogic" && logicDef is not null && Prop(logicDef, index) is { } logicProp)
                         {
-                            timeLeft.Add(new ValuePoint(t, (long)new BigWorldReader(data, defs).Read(Prop(logicDef, index)!.Type)!));
+                            switch (logicProp.Name)
+                            {
+                                case "timeLeft":
+                                    timeLeft.Add(new ValuePoint(t, (long)new BigWorldReader(data, defs).Read(logicProp.Type)!));
+                                    break;
+                                case "state" when logic is not null && id == logicId:
+                                    logic["state"] = new BigWorldReader(data, defs).Read(logicProp.Type);
+                                    AddScores(scores, logic, t, null, ref winScore);
+                                    break;
+                                case "battleResult":
+                                    // { winnerTeamId, finishReason }: sent once, when the battle ends.
+                                    if (new BigWorldReader(data, defs).Read(logicProp.Type) is Dictionary<string, object?> result
+                                        && result.GetValueOrDefault("winnerTeamId") is long w)
+                                    {
+                                        winner = (int)w;
+                                        resultAt = t;
+                                    }
+                                    break;
+                            }
+                        }
+                        break;
+                    }
+
+                    case NestedPropertyUpdate when size >= 9:
+                    {
+                        // Only what the page shows is followed: the team scores and the capture points.
+                        var id = BitConverter.ToInt32(payload);
+                        if (id == logicId && logic is not null && logicDef is not null)
+                        {
+                            var path = NestedProperty.Apply(payload[4..], logicDef, defs, logic);
+                            if (path is null) nestedNotApplied++;
+                            else if (path is ["state", "missions", "teamsScore", int element, ..]) AddScores(scores, logic, t, element, ref winScore);
+                            else if (path is ["state", "missions", ..]) AddScores(scores, logic, t, -1, ref winScore);
+                        }
+                        else if (zoneDef is not null && zones.TryGetValue(id, out var zone) && zone.Values is not null)
+                        {
+                            var path = NestedProperty.Apply(payload[4..], zoneDef, defs, zone.Values);
+                            if (path is null) nestedNotApplied++;
+                            else if (path is ["componentsState", ..]) AddCapture(zone, t);
                         }
                         break;
                     }
@@ -254,6 +311,8 @@ public static class ReplayParser
 
         foreach (var (id, from) in enteredAt) Add(seen, id, new Visibility(from, last));
         foreach (var (k, n) in failures.OrderByDescending(f => f.Value).Take(5)) warnings.Add($"{n} packet(s) not decoded ({k})");
+        if (nestedNotApplied > 0)
+            warnings.Add($"{nestedNotApplied} update(s) of the battle state or the capture points could not be read; the score and the capture progress shown may be off.");
 
         var vehicleIds = types.Where(kv => kv.Value == "Vehicle").Select(kv => kv.Key).ToHashSet();
         long? selfAccount = file.ExtraBlocks.Select(b => b.Split('.')[0].Trim()).Select(s => long.TryParse(s, out var a) ? a : (long?)null).FirstOrDefault(a => a > 0);
@@ -287,9 +346,13 @@ public static class ReplayParser
             Deaths = deaths,
             Zones = zones.Values.Where(z => z.Radius > 0)
                 .Select(z => new ReplayZone(z.Id, z.X, z.Z, z.Radius, z.Index >= 0 && z.Index < 26 ? ((char)('A' + z.Index)).ToString() : "",
-                    z.Owners, z.From, z.To ?? last)).ToList(),
+                    z.Owners, z.From, z.To ?? last) { Capture = z.Capture }).ToList(),
             Smokes = smokes.Values.Where(s => s.Points.Count > 0).Select(s => new ReplaySmoke(s.Id, s.From, s.To ?? last, s.Radius, s.Points)).ToList(),
             TimeLeft = timeLeft,
+            Scores = scores,
+            WinScore = winScore,
+            WinnerTeam = winner,
+            ResultAt = resultAt,
             ResultsJson = resultsJson,
             SelfAccountId = selfAccount,
             Chat = chat.Select(c => new ReplayChat(c.T, c.Sender, c.Sender == 0 ? null : players.FirstOrDefault(pl => pl.AvatarId == c.Sender) ?? players.FirstOrDefault(pl => pl.AccountId == c.Sender), c.Channel, c.Text)).ToList(),
@@ -299,6 +362,41 @@ public static class ReplayParser
     }
 
     private static PropertyDef? Prop(EntityDef def, int index) => index >= 0 && index < def.Properties.Count ? def.Properties[index] : null;
+
+    private static Dictionary<string, object?>? Dict(object? value, string field) =>
+        (value as Dictionary<string, object?>)?.GetValueOrDefault(field) as Dictionary<string, object?>;
+
+    /// <summary>
+    /// Team scores from the battle logic's missions state (state.missions: teamsScore [{teamId, score}], teamWinScore):
+    /// every team (<paramref name="element"/> null), the one changed, or none (-1: only the win score).
+    /// </summary>
+    private static void AddScores(List<TeamScore> scores, Dictionary<string, object?> logic, float t, int? element, ref int? winScore)
+    {
+        var missions = Dict(logic.GetValueOrDefault("state"), "missions");
+        if (missions is null) return;
+        if (missions.GetValueOrDefault("teamWinScore") is long win && win > 0) winScore = (int)win;
+        if (element == -1 || missions.GetValueOrDefault("teamsScore") is not List<object?> teams) return;
+        for (var i = 0; i < teams.Count; i++)
+        {
+            if (element is int only && only != i) continue;
+            if (teams[i] is Dictionary<string, object?> team && team.GetValueOrDefault("teamId") is long id && team.GetValueOrDefault("score") is long score)
+                scores.Add(new TeamScore(t, (int)id, (int)score));
+        }
+    }
+
+    /// <summary>A capture point's state (componentsState.captureLogic), recorded when it differs from the last one.</summary>
+    private static void AddCapture(ZoneBuilder zone, float t)
+    {
+        if (Dict(zone.Values?.GetValueOrDefault("componentsState"), "captureLogic") is not { } c) return;
+        static bool Flag(object? v) => v is true || v is long l && l != 0;
+        var state = new CaptureState(t,
+            c.GetValueOrDefault("progress") is double p && double.IsFinite(p) ? (float)Math.Clamp(p, 0, 1) : 0,
+            c.GetValueOrDefault("invaderTeam") is long inv ? (int)inv : -1,
+            Flag(c.GetValueOrDefault("hasInvaders")),
+            Flag(c.GetValueOrDefault("bothInside")));
+        if (zone.Capture.Count > 0 && zone.Capture[^1] with { T = t } == state) return;
+        zone.Capture.Add(state);
+    }
 
     private static void Add<T>(Dictionary<int, List<T>> map, int id, T value)
     {
@@ -433,6 +531,10 @@ public static class ReplayParser
         public int Kind { get; set; } = -1;
         public int Index { get; set; } = -1;
         public List<(float T, int Team)> Owners { get; } = [];
+
+        /// <summary>The zone's properties as decoded so far, kept up to date with the nested updates.</summary>
+        public Dictionary<string, object?>? Values { get; set; }
+        public List<CaptureState> Capture { get; } = [];
     }
 
     private sealed class SmokeBuilder(int id, float from)

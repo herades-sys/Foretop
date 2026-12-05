@@ -284,6 +284,8 @@ public partial class App
                         enc.Save(f);
                     }
                 if (args.Contains("--replay-full")) shell.Replays.IsFullView = true;
+                // --replay-part <List|Map|Details>: the block a narrow window shows (the choice in the head of the page)
+                if (Enum.TryParse<ViewModels.ReplayPart>(Arg("--replay-part"), true, out var part)) shell.Replays.Part = part;
                 if (Arg("--replay-zoom") is { } rz)
                     _ = window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
                     {

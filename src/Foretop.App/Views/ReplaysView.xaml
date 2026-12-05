@@ -1,56 +1,52 @@
 <UserControl x:Class="Foretop.App.Views.ReplaysView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="clr-namespace:Foretop.App.Views">
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             xmlns:vm="clr-namespace:Foretop.App.ViewModels">
+    <!-- The page never scrolls. Three blocks side by side: the replay list, the map with the score and the timeline, and
+         the battle details (battle, kill feed, chat, ships). Where the window is too narrow for all of them, blocks step
+         out whole and a choice in the head brings each back (List / Map / Details). Full view takes the list away. -->
     <UserControl.Resources>
-        <!-- One ship in the team lists: name, ship, health bar. -->
-        <DataTemplate x:Key="ShipRow">
-            <Grid Margin="0,2,0,3">
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsDead}" Value="True"><Setter Property="Opacity" Value="0.6" /></DataTrigger>
-                            <DataTrigger Binding="{Binding IsHidden}" Value="True"><Setter Property="Opacity" Value="0.7" /></DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding HealthText}" Style="{StaticResource Dim}" FontSize="11" Margin="6,0,0,0"
-                               Typography.NumeralAlignment="Tabular" />
-                    <TextBlock Text="{Binding ShipName}" FontSize="12" TextTrimming="CharacterEllipsis">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </DockPanel>
-                <DockPanel Grid.Row="1" Margin="0,1,0,0">
-                    <Border DockPanel.Dock="Right" Width="70" Height="4" CornerRadius="2" Background="{DynamicResource Border2}" VerticalAlignment="Center"
-                            Margin="6,0,0,0">
-                        <Border HorizontalAlignment="Left" CornerRadius="2" Background="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                Width="{Binding HealthFraction, Converter={x:Static views:RatioToWidth.Instance}, ConverterParameter=70}" />
-                    </Border>
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis" />
-                </DockPanel>
-            </Grid>
-        </DataTemplate>
+        <Geometry x:Key="IconReload">M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.2h-4.2</Geometry>
+        <Geometry x:Key="IconFull">M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5</Geometry>
+        <Geometry x:Key="IconExitFull">M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5</Geometry>
+        <Geometry x:Key="IconPlay">M7 4.5v15l12-7.5z</Geometry>
+        <Geometry x:Key="IconPause">M8 5v14M16 5v14</Geometry>
+        <Geometry x:Key="IconRewind">M11.5 6l-6 6 6 6M18.5 6l-6 6 6 6</Geometry>
+        <Geometry x:Key="IconAdvance">M5.5 6l6 6-6 6M12.5 6l6 6-6 6</Geometry>
+        <Geometry x:Key="IconEye">M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z</Geometry>
+        <Geometry x:Key="IconWholeMap">M4 4h16v16H4zM9 12h6M12 9v6</Geometry>
+
+        <!-- An icon in a button, in the button's own text colour -->
+        <Style x:Key="ButtonIcon" TargetType="Path">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- A card head: 26 high, the label on the left, figures and the pager on the right -->
+        <Style x:Key="CardHead" TargetType="DockPanel">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="LastChildFill" Value="True" />
+        </Style>
+
         <Style x:Key="KillName" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Setter Property="FontSize" Value="11.5" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Style.Triggers>
-                <Trigger Property="Tag" Value="Ally"><Setter Property="Foreground" Value="{DynamicResource Friendly}" /></Trigger>
+                <Trigger Property="Tag" Value="Ally"><Setter Property="Foreground" Value="{DynamicResource Friendly}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
                 <Trigger Property="Tag" Value="Self"><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
-                <Trigger Property="Tag" Value="Enemy"><Setter Property="Foreground" Value="{DynamicResource Enemy}" /></Trigger>
+                <Trigger Property="Tag" Value="Enemy"><Setter Property="Foreground" Value="{DynamicResource Enemy}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
             </Style.Triggers>
         </Style>
-        <!-- One chat line: [Team] Name: text, the name in the sender's team colour. -->
+
+        <!-- One chat line over the map: [Team] Name: text, the name in the sender's team colour. -->
         <DataTemplate x:Key="ChatLine">
             <TextBlock TextWrapping="Wrap" FontSize="11.5" Margin="0,1" ToolTip="{Binding SenderShip}">
                 <Run Text="{Binding Channel, Mode=OneWay, StringFormat=[{0}]}" Foreground="{DynamicResource TextDim}" />
@@ -61,240 +57,814 @@
                 <DataTrigger Binding="{Binding SenderLevel}" Value="Enemy"><Setter TargetName="SenderRun" Property="Foreground" Value="{DynamicResource Enemy}" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
-    </UserControl.Resources>
 
-    <Grid Margin="22,18,22,12">
-        <!-- List | player | teams; "Full view" hides the list and the teams so the map gets the room. -->
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
+        <!-- A ship sunk in the kill feed: clock, killer ✕ victim (24 high, as LineFit counts) -->
+        <DataTemplate x:Key="KillLine">
+            <Grid Height="24" ToolTip="{Binding VictimShip}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="Auto" MaxWidth="120" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.ColumnSpan="4" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Opacity="0.55" />
+                <TextBlock Text="{Binding TimeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                <TextBlock Grid.Column="1" Text="{Binding Killer}" Tag="{Binding KillerLevel}" Style="{StaticResource KillName}" />
+                <TextBlock Grid.Column="2" Text=" ✕ " Style="{StaticResource Dim}" FontSize="11" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding Victim}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
 
-        <!-- Replay list -->
-        <DockPanel x:Name="ListPanel" Width="290" Margin="0,0,12,0" Visibility="{Binding IsFullView, Converter={StaticResource InvBoolVis}}">
-            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                <DockPanel>
-                    <!-- Beside the title; under it when the list is at its narrowest (ReplaysView.xaml.cs). -->
-                    <StackPanel x:Name="ListButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-                        <Button Content="Folder" Command="{Binding OpenFolderCommand}" Margin="0,0,6,0" ToolTip="Open the replays folder" />
-                        <Button Content="Reload" Command="{Binding ReloadCommand}" />
+        <!-- A chat line in the chat card: clock, channel, sender, text on one line (24 high); a click jumps to it -->
+        <DataTemplate x:Key="ChatRowLine">
+            <Button Style="{StaticResource ListRowButton}" Height="24" Padding="0" HorizontalContentAlignment="Stretch" Click="OnChatClick"
+                    AutomationProperties.Name="{Binding Text, StringFormat='Jump to the message: {0}'}">
+                <Button.ToolTip>
+                    <StackPanel MaxWidth="360">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ChatLine}" />
+                        <TextBlock Text="Click to jump to this message" Style="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0" />
                     </StackPanel>
-                    <TextBlock Text="Replays" Style="{StaticResource H1}" />
-                </DockPanel>
-                <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="11.5" Margin="0,3,0,0" TextWrapping="Wrap" />
-            </StackPanel>
-            <TextBlock DockPanel.Dock="Bottom" Text="{Binding ListEmptyText}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,0,0"
-                       Visibility="{Binding ListEmptyText, Converter={StaticResource NullVis}}" />
-            <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
-                <ListBox x:Name="List" ItemsSource="{Binding Replays}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent"
-                         AutomationProperties.Name="Replays"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="OnListDoubleClick" KeyDown="OnListKeyDown">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="4,5">
-                                <TextBlock Text="{Binding Map}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Style="{StaticResource Dim}" FontSize="11.5" TextTrimming="CharacterEllipsis">
-                                    <Run Text="{Binding Ship, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Type, Mode=OneWay}" />
-                                </TextBlock>
-                                <TextBlock Text="{Binding WhenText}" Style="{StaticResource Dim}" FontSize="11" Margin="0,1,0,0" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Border>
-        </DockPanel>
-
-        <!-- Player -->
-        <DockPanel Grid.Column="1">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Content="Open selected" Command="{Binding OpenCommand}" CommandParameter="{x:Null}"
-                        Style="{StaticResource AccentButton}" VerticalAlignment="Top"
-                        Visibility="{Binding IsFullView, Converter={StaticResource InvBoolVis}}" />
-                <ToggleButton DockPanel.Dock="Right" Content="Full view" IsChecked="{Binding IsFullView}" Style="{StaticResource Chip}"
-                              VerticalAlignment="Top" Margin="0,4,8,0" IsEnabled="{Binding HasScene}"
-                              ToolTip="Hide the replay list and the teams so the map gets the whole page (F; Esc to leave)" />
-                <StackPanel>
-                    <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Dim}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-            </DockPanel>
-            <TextBlock DockPanel.Dock="Top" Text="{Binding Warning}" Foreground="{DynamicResource StatusAmber}" FontSize="11.5" TextWrapping="Wrap"
-                       Margin="0,0,0,6" Visibility="{Binding Warning, Converter={StaticResource NullVis}}" />
-
-            <!-- Timeline: the slider gets the full width; the controls wrap below it on narrow windows. -->
-            <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Padding="12,8" Margin="0,8,0,0"
-                    IsEnabled="{Binding HasScene}">
-                <StackPanel>
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="86">
-                            <TextBlock Text="{Binding ClockText}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right"
-                                       Typography.NumeralAlignment="Tabular" ToolTip="Battle clock (time left)" />
-                            <TextBlock Text="{Binding TimeText}" Style="{StaticResource Dim}" FontSize="10.5" HorizontalAlignment="Right"
-                                       Typography.NumeralAlignment="Tabular" ToolTip="Replay time" />
-                        </StackPanel>
-                        <Slider Minimum="0" Maximum="{Binding Duration}" Value="{Binding Time}" VerticalAlignment="Center" IsMoveToPointEnabled="True"
-                                SmallChange="1" LargeChange="30" ToolTip="Replay time: drag or click to jump" AutomationProperties.Name="Replay time" />
-                    </DockPanel>
-                    <WrapPanel Margin="0,6,0,0">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
-                            <Button Content="−30 s" Command="{Binding SkipCommand}" CommandParameter="-30" Margin="0,0,4,0" />
-                            <Button Command="{Binding PlayPauseCommand}" MinWidth="64" Margin="0,0,4,0" ToolTip="Play / pause (Space)">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource AccentButton}">
-                                        <Setter Property="Content" Value="Play" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPlaying}" Value="True"><Setter Property="Content" Value="Pause" /></DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Content="+30 s" Command="{Binding SkipCommand}" CommandParameter="30" />
-                        </StackPanel>
-                        <ItemsControl ItemsSource="{Binding Speeds}" VerticalAlignment="Center" Margin="0,2,14,2" ToolTip="Playback speed">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <RadioButton Style="{StaticResource Chip}" GroupName="replaySpeed" Margin="0,0,3,0" Content="{Binding}" ContentStringFormat="{}{0}×"
-                                                 AutomationProperties.Name="{Binding StringFormat='Playback speed {0}×'}"
-                                                 Command="{Binding DataContext.SetSpeedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                 CommandParameter="{Binding}">
-                                        <RadioButton.IsChecked>
-                                            <MultiBinding Converter="{x:Static views:AllEqual.Instance}" Mode="OneWay">
-                                                <Binding />
-                                                <Binding Path="DataContext.Speed" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                            </MultiBinding>
-                                        </RadioButton.IsChecked>
-                                    </RadioButton>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
-                            <CheckBox Content="Trails" IsChecked="{Binding ShowTrails}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <CheckBox Content="Names" IsChecked="{Binding ShowNames}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <CheckBox Content="Chat" IsChecked="{Binding ShowChat}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="Show the latest chat lines on the map" />
-                            <CheckBox Content="Debug" IsChecked="{Binding ShowDebug}" VerticalAlignment="Center"
-                                      ToolTip="Show map bounds, world origin, a 100-unit grid, scale, zoom, camera and ship coordinates" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2"
-                                    ToolTip="Mouse wheel on the map: zoom at the pointer · drag: move · double-click: whole map">
-                            <TextBlock Text="Zoom" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <Button Content="−" Click="OnZoomOut" Padding="9,1" ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out" />
-                            <TextBlock Text="{Binding CurrentZoom, ElementName=Minimap, StringFormat={}{0:0.0}×}" FontSize="11.5" MinWidth="34"
-                                       TextAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
-                            <Button Content="+" Click="OnZoomIn" Padding="8,1" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in" />
-                            <Button Content="Whole map" Click="OnZoomReset" Padding="8,1" Margin="4,0,0,0" ToolTip="Show the whole map (0 or double-click)" />
-                        </StackPanel>
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-
-            <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}">
+                </Button.ToolTip>
                 <Grid>
-                    <views:ReplayCanvas x:Name="Minimap" Scene="{Binding Scene}" Time="{Binding Time}" ShowTrails="{Binding ShowTrails}"
-                                        ShowNames="{Binding ShowNames}" ShowDebug="{Binding ShowDebug}" Margin="6"
-                                        ToolTip="Mouse wheel: zoom at the pointer · drag: move · double-click: whole map" ToolTipService.InitialShowDelay="1500" />
-                    <!-- Latest chat over the map, as in the game -->
-                    <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12" MaxWidth="360" Padding="8,5" CornerRadius="{DynamicResource RadiusSmall}"
-                            Background="{DynamicResource ChatOverlay}" IsHitTestVisible="False">
-                        <Border.Style>
-                            <Style TargetType="Border">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44" />
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="Auto" MaxWidth="110" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="4" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Opacity="0.55" />
+                    <TextBlock Text="{Binding TimeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <TextBlock Grid.Column="1" Text="{Binding Channel}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}" />
+                    <TextBlock Grid.Column="2" x:Name="Sender" Text="{Binding Sender}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" />
+                </Grid>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding SenderLevel}" Value="Ally"><Setter TargetName="Sender" Property="Foreground" Value="{DynamicResource Friendly}" /></DataTrigger>
+                <DataTrigger Binding="{Binding SenderLevel}" Value="Enemy"><Setter TargetName="Sender" Property="Foreground" Value="{DynamicResource Enemy}" /></DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- The list of ships: a team head, then one line a ship (ship, player, health). Both 34 high, as LineFit counts. -->
+        <DataTemplate DataType="{x:Type vm:ShipGroupRow}">
+            <DockPanel Height="34" LastChildFill="True">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                <Rectangle DockPanel.Dock="Left" Width="8" Height="8" RadiusX="2" RadiusY="2" VerticalAlignment="Bottom" Margin="0,0,7,8">
+                    <Rectangle.Style>
+                        <Style TargetType="Rectangle">
+                            <Setter Property="Fill" Value="{DynamicResource Friendly}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnemy}" Value="True"><Setter Property="Fill" Value="{DynamicResource Enemy}" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Rectangle.Style>
+                </Rectangle>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource SectionLabel}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+            </DockPanel>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ReplayShipRow}">
+            <Grid Height="34">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsDead}" Value="True"><Setter Property="Opacity" Value="0.55" /></DataTrigger>
+                            <DataTrigger Binding="{Binding IsHidden}" Value="True"><Setter Property="Opacity" Value="0.75" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel VerticalAlignment="Bottom">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding HealthText}" Style="{StaticResource Dim}" FontSize="11" Margin="6,0,0,0" Typography.NumeralAlignment="Tabular" />
+                    <TextBlock Text="{Binding ShipName}" FontSize="12" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding RecentChat.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                    <DataTrigger Binding="{Binding ShowChat}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </Border.Style>
-                        <ItemsControl ItemsSource="{Binding RecentChat}" ItemTemplate="{StaticResource ChatLine}" />
-                    </Border>
-                    <TextBlock Text="Opening the replay…" Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Visibility="{Binding IsOpening, Converter={StaticResource BoolVis}}" />
-                    <TextBlock Text="{Binding Message}" Foreground="{DynamicResource StatusRed}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" Visibility="{Binding Message, Converter={StaticResource NullVis}}" />
-                    <TextBlock Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="420"
-                               TextWrapping="Wrap">
-                        <TextBlock.Visibility>
-                            <MultiBinding Converter="{x:Static views:AllFalseToVisible.Instance}">
-                                <Binding Path="HasScene" />
-                                <Binding Path="IsOpening" />
-                            </MultiBinding>
-                        </TextBlock.Visibility>
-                        Pick a replay and press Open, or double-click it. The minimap shows where every ship went, what was spotted,
-                        capture points, smoke and the kill feed. It is read from the replay file only.
+                        </TextBlock.Style>
                     </TextBlock>
-                </Grid>
+                </DockPanel>
+                <DockPanel Grid.Row="1" VerticalAlignment="Top" Margin="0,1,0,0">
+                    <Border DockPanel.Dock="Right" Width="70" Height="4" CornerRadius="2" Background="{DynamicResource Border2}" VerticalAlignment="Center" Margin="6,0,0,0">
+                        <Border HorizontalAlignment="Left" CornerRadius="2"
+                                Width="{Binding HealthFraction, Converter={x:Static views:RatioToWidth.Instance}, ConverterParameter=70}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource Friendly}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEnemy}" Value="True"><Setter Property="Background" Value="{DynamicResource Enemy}" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- The points of a team as a bar towards the win score: yours fills from the left, the enemy's from the right -->
+        <DataTemplate x:Key="AllyBar">
+            <Border Height="6" CornerRadius="3" Background="{DynamicResource Border2}">
+                <Border CornerRadius="3" Background="{DynamicResource Friendly}" RenderTransformOrigin="0,0.5">
+                    <Border.RenderTransform><ScaleTransform ScaleX="{Binding AllyScoreFraction}" /></Border.RenderTransform>
+                </Border>
             </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="EnemyBar">
+            <Border Height="6" CornerRadius="3" Background="{DynamicResource Border2}">
+                <Border CornerRadius="3" Background="{DynamicResource Enemy}" RenderTransformOrigin="1,0.5">
+                    <Border.RenderTransform><ScaleTransform ScaleX="{Binding EnemyScoreFraction}" /></Border.RenderTransform>
+                </Border>
+            </Border>
+        </DataTemplate>
+
+        <!-- A capture point in the score line: its letter in the holder's colour, a ring of the capture progress. -->
+        <DataTemplate x:Key="CaptureChip">
+            <Grid Width="24" Height="24" Margin="2,0" ToolTip="{Binding Tip}" Background="Transparent">
+                <Ellipse x:Name="disc" Width="20" Height="20" Fill="{DynamicResource Input}" Stroke="{DynamicResource Border2}" StrokeThickness="1.5" />
+                <views:ProgressRing x:Name="ring" Progress="{Binding Progress}" Thickness="2.5" Width="24" Height="24" Foreground="{DynamicResource TextDim}" />
+                <TextBlock x:Name="letter" Text="{Binding Label}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding OwnerLevel}" Value="Ally">
+                    <Setter TargetName="disc" Property="Stroke" Value="{DynamicResource Friendly}" />
+                    <Setter TargetName="letter" Property="Foreground" Value="{DynamicResource Friendly}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding OwnerLevel}" Value="Enemy">
+                    <Setter TargetName="disc" Property="Stroke" Value="{DynamicResource Enemy}" />
+                    <Setter TargetName="letter" Property="Foreground" Value="{DynamicResource Enemy}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding InvaderLevel}" Value="Ally"><Setter TargetName="ring" Property="Foreground" Value="{DynamicResource Friendly}" /></DataTrigger>
+                <DataTrigger Binding="{Binding InvaderLevel}" Value="Enemy"><Setter TargetName="ring" Property="Foreground" Value="{DynamicResource Enemy}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Contested}" Value="True"><Setter TargetName="disc" Property="StrokeDashArray" Value="2 1.5" /></DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A playback speed in the drop-down, and in its closed box -->
+        <DataTemplate x:Key="SpeedItem">
+            <TextBlock Text="{Binding StringFormat={}{0}×}" />
+        </DataTemplate>
+
+        <!-- The playback speeds as segments -->
+        <DataTemplate x:Key="SpeedSegment">
+            <RadioButton Style="{StaticResource Segment}" GroupName="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Padding="0"
+                         Content="{Binding}" ContentStringFormat="{}{0}×" AutomationProperties.Name="{Binding StringFormat='Playback speed {0}×'}"
+                         Command="{Binding DataContext.SetSpeedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <RadioButton.IsChecked>
+                    <MultiBinding Converter="{x:Static views:AllEqual.Instance}" Mode="OneWay">
+                        <Binding />
+                        <Binding Path="DataContext.Speed" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                    </MultiBinding>
+                </RadioButton.IsChecked>
+            </RadioButton>
+        </DataTemplate>
+
+        <!-- Play / Pause, by the state of the playback -->
+        <Style x:Key="PlayButton" TargetType="Button" BasedOn="{StaticResource AccentButton}">
+            <Setter Property="ToolTip" Value="Play (Space)" />
+            <Setter Property="AutomationProperties.Name" Value="Play" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="ToolTip" Value="Pause (Space)" />
+                    <Setter Property="AutomationProperties.Name" Value="Pause" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PlayIcon" TargetType="Path" BasedOn="{StaticResource ButtonIcon}">
+            <Setter Property="Data" Value="{StaticResource IconPlay}" />
+            <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="11" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="Data" Value="{StaticResource IconPause}" />
+                    <Setter Property="Fill" Value="{x:Null}" />
+                    <Setter Property="StrokeThickness" Value="2.2" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PlayWord" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Text" Value="Play" />
+            <Setter Property="Margin" Value="7,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True"><Setter Property="Text" Value="Pause" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Full view / Exit full view -->
+        <Style x:Key="FullIcon" TargetType="Path" BasedOn="{StaticResource ButtonIcon}">
+            <Setter Property="Data" Value="{StaticResource IconFull}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFullView}" Value="True"><Setter Property="Data" Value="{StaticResource IconExitFull}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FullButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="ToolTip" Value="Full view: the replay list steps aside so the map gets its room (F; Esc to leave)" />
+            <Setter Property="AutomationProperties.Name" Value="Full view" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFullView}" Value="True">
+                    <Setter Property="ToolTip" Value="Exit full view: the replay list comes back (F or Esc)" />
+                    <Setter Property="AutomationProperties.Name" Value="Exit full view" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FullWord" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Text" Value="Full view" />
+            <Setter Property="Margin" Value="7,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFullView}" Value="True"><Setter Property="Text" Value="Exit full view" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The map layers: one tick box each -->
+        <DataTemplate x:Key="LayerBoxes">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <CheckBox Content="Trails" IsChecked="{Binding ShowTrails}" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="The last minute of every ship's course" />
+                <CheckBox Content="Names" IsChecked="{Binding ShowNames}" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="Ship names and health bars on the map" />
+                <CheckBox Content="Chat" IsChecked="{Binding ShowChat}" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="Show the latest chat lines on the map" />
+                <CheckBox Content="Debug" IsChecked="{Binding ShowDebug}" VerticalAlignment="Center"
+                          ToolTip="Show map bounds, world origin, a 100-unit grid, scale, zoom, camera and ship coordinates" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="16,10,16,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ============================================================ Page head: one line -->
+        <DockPanel MinHeight="32" LastChildFill="True">
+            <TextBlock DockPanel.Dock="Left" Text="Replays" Style="{StaticResource H1}" VerticalAlignment="Center" ToolTip="{Binding Summary}" />
+            <views:FitOrFallback x:Name="HeadButtons" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Command="{Binding OpenFolderCommand}" Margin="0,0,6,0" ToolTip="Open the replays folder" AutomationProperties.Name="Folder">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconFolder}" Style="{StaticResource ButtonIcon}" />
+                            <TextBlock Text="Folder" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ReloadCommand}" Margin="0,0,6,0" ToolTip="Read the replays folder again" AutomationProperties.Name="Reload">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconReload}" Style="{StaticResource ButtonIcon}" />
+                            <TextBlock Text="Reload" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ToggleFullViewCommand}" Margin="0,0,6,0" Style="{StaticResource FullButton}" IsEnabled="{Binding HasScene}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource FullIcon}" />
+                            <TextBlock Style="{StaticResource FullWord}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding OpenCommand}" CommandParameter="{x:Null}" Style="{StaticResource AccentButton}"
+                            ToolTip="Open the replay selected in the list (also: double-click, or Enter)" AutomationProperties.Name="Open selected">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconPlay}" Style="{StaticResource ButtonIcon}" StrokeThickness="0" Width="9" Height="10"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="Open selected" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <!-- Narrow: icons, with the names as tooltips -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource IconButton}" Command="{Binding OpenFolderCommand}" ToolTip="Folder: open the replays folder" AutomationProperties.Name="Folder">
+                        <Path Data="{StaticResource IconFolder}" Style="{StaticResource ButtonIcon}" Width="14" Height="14" />
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Command="{Binding ReloadCommand}" ToolTip="Reload: read the replays folder again" AutomationProperties.Name="Reload">
+                        <Path Data="{StaticResource IconReload}" Style="{StaticResource ButtonIcon}" Width="14" Height="14" />
+                    </Button>
+                    <Button Command="{Binding ToggleFullViewCommand}" IsEnabled="{Binding HasScene}" Margin="0,0,6,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                <Setter Property="ToolTip" Value="Full view: the replay list steps aside (F; Esc to leave)" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFullView}" Value="True"><Setter Property="ToolTip" Value="Exit full view (F or Esc)" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Path Style="{StaticResource FullIcon}" Width="14" Height="14" />
+                    </Button>
+                    <Button Content="Open" Command="{Binding OpenCommand}" CommandParameter="{x:Null}" Style="{StaticResource AccentButton}"
+                            ToolTip="Open selected: the replay selected in the list (also: double-click, or Enter)" AutomationProperties.Name="Open selected" />
+                </StackPanel>
+            </views:FitOrFallback>
+            <!-- Shown by the code-behind where the window has no room for every block -->
+            <Border x:Name="PartChoice" DockPanel.Dock="Right" Style="{StaticResource SegmentedHost}" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="ListChoice" GroupName="replayPart" Style="{StaticResource Segment}" Content="List" Padding="0" ToolTip="The replays in the folder"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=List}" />
+                    <RadioButton GroupName="replayPart" Style="{StaticResource Segment}" Content="Map" ToolTip="The minimap player with the score and the timeline"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Map}" />
+                    <RadioButton x:Name="DetailsChoice" GroupName="replayPart" Style="{StaticResource Segment}" Content="Details" ToolTip="Battle, kill feed, chat and ships"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Details}" />
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="SummaryText" Text="{Binding Summary}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="14,3,0,0"
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
         </DockPanel>
 
-        <!-- Teams and kill feed -->
-        <ScrollViewer x:Name="TeamsPanel" Grid.Column="2" Width="282" Padding="12,0,0,0" VerticalScrollBarVisibility="Auto"
-                      Visibility="{Binding ShowTeams, Converter={StaticResource BoolVis}}">
-            <StackPanel>
-                <Border Style="{StaticResource Card}" Margin="0,0,0,10">
-                    <StackPanel>
-                        <TextBlock Text="YOUR TEAM" Style="{StaticResource Dim}" FontSize="11" Margin="0,0,0,6" />
-                        <ItemsControl ItemsSource="{Binding Allies}" ItemTemplate="{StaticResource ShipRow}" Tag="{DynamicResource Friendly}" />
-                    </StackPanel>
+        <!-- ============================================================ The blocks -->
+        <Grid Grid.Row="1" Margin="0,10,0,0">
+        <views:FitRow x:Name="Body" Margin="0,0,-10,0" MinItemWidth="220">
+
+            <!-- The replay list: a filter, as many rows as fit, the pager -->
+            <Border x:Name="ListBlock" Padding="0" Margin="0,0,10,0" ClipToBounds="True">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="views:FitRow.StepOut" Value="3" />
+                        <Setter Property="views:FitRow.Weight" Value="1" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ReplayPart.List}"><Setter Property="views:FitRow.StepOut" Value="0" /></DataTrigger>
+                            <!-- Full view: no room taken, nothing to reach -->
+                            <DataTrigger Binding="{Binding IsFullView}" Value="True">
+                                <Setter Property="views:FitRow.Weight" Value="0" />
+                                <Setter Property="BorderThickness" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel LastChildFill="True" Visibility="{Binding IsFullView, Converter={StaticResource InvBoolVis}}">
+                    <TextBox DockPanel.Dock="Top" Style="{StaticResource FilterBox}" Tag="Filter by map or ship" Margin="10,10,10,6"
+                             Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Filter by map or ship"
+                             ToolTip="Lists only the replays whose map, ship or battle type contains these words" />
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,0,6,0" Height="36">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding Pages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock Text="{Binding Pages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="List" ItemsSource="{Binding Pages.Rows}" SelectedItem="{Binding Selected}" SelectionMode="Single" RowHeight="50"
+                                  HeadersVisibility="None" GridLinesVisibility="None" CanUserSortColumns="False" Background="Transparent" BorderThickness="0"
+                                  MouseDoubleClick="OnListDoubleClick" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Replays"
+                                  VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                  views:RowFit.Watch="True" views:RowFit.Capacity="{Binding Pages.PageSize, Mode=OneWayToSource}">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="10,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Tip}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <DockPanel LastChildFill="True">
+                                                    <TextBlock x:Name="OpenMark" DockPanel.Dock="Right" Text="OPEN" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource Accent}"
+                                                               VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Collapsed" ToolTip="This replay is on the map" />
+                                                    <TextBlock Text="{Binding Map}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                                <DockPanel Grid.Row="1" LastChildFill="True" Margin="0,2,0,0">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WhenShort}" Style="{StaticResource Dim}" FontSize="11.5" Margin="8,0,0,0" />
+                                                    <TextBlock Text="{Binding Ship}" Style="{StaticResource Dim}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Value="True">
+                                                    <DataTrigger.Binding>
+                                                        <MultiBinding Converter="{x:Static views:AllEqual.Instance}">
+                                                            <Binding Path="Entry.Path" />
+                                                            <Binding Path="DataContext.OpenPath" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                        </MultiBinding>
+                                                    </DataTrigger.Binding>
+                                                    <Setter TargetName="OpenMark" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- In place of the rows while there are none: reading, an empty folder, an unreadable one, a filter that hides all -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+                            <TextBlock Text="{Binding ListEmptyText}" Style="{StaticResource Dim}" TextAlignment="Center" TextWrapping="Wrap"
+                                       Visibility="{Binding ListEmptyText, Converter={StaticResource NullVis}}" />
+                            <StackPanel Visibility="{Binding IsFilteredEmpty, Converter={StaticResource BoolVis}}">
+                                <TextBlock Text="No replay matches the filter." Style="{StaticResource Dim}" TextAlignment="Center" TextWrapping="Wrap" />
+                                <Button Content="Clear filter" Command="{Binding ClearFilterCommand}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- The map: score line, minimap, legend; under it the timeline -->
+            <DockPanel x:Name="MapBlock" Margin="0,0,10,0" LastChildFill="True">
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
+                        <Setter Property="views:FitRow.StepOut" Value="2" />
+                        <Setter Property="views:FitRow.Weight" Value="2.2" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ReplayPart.Map}"><Setter Property="views:FitRow.StepOut" Value="0" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DockPanel.Style>
+
+                <Border x:Name="MapCard" Style="{StaticResource Card}" Padding="12,8,12,6" ClipToBounds="True">
+                    <DockPanel LastChildFill="True">
+                        <!-- Score: points and ships afloat of both teams, the capture points between them -->
+                        <Border x:Name="ScoreLine" DockPanel.Dock="Top" Height="28" Margin="0,0,0,4" Background="Transparent" ToolTip="{Binding ScoreTip}">
+                            <Border.Visibility>
+                                <MultiBinding Converter="{x:Static views:AllTrueToVisible.Instance}">
+                                    <Binding Path="HasScene" />
+                                    <Binding Path="HasScore" />
+                                </MultiBinding>
+                            </Border.Visibility>
+                            <views:FitOrFallback VerticalAlignment="Center">
+                                <!-- Wide: the team names, ships afloat, points, the bars and the capture points -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Rectangle Width="8" Height="8" RadiusX="2" RadiusY="2" Fill="{DynamicResource Friendly}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                        <TextBlock Text="Your team" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="Ships afloat of your team">
+                                            <Run Text="{Binding AllyAfloatText, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" afloat" Foreground="{DynamicResource TextDim}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding AllyScoreText}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Friendly}" VerticalAlignment="Center" Margin="10,0,8,0"
+                                                   Typography.NumeralAlignment="Tabular" ToolTip="Points of your team" />
+                                    </StackPanel>
+                                    <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource AllyBar}" MinWidth="60" Focusable="False" VerticalAlignment="Center" />
+                                    <ItemsControl Grid.Column="2" ItemsSource="{Binding Captures}" ItemTemplate="{StaticResource CaptureChip}" Focusable="False" Margin="6,0" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <ContentControl Grid.Column="3" Content="{Binding}" ContentTemplate="{StaticResource EnemyBar}" MinWidth="60" Focusable="False" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding EnemyScoreText}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Enemy}" VerticalAlignment="Center" Margin="8,0,10,0"
+                                                   Typography.NumeralAlignment="Tabular" ToolTip="Points of the enemy team" />
+                                        <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Ships afloat of the enemy team">
+                                            <Run Text="{Binding EnemyAfloatText, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" afloat" Foreground="{DynamicResource TextDim}" />
+                                        </TextBlock>
+                                        <TextBlock Text="Enemy" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Rectangle Width="8" Height="8" RadiusX="2" RadiusY="2" Fill="{DynamicResource Enemy}" VerticalAlignment="Center" Margin="7,0,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                                <!-- Narrow: ships afloat and points only, the names in the colours -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding AllyAfloatText}" Style="{StaticResource Dim}" VerticalAlignment="Center" ToolTip="Ships afloat of your team" />
+                                        <TextBlock Text="{Binding AllyScoreText}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Friendly}" VerticalAlignment="Center" Margin="6,0,6,0"
+                                                   Typography.NumeralAlignment="Tabular" ToolTip="Points of your team" />
+                                    </StackPanel>
+                                    <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource AllyBar}" MinWidth="16" Focusable="False" VerticalAlignment="Center" />
+                                    <ItemsControl Grid.Column="2" ItemsSource="{Binding Captures}" ItemTemplate="{StaticResource CaptureChip}" Focusable="False" Margin="4,0" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <ContentControl Grid.Column="3" Content="{Binding}" ContentTemplate="{StaticResource EnemyBar}" MinWidth="16" Focusable="False" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding EnemyScoreText}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Enemy}" VerticalAlignment="Center" Margin="6,0,6,0"
+                                                   Typography.NumeralAlignment="Tabular" ToolTip="Points of the enemy team" />
+                                        <TextBlock Text="{Binding EnemyAfloatText}" Style="{StaticResource Dim}" VerticalAlignment="Center" ToolTip="Ships afloat of the enemy team" />
+                                    </StackPanel>
+                                </Grid>
+                            </views:FitOrFallback>
+                        </Border>
+
+                        <!-- What the marks mean, where the card has room for it -->
+                        <views:FitOrFallback x:Name="Legend" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,2,0,0" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Dim}" FontSize="11" Foreground="{DynamicResource TextFaint}"
+                                       Text="Filled: spotted now · Hollow: last seen · ✕ sunk · Grey cloud: smoke · Arc: capture progress" />
+                            <TextBlock Style="{StaticResource Dim}" FontSize="11" Foreground="{DynamicResource TextFaint}"
+                                       Text="Filled: spotted · Hollow: last seen · ✕ sunk" />
+                        </views:FitOrFallback>
+
+                        <Grid>
+                            <views:ReplayCanvas x:Name="Minimap" Scene="{Binding Scene}" Time="{Binding Time}" ShowTrails="{Binding ShowTrails}"
+                                                ShowNames="{Binding ShowNames}" ShowDebug="{Binding ShowDebug}"
+                                                ToolTip="Mouse wheel: zoom at the pointer · drag: move · double-click: whole map" ToolTipService.InitialShowDelay="1500" />
+                            <!-- Latest chat over the map, as in the game -->
+                            <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="22,0,0,22" MaxWidth="360" Padding="8,5" CornerRadius="{DynamicResource RadiusSmall}"
+                                    Background="{DynamicResource ChatOverlay}" IsHitTestVisible="False">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RecentChat.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding ShowChat}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <ItemsControl ItemsSource="{Binding RecentChat}" ItemTemplate="{StaticResource ChatLine}" />
+                            </Border>
+
+                            <!-- Loading -->
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsOpening, Converter={StaticResource BoolVis}}">
+                                <ProgressBar IsIndeterminate="True" Width="160" Height="3" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Accent}" />
+                                <TextBlock Text="Opening the replay…" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                            </StackPanel>
+                            <!-- Error -->
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="16"
+                                        Visibility="{Binding Message, Converter={StaticResource NullVis}}">
+                                <Path Data="{StaticResource IconWarning}" Stroke="{DynamicResource StatusRed}" StrokeThickness="1.8" Width="22" Height="22" Stretch="Uniform"
+                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding Message}" Foreground="{DynamicResource StatusRed}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" />
+                            </StackPanel>
+                            <!-- Nothing open -->
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="16"
+                                        Visibility="{Binding ShowNothingOpen, Converter={StaticResource BoolVis}}">
+                                <Border Width="48" Height="48" CornerRadius="24" Background="{DynamicResource Input}" HorizontalAlignment="Center">
+                                    <Path Data="{StaticResource IconPlay}" Stroke="{DynamicResource Accent}" StrokeThickness="1.8" StrokeLineJoin="Round" Width="14" Height="16"
+                                          Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0" />
+                                </Border>
+                                <TextBlock Text="No replay open" Style="{StaticResource H2}" FontSize="15" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
+                                           Text="Pick a replay in the list and press Open, or double-click it. The minimap shows where every ship went, what was spotted, capture points, smoke and the kill feed, read from the replay file only." />
+                                <Button Content="{Binding OpenSelectedText}" Command="{Binding OpenCommand}" CommandParameter="{x:Null}" Style="{StaticResource AccentButton}"
+                                        HorizontalAlignment="Center" Margin="0,14,0,0" Visibility="{Binding Selected, Converter={StaticResource NullVis}}" />
+                            </StackPanel>
+                        </Grid>
+                    </DockPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Margin="0,0,0,10">
-                    <StackPanel>
-                        <TextBlock Text="ENEMY TEAM" Style="{StaticResource Dim}" FontSize="11" Margin="0,0,0,6" />
-                        <ItemsControl ItemsSource="{Binding Enemies}" ItemTemplate="{StaticResource ShipRow}" Tag="{DynamicResource Enemy}" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="KILLS" Style="{StaticResource Dim}" FontSize="11" Margin="0,0,0,6" />
-                        <TextBlock Text="No ships sunk yet." Style="{StaticResource Dim}" FontSize="11.5"
-                                   Visibility="{Binding Kills.Count, Converter={x:Static views:ZeroToVisible.Instance}}" />
-                        <ItemsControl ItemsSource="{Binding Kills}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,2">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="38" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding TimeText}" Style="{StaticResource Dim}" FontSize="11" Typography.NumeralAlignment="Tabular" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Killer}" Tag="{Binding KillerLevel}" Style="{StaticResource KillName}" />
-                                        <TextBlock Grid.Column="2" Text=" ✕ " Style="{StaticResource Dim}" FontSize="11" />
-                                        <TextBlock Grid.Column="3" Text="{Binding Victim}" Tag="{Binding VictimLevel}" Style="{StaticResource KillName}"
-                                                   ToolTip="{Binding VictimShip}" />
+            </DockPanel>
+
+            <!-- The battle details: battle, kill feed, chat, ships; a short window turns pages of whole cards -->
+            <Grid x:Name="DetailsBlock" Margin="0,0,10,0">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="views:FitRow.StepOut" Value="2" />
+                        <Setter Property="views:FitRow.Weight" Value="1.1" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ReplayPart.List}"><Setter Property="views:FitRow.StepOut" Value="3" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ReplayPart.Details}"><Setter Property="views:FitRow.StepOut" Value="0" /></DataTrigger>
+                            <!-- Nothing open: no details, no room taken -->
+                            <DataTrigger Binding="{Binding HasScene}" Value="False">
+                                <Setter Property="views:FitRow.Weight" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <DockPanel LastChildFill="True" Visibility="{Binding HasScene, Converter={StaticResource BoolVis}}">
+                    <DockPanel DockPanel.Dock="Top" Style="{StaticResource CardHead}" Margin="2,0,0,4"
+                               Visibility="{Binding HasPages, ElementName=SideDeck, Converter={StaticResource BoolVis}}">
+                        <ContentControl DockPanel.Dock="Right" Content="{Binding ElementName=SideDeck}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding PageText, ElementName=SideDeck}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="8,0" />
+                        <TextBlock Text="DETAILS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" ToolTip="More cards than the column has room for: the arrows turn them" />
+                    </DockPanel>
+                    <views:FitDeck x:Name="SideDeck">
+                        <!-- Battle -->
+                        <Border Style="{StaticResource Card}" Padding="14,6,14,10" Margin="0,0,0,8">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHead}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding BattleWhen}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                                    <TextBlock Text="BATTLE" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding BattleMap}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                                <TextBlock Text="{Binding BattleType}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,1,0,4" ToolTip="{Binding BattleType}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="22" />
+                                        <RowDefinition Height="22" />
+                                        <RowDefinition Height="22" />
+                                        <RowDefinition Height="22" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Your ship" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding YourShip}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"
+                                               ToolTip="{Binding Subtitle}" />
+                                    <TextBlock Grid.Row="1" Text="Result" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ResultText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Margin="12,0,0,0" FontWeight="SemiBold" ToolTip="The result as the game named it in the replay; a replay that stops before the end has none" />
+                                    <TextBlock Grid.Row="2" Text="Length" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LengthText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Margin="12,0,0,0" Typography.NumeralAlignment="Tabular" ToolTip="The length of the battle up to its result, or of the recording where it has no result" />
+                                    <TextBlock Grid.Row="3" Text="Game build" Style="{StaticResource Dim}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BuildText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               Typography.NumeralAlignment="Tabular" ToolTip="The game version the replay was recorded with" />
+                                </Grid>
+                                <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource StatusAmber}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="WordEllipsis"
+                                           MaxHeight="48" Margin="0,6,0,0" ToolTip="{Binding Warning}" Visibility="{Binding Warning, Converter={StaticResource NullVis}}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Kill feed -->
+                        <Border Style="{StaticResource Card}" Padding="14,6,14,8" Margin="0,0,0,8" MinHeight="112" views:FitDeck.Fill="True">
+                            <DockPanel LastChildFill="True">
+                                <DockPanel DockPanel.Dock="Top" Style="{StaticResource CardHead}">
+                                    <ContentControl DockPanel.Dock="Right" Content="{Binding KillPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" Margin="4,0,-6,0"
+                                                    Visibility="{Binding KillPages.HasPages, Converter={StaticResource BoolVis}}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding KillCountText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                                    <TextBlock Text="KILL FEED" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <views:FillHost>
+                                    <Grid>
+                                        <ItemsControl ItemsSource="{Binding KillPages.Rows}" ItemTemplate="{StaticResource KillLine}" Focusable="False"
+                                                      views:LineFit.Height="24" views:LineFit.Capacity="{Binding KillPages.PageSize, Mode=OneWayToSource}" />
+                                        <TextBlock Text="No ships sunk yet." Style="{StaticResource Dim}" FontSize="11.5" Margin="0,4,0,0"
+                                                   Visibility="{Binding KillPages.HasRows, Converter={StaticResource InvBoolVis}}" />
                                     </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                                </views:FillHost>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Chat -->
+                        <Border Style="{StaticResource Card}" Padding="14,6,14,8" Margin="0,0,0,8" MinHeight="112" views:FitDeck.Fill="True">
+                            <DockPanel LastChildFill="True">
+                                <DockPanel DockPanel.Dock="Top" Style="{StaticResource CardHead}">
+                                    <ContentControl DockPanel.Dock="Right" Content="{Binding ChatPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" Margin="4,0,-6,0"
+                                                    Visibility="{Binding ChatPages.HasPages, Converter={StaticResource BoolVis}}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ChatCountText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                               ToolTip="Messages up to the moment shown, of all in the replay; team and all" />
+                                    <TextBlock Text="CHAT" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <views:FillHost>
+                                    <Grid>
+                                        <ItemsControl ItemsSource="{Binding ChatPages.Rows}" ItemTemplate="{StaticResource ChatRowLine}"
+                                                      views:LineFit.Height="24" views:LineFit.Capacity="{Binding ChatPages.PageSize, Mode=OneWayToSource}" />
+                                        <TextBlock Text="{Binding ChatSummary}" Style="{StaticResource Dim}" FontSize="11.5" Margin="0,4,0,0"
+                                                   Visibility="{Binding ChatPages.HasRows, Converter={StaticResource InvBoolVis}}" />
+                                    </Grid>
+                                </views:FillHost>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Ships: both teams, health at the moment shown -->
+                        <Border Style="{StaticResource Card}" Padding="14,6,14,8" Margin="0,0,0,8" MinHeight="230" views:FitDeck.Fill="True">
+                            <DockPanel LastChildFill="True">
+                                <DockPanel DockPanel.Dock="Top" Style="{StaticResource CardHead}">
+                                    <ContentControl DockPanel.Dock="Right" Content="{Binding ShipPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" Margin="4,0,-6,0"
+                                                    Visibility="{Binding ShipPages.HasPages, Converter={StaticResource BoolVis}}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ShipPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                               Visibility="{Binding ShipPages.HasPages, Converter={StaticResource BoolVis}}" />
+                                    <TextBlock Text="SHIPS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center"
+                                               ToolTip="Both teams with their health at the moment shown; dimmed: out of sight, faded: sunk" />
+                                </DockPanel>
+                                <views:FillHost>
+                                    <ItemsControl ItemsSource="{Binding ShipPages.Rows}" Focusable="False"
+                                                  views:LineFit.Height="34" views:LineFit.Capacity="{Binding ShipPages.PageSize, Mode=OneWayToSource}" />
+                                </views:FillHost>
+                            </DockPanel>
+                        </Border>
+                    </views:FitDeck>
+                </DockPanel>
+            </Grid>
+        </views:FitRow>
+
+                <!-- Timeline under the map and the details (placed by the code-behind under the blocks on screen): clock, kill marks
+                     over the slider, replay time; the controls fold in a narrow window -->
+                <Border x:Name="Timeline" Style="{StaticResource Card}" Padding="12,6,12,8" VerticalAlignment="Bottom" IsEnabled="{Binding HasScene}">
                     <StackPanel>
-                        <TextBlock Text="CHAT" Style="{StaticResource Dim}" FontSize="11" Margin="0,0,0,6" />
-                        <TextBlock Text="{Binding ChatSummary}" Style="{StaticResource Dim}" FontSize="11.5"
-                                   Visibility="{Binding Chat.Count, Converter={x:Static views:ZeroToVisible.Instance}}" />
-                        <ScrollViewer x:Name="ChatScroll" MaxHeight="260" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Chat}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnChatClick" ToolTip="Jump to this message">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="38" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding TimeText}" Style="{StaticResource Dim}" FontSize="11" Margin="0,2,0,0"
-                                                       Typography.NumeralAlignment="Tabular" />
-                                            <ContentPresenter Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ChatLine}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                        <DockPanel LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding ClockText}" FontWeight="SemiBold" MinWidth="44" VerticalAlignment="Bottom" Margin="0,0,10,1"
+                                       Typography.NumeralAlignment="Tabular" ToolTip="Battle clock (time left in the battle)" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Bottom" Margin="10,0,0,2"
+                                       Typography.NumeralAlignment="Tabular" ToolTip="Replay time: where the replay is, of its length" />
+                            <StackPanel>
+                                <views:ReplayTimelineMarks Marks="{Binding Marks}" Height="10" Margin="7,0"
+                                                           ToolTip="Ships sunk: a tick in the colour of the side that sank the ship, a diamond where your ship sank one or was sunk" />
+                                <Slider Minimum="0" Maximum="{Binding Duration}" Value="{Binding Time}" IsMoveToPointEnabled="True"
+                                        SmallChange="1" LargeChange="30" ToolTip="Replay time: drag or click to jump" AutomationProperties.Name="Replay time" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <views:FitOrFallback x:Name="Controls" Margin="0,6,0,0">
+                            <!-- Wide: every control with its name, the layers as tick boxes -->
+                            <DockPanel LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Command="{Binding SkipCommand}" CommandParameter="-30" Margin="0,0,4,0" ToolTip="30 seconds back" AutomationProperties.Name="30 seconds back">
+                                        <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconRewind}" Style="{StaticResource ButtonIcon}" Width="10" /><TextBlock Text="30 s" Margin="6,0,0,0" /></StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding PlayPauseCommand}" MinWidth="84" Margin="0,0,4,0" Style="{StaticResource PlayButton}">
+                                        <StackPanel Orientation="Horizontal"><Path Style="{StaticResource PlayIcon}" /><TextBlock Style="{StaticResource PlayWord}" /></StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding SkipCommand}" CommandParameter="30" Margin="0,0,10,0" ToolTip="30 seconds on" AutomationProperties.Name="30 seconds on">
+                                        <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconAdvance}" Style="{StaticResource ButtonIcon}" Width="10" /><TextBlock Text="30 s" Margin="6,0,0,0" /></StackPanel>
+                                    </Button>
+                                    <Border Style="{StaticResource SegmentedHost}" Margin="0,0,10,0" ToolTip="Playback speed">
+                                        <ItemsControl ItemsSource="{Binding Speeds}" ItemTemplate="{StaticResource SpeedSegment}" Tag="speedWide" Focusable="False">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </Border>
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LayerBoxes}" Focusable="False" Margin="2,0,10,0" />
+                                </StackPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                            ToolTip="Mouse wheel on the map: zoom at the pointer · drag: move · double-click: whole map">
+                                    <TextBlock Text="Zoom" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <Button Content="−" Click="OnZoomOut" Padding="9,1" ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out" />
+                                    <TextBlock Text="{Binding CurrentZoom, ElementName=Minimap, StringFormat={}{0:0.0}×}" FontWeight="SemiBold" MinWidth="36"
+                                               TextAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                    <Button Content="+" Click="OnZoomIn" Padding="8,1" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in" />
+                                    <Button Click="OnZoomReset" Margin="6,0,0,0" ToolTip="Show the whole map (0 or double-click)" AutomationProperties.Name="Whole map">
+                                        <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconWholeMap}" Style="{StaticResource ButtonIcon}" /><TextBlock Text="Whole map" Margin="7,0,0,0" /></StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </DockPanel>
+                            <views:FitOrFallback>
+                                <!-- Middle: the layers in the View menu -->
+                                <DockPanel LastChildFill="False">
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Command="{Binding SkipCommand}" CommandParameter="-30" Margin="0,0,4,0" ToolTip="30 seconds back" AutomationProperties.Name="30 seconds back">
+                                            <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconRewind}" Style="{StaticResource ButtonIcon}" Width="10" /><TextBlock Text="30 s" Margin="6,0,0,0" /></StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding PlayPauseCommand}" MinWidth="84" Margin="0,0,4,0" Style="{StaticResource PlayButton}">
+                                            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource PlayIcon}" /><TextBlock Style="{StaticResource PlayWord}" /></StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding SkipCommand}" CommandParameter="30" Margin="0,0,10,0" ToolTip="30 seconds on" AutomationProperties.Name="30 seconds on">
+                                            <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconAdvance}" Style="{StaticResource ButtonIcon}" Width="10" /><TextBlock Text="30 s" Margin="6,0,0,0" /></StackPanel>
+                                        </Button>
+                                        <Border Style="{StaticResource SegmentedHost}" Margin="0,0,10,0" ToolTip="Playback speed">
+                                            <ItemsControl ItemsSource="{Binding Speeds}" ItemTemplate="{StaticResource SpeedSegment}" Tag="speedMiddle" Focusable="False">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </Border>
+                                        <ToggleButton x:Name="ViewToggle" Style="{StaticResource Chip}" Margin="0,0,10,0" AutomationProperties.Name="Map layers"
+                                                      ToolTip="Map layers: trails, names, chat, debug">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconEye}" Style="{StaticResource ButtonIcon}" Width="13" Margin="0,0,6,0" />
+                                                <TextBlock Text="View" />
+                                                <TextBlock Text="{Binding ViewText}" Style="{StaticResource Dim}" FontWeight="Normal" Margin="6,0,0,0" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <Popup IsOpen="{Binding IsChecked, ElementName=ViewToggle}" PlacementTarget="{Binding ElementName=ViewToggle}" Placement="Top"
+                                               StaysOpen="False" AllowsTransparency="True">
+                                            <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                                                    Padding="12,10" Margin="0,0,0,2">
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LayerBoxes}" Focusable="False" />
+                                            </Border>
+                                        </Popup>
+                                    </StackPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                ToolTip="Mouse wheel on the map: zoom at the pointer · drag: move · double-click: whole map">
+                                        <Button Content="−" Click="OnZoomOut" Padding="9,1" ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out" />
+                                        <TextBlock Text="{Binding CurrentZoom, ElementName=Minimap, StringFormat={}{0:0.0}×}" FontWeight="SemiBold" MinWidth="36"
+                                                   TextAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                        <Button Content="+" Click="OnZoomIn" Padding="8,1" ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in" />
+                                        <Button Click="OnZoomReset" Margin="6,0,0,0" ToolTip="Show the whole map (0 or double-click)" AutomationProperties.Name="Whole map">
+                                            <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconWholeMap}" Style="{StaticResource ButtonIcon}" /><TextBlock Text="Whole map" Margin="7,0,0,0" /></StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </DockPanel>
+                                <!-- Narrow: icons, the speed as a drop-down, the layers in the View menu -->
+                                <DockPanel LastChildFill="False">
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource IconButton}" Command="{Binding SkipCommand}" CommandParameter="-30" ToolTip="30 seconds back">
+                                            <Path Data="{StaticResource IconRewind}" Style="{StaticResource ButtonIcon}" />
+                                        </Button>
+                                        <Button Command="{Binding PlayPauseCommand}" Margin="2,0" Padding="10,0" Style="{StaticResource PlayButton}">
+                                            <Path Style="{StaticResource PlayIcon}" />
+                                        </Button>
+                                        <Button Style="{StaticResource IconButton}" Command="{Binding SkipCommand}" CommandParameter="30" ToolTip="30 seconds on" Margin="0,0,6,0">
+                                            <Path Data="{StaticResource IconAdvance}" Style="{StaticResource ButtonIcon}" />
+                                        </Button>
+                                        <ComboBox ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}" ItemTemplate="{StaticResource SpeedItem}" MinWidth="62" Width="62" Margin="0,0,6,0"
+                                                  AutomationProperties.Name="Playback speed" ToolTip="Playback speed" />
+                                        <ToggleButton x:Name="ViewToggleShort" Style="{StaticResource Chip}" AutomationProperties.Name="Map layers"
+                                                      ToolTip="{Binding ViewText, StringFormat='Map layers: trails, names, chat, debug ({0} on)'}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconEye}" Style="{StaticResource ButtonIcon}" Width="13" Margin="0,0,5,0" />
+                                                <TextBlock Text="View" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <Popup IsOpen="{Binding IsChecked, ElementName=ViewToggleShort}" PlacementTarget="{Binding ElementName=ViewToggleShort}" Placement="Top"
+                                               StaysOpen="False" AllowsTransparency="True">
+                                            <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                                                    Padding="12,10" Margin="0,0,0,2">
+                                                <StackPanel>
+                                                    <CheckBox Content="Trails" IsChecked="{Binding ShowTrails}" Margin="0,0,0,6" />
+                                                    <CheckBox Content="Names" IsChecked="{Binding ShowNames}" Margin="0,0,0,6" />
+                                                    <CheckBox Content="Chat" IsChecked="{Binding ShowChat}" Margin="0,0,0,6" ToolTip="Show the latest chat lines on the map" />
+                                                    <CheckBox Content="Debug" IsChecked="{Binding ShowDebug}"
+                                                              ToolTip="Show map bounds, world origin, a 100-unit grid, scale, zoom, camera and ship coordinates" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Popup>
+                                    </StackPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource IconButton}" Click="OnZoomOut" ToolTip="Zoom out (−)" Content="−" FontSize="15" />
+                                        <TextBlock Text="{Binding CurrentZoom, ElementName=Minimap, StringFormat={}{0:0.0}×}" FontWeight="SemiBold" MinWidth="32"
+                                                   TextAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                                        <Button Style="{StaticResource IconButton}" Click="OnZoomIn" ToolTip="Zoom in (+)" Content="+" FontSize="15" />
+                                        <Button Style="{StaticResource IconButton}" Click="OnZoomReset" ToolTip="Whole map (0 or double-click)">
+                                            <Path Data="{StaticResource IconWholeMap}" Style="{StaticResource ButtonIcon}" />
+                                        </Button>
+                                    </StackPanel>
+                                </DockPanel>
+                            </views:FitOrFallback>
+                        </views:FitOrFallback>
                     </StackPanel>
                 </Border>
-            </StackPanel>
-        </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>
