@@ -260,6 +260,16 @@ foretop/
   tests/Foretop.App.Tests/   app layer (AppFixture: UI thread, App.xaml resources, AppHost on a temporary data folder)
 ```
 
+### Live Battle and the battle page: one view, two instances
+
+`ShellViewModel` holds two `LiveBattleViewModel`s, both shown by `LiveBattleView`: `Live` (the Live Battle page:
+the running battle, a file opened with Open replay…, or the waiting state) and `Battle` (`recordedPage: true`, the
+page `Page.Battle` under Battle History: a recorded battle from `BattleHistoryStore`). `Page.Battle` has no sidebar
+entry; `NavMark.Within` gives Battle History the selected look while it is open. The recorded instance ignores a
+battle that starts (it only offers the way to Live Battle), never saves a load, and can delete its record
+(`BattleHistoryStore.Delete`, after `ConfirmDelete`). Both save columns and the statistics filter to the same
+settings; `ApplySavedChoices` makes each follow what the other saved.
+
 ### Live Battle page: how everything fits
 
 The page has to show 12 players a team without scrolling at a text size of 150 % on a 1920 × 1080 screen, where the
@@ -280,6 +290,8 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
   uses it twice (every control → Sort and a Filters button with a summary → the two without texts), the header once
   (the battle-type and tier chips step out). The child not shown is `Hidden`, so it takes no focus and no clicks.
 - The strip with the team averages is a one-line `WrapPanel` that clips: a figure that would wrap is not shown.
+- **`FitStack`** (a panel): a vertical stack that hides its last children whole where they have no room. The waiting
+  state between battles uses it, so the explanation of how detection works steps out in a short window.
 
 `LiveBattleLayoutTests` lays the page out at 1064 × 620 and at 1700 × 900 and checks rows, lines, mirror order and
 the toolbar; `RowLayoutTests`, `ColumnLayoutTests` and `LiveColumnsTests` cover the arithmetic.

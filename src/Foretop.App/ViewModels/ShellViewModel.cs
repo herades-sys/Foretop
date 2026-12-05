@@ -20,6 +20,9 @@ public enum Page
     Replays,
     Analytics,
     Settings,
+
+    /// <summary>A recorded battle. Not in the sidebar: it belongs to Battle History, which stays marked.</summary>
+    Battle,
 }
 
 public sealed partial class ShellViewModel : ObservableObject
@@ -34,6 +37,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         _host = host;
         Live = new LiveBattleViewModel(host);
+        Battle = new LiveBattleViewModel(host, recordedPage: true);
         Settings = new SettingsViewModel(host);
         Profiles = new ProfileViewModel(host);
         History = new HistoryViewModel(host);
@@ -62,13 +66,36 @@ public sealed partial class ShellViewModel : ObservableObject
         Statistics.ProfileRequested += OpenProfile;
         PlayerSearch.ProfileRequested += OpenProfile;
         Clans.ProfileRequested += (name, region) => OpenProfile(name, region);
-        Live.ClanRequested += (tag, region) =>
+        void OpenClan(string tag, Region region)
         {
             SelectedPage = Page.Clans;
             Clans.OpenTagAsync(tag, region).LogFailure(_host.Log, "Opening a clan");
-        };
+        }
+        void HistoryChanged()
+        {
+            History.MarkDirty();
+            Statistics.MarkDirty();
+            Dashboard.MarkDirty();
+        }
+        Live.ClanRequested += OpenClan;
         Dashboard.ProfileRequested += OpenProfile;
-        Live.HistoryChanged += () => { History.MarkDirty(); Statistics.MarkDirty(); Dashboard.MarkDirty(); };
+        Live.HistoryChanged += HistoryChanged;
+        // The battle page under Battle History: a recorded battle, with the same tables as Live Battle.
+        Battle.ProfileRequested += (name, region) => OpenProfile(name, region);
+        Battle.ClanRequested += OpenClan;
+        Battle.HistoryChanged += HistoryChanged;
+        Battle.PageRequested += p => SelectedPage = p;
+        Battle.BattleDeleted += () =>
+        {
+            SelectedPage = Page.History;
+            // Back and Forward do not lead to the page of a battle that is gone.
+            _back.RemoveAll(p => p == Page.Battle);
+            _forward.RemoveAll(p => p == Page.Battle);
+            while (_back.Count > 0 && _back[^1] == SelectedPage) _back.RemoveAt(_back.Count - 1);
+            CanGoBack = _back.Count > 0;
+            CanGoForward = _forward.Count > 0;
+        };
+        Live.RecordedRequested += OpenRecorded;
         // Your result (and PR) for a battle arrives about 30 s after it ends: Battle History shows it then.
         host.Results.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
@@ -97,6 +124,7 @@ public sealed partial class ShellViewModel : ObservableObject
             if (SelectedPage == Page.History) History.EnsureLoadedAsync().LogFailure(_host.Log, "Loading Battle History");
             Replays.RefreshNames();
             Live.RefreshNames();
+            Battle.RefreshNames();
         });
         History.OpenRequested += OpenRecorded;
         Dashboard.BattleRequested += OpenRecorded;
@@ -138,6 +166,12 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     public LiveBattleViewModel Live { get; }
+
+    /// <summary>A recorded battle, opened from Battle History (or the Dashboard, Analytics, a profile).</summary>
+    public LiveBattleViewModel Battle { get; }
+
+    /// <summary>The battle page is open: Battle History stays marked in the sidebar.</summary>
+    public bool IsBattlePage => SelectedPage == Page.Battle;
     public SettingsViewModel Settings { get; }
     public ProfileViewModel Profiles { get; }
     public HistoryViewModel History { get; }
@@ -227,10 +261,11 @@ public sealed partial class ShellViewModel : ObservableObject
 
     internal bool IsRefreshingStatus => _statusTimer.IsEnabled;
 
-    private void OpenRecorded(Core.Data.BattleRecord record)
+    /// <summary>Opens a recorded battle on its own page under Battle History; Live Battle keeps what it shows.</summary>
+    internal void OpenRecorded(Core.Data.BattleRecord record)
     {
-        Live.ShowStored(record);
-        SelectedPage = Page.Live;
+        Battle.ShowStored(record);
+        SelectedPage = Page.Battle;
     }
 
     partial void OnSelectedPageChanged(Page oldValue, Page newValue)
@@ -251,6 +286,7 @@ public sealed partial class ShellViewModel : ObservableObject
         if (newValue == Page.Dashboard) Dashboard.EnsureLoadedAsync().LogFailure(_host.Log, "Loading the Dashboard");
         Dashboard.SetShown(_windowShown && newValue == Page.Dashboard);
         if (newValue == Page.Live) Live.OnShown();
+        if (oldValue == Page.Battle || newValue == Page.Battle) OnPropertyChanged(nameof(IsBattlePage));
         if (newValue == Page.PlayerSearch) PlayerSearch.OnShown();
         if (newValue == Page.Clans) Clans.OnShown();
         if (newValue == Page.Ships) Ships.OnShown();
@@ -305,6 +341,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Page.Replays => Replays,
         Page.Analytics => Analytics,
         Page.Settings => Settings,
+        Page.Battle => Battle,
         _ => Dashboard,
     };
 
@@ -322,6 +359,7 @@ public sealed partial class ShellViewModel : ObservableObject
             Page.Replays => (null, "Replays"),
             Page.Analytics => (null, "Analytics"),
             Page.Settings => (null, "Settings"),
+            Page.Battle => ("Battle History", "Battle"),
             _ => (null, ""),
         };
     }

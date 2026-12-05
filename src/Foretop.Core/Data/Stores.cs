@@ -276,6 +276,19 @@ public sealed class BattleHistoryStore(Database db)
         return Read(cmd).FirstOrDefault();
     }
 
+    /// <summary>
+    /// Removes one recorded battle: its roster and the statistics saved with it. Your own result of that battle is
+    /// kept in another table (battle_results) and stays. False when there was no such battle.
+    /// </summary>
+    public bool Delete(long id)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "DELETE FROM battles WHERE id = $id";
+        cmd.Parameters.AddWithValue("$id", id);
+        return cmd.ExecuteNonQuery() > 0;
+    }
+
     public BattleRecord? GetByKey(string battleKey)
     {
         using var c = db.Open();

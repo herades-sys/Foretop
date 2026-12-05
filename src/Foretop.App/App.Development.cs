@@ -79,9 +79,9 @@ public partial class App
             };
             diag.Start();
         }
-        // --open-latest-history: shows the newest recorded battle
+        // --open-latest-history: shows the newest recorded battle (on the battle page under Battle History)
         if (args.Contains("--open-latest-history") && ((App)Current)._host?.History.List(1).FirstOrDefault() is { } latest)
-            shell.Live.ShowStored(latest);
+            shell.OpenRecorded(latest);
 
         if (Arg("--open") is { } file && System.IO.File.Exists(file))
         {

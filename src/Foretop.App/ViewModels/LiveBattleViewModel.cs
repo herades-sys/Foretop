@@ -58,9 +58,11 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     private bool _isLive;
     private bool _dirty;
 
-    public LiveBattleViewModel(AppHost host)
+    /// <param name="recordedPage">True for the battle page under Battle History (see <see cref="IsRecordedPage"/>).</param>
+    public LiveBattleViewModel(AppHost host, bool recordedPage = false)
     {
         _host = host;
+        IsRecordedPage = recordedPage;
         _ui = Dispatcher.CurrentDispatcher;
 
         FriendlyView = MakeView(FriendlyRows);
@@ -111,6 +113,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         {
             UpdateNotice();
             UpdateWaiting();
+            ApplySavedChoices(s);
             if (s.CompactMode == compact && s.ShowWowsKarma == karma) return;
             (compact, karma) = (s.CompactMode, s.ShowWowsKarma);
             OnPropertyChanged(nameof(CompactMode));
@@ -130,10 +133,35 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     /// <summary>The game is in a battle, whatever roster this page shows: the mark on the page's navigation entry.</summary>
     public bool HasRunningBattle => _running is not null;
 
+    /// <summary>
+    /// This is the battle page under Battle History, not Live Battle: it shows recorded battles only. A battle that
+    /// starts goes to the Live Battle page and leaves the one open here alone.
+    /// </summary>
+    public bool IsRecordedPage { get; }
+
+    public string PageTitle => IsRecordedPage ? "Battle" : "Live Battle";
+
+    /// <summary>Between battles on Live Battle: what the game is doing.</summary>
+    public bool ShowWaiting => !HasBattle && !IsRecordedPage;
+
+    /// <summary>The battle page with nothing on it (the battle was deleted).</summary>
+    public bool ShowNoBattle => !HasBattle && IsRecordedPage;
+
+    partial void OnHasBattleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowWaiting));
+        OnPropertyChanged(nameof(ShowNoBattle));
+    }
+
     internal void OnBattleStarted(ArenaInfo info)
     {
         _running = info;
         OnPropertyChanged(nameof(HasRunningBattle));
+        if (IsRecordedPage)
+        {
+            OnPropertyChanged(nameof(CanReturnToLive));
+            return;
+        }
         ShowBattle(info, live: true);
     }
 
@@ -241,23 +269,31 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         }.Where(x => !string.IsNullOrEmpty(x)));
     }
 
+    /// <summary>Raised when a recorded battle is to be opened: it has a page of its own under Battle History.</summary>
+    public event Action<Core.Data.BattleRecord>? RecordedRequested;
+
     [RelayCommand]
     private void OpenLastBattle()
     {
-        if (_lastBattle is { } record) ShowStored(record);
+        if (_lastBattle is { } record) RecordedRequested?.Invoke(record);
     }
+
+    [RelayCommand]
+    private void OpenHistory() => PageRequested?.Invoke(Page.History);
 
     [RelayCommand]
     private void OpenSettings() => PageRequested?.Invoke(Page.Settings);
 
     /// <summary>True while a battle is running and another roster (a recorded battle, a file) is on screen.</summary>
-    public bool CanReturnToLive => _running is { } r && !(_isLive && _arena?.BattleKey == r.BattleKey);
+    public bool CanReturnToLive => _running is { } r && (IsRecordedPage || !(_isLive && _arena?.BattleKey == r.BattleKey));
 
     /// <summary>Shows the running battle again. Statistics loaded for it before come from the cache.</summary>
     [RelayCommand]
     private void BackToLiveBattle()
     {
-        if (CanReturnToLive) ShowBattle(_running!, live: true);
+        if (!CanReturnToLive) return;
+        if (IsRecordedPage) PageRequested?.Invoke(Page.Live); // the running battle is on its own page
+        else ShowBattle(_running!, live: true);
     }
 
     /// <summary>Raised when a new battle is shown, so the shell can switch to this page.</summary>
@@ -485,9 +521,39 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     /// <summary>False in development runs (--stats-filter), which must not change the saved choice.</summary>
     public bool PersistStatsFilter { get; set; } = true;
 
+    private bool _applyingSaved;
+
+    /// <summary>
+    /// The other battle page (Live Battle, or the battle page under Battle History) saved its columns or its
+    /// statistics filter: this one follows, so both show a battle the same way. Nothing is saved from here.
+    /// </summary>
+    private void ApplySavedChoices(AppSettings s)
+    {
+        if (_applyingSaved) return;
+        _applyingSaved = true;
+        try
+        {
+            if (PersistColumns)
+            {
+                var saved = LiveColumns.Migrate(s.HiddenLiveColumns);
+                var mine = HiddenKeys();
+                if (saved.Count != mine.Count || !mine.All(saved.Contains)) SetHiddenColumns(saved);
+            }
+            if (!PersistStatsFilter) return;
+            if (RememberStatsFilter != s.RememberStatsFilter) RememberStatsFilter = s.RememberStatsFilter;
+            if (s.RememberStatsFilter && StatsFilterOptions.FirstOrDefault(o => o.MinTier == s.StatsMinTier) is { } filter && filter != SelectedStatsFilter)
+                SelectedStatsFilter = filter;
+            if (GameModeOptions.FirstOrDefault(o => o.Key == s.StatsMode) is { } mode && mode != SelectedGameMode) SelectedGameMode = mode;
+        }
+        finally
+        {
+            _applyingSaved = false;
+        }
+    }
+
     private void SaveStatsFilter()
     {
-        if (!PersistStatsFilter) return;
+        if (!PersistStatsFilter || _applyingSaved) return;
         var cur = _host.Settings.Current;
         var tier = RememberStatsFilter ? StatsMinTier : 0;
         var mode = SelectedGameMode.Key;
@@ -579,7 +645,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         OnPropertyChanged(nameof(ColumnButtonText));
         OnPropertyChanged(nameof(ShowShipLine));
         OnPropertyChanged(nameof(ShowAccountLine));
-        if (!PersistColumns) return;
+        if (!PersistColumns || _applyingSaved) return;
         var cur = _host.Settings.Current.HiddenLiveColumns ?? [];
         if (cur.Count == keys.Count && cur.All(k => keys.Contains(k, StringComparer.OrdinalIgnoreCase))) return;
         var s = _host.Settings.Clone();
@@ -631,6 +697,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     private void ShowBattle(ArenaInfo info, bool live, Core.Data.BattleRecord? stored, bool save = true, Region? region = null)
     {
         _viewingRecorded = null;
+        OnPropertyChanged(nameof(IsCurrentOverRecorded));
         _loadCts?.Cancel();
         _loadCts = new CancellationTokenSource();
         var ct = _loadCts.Token;
@@ -673,7 +740,10 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         HasBattle = true;
         IsInBattle = live;
         MapName = info.MapName;
-        SourceText = live ? "Live" : stored is null ? "From file" : "From history";
+        SourceText = live ? "Live"
+            : stored is null ? IsRecordedPage ? "Today's statistics" : "From file"
+            : !IsRecordedPage ? "From history"
+            : stored.Source == "live" ? "Live recording" : "From a replay";
         BattleTypeText = BattleTypes.Label(info.BattleType, info.MatchGroup);
         ScenarioText = BattleTypes.ScenarioLabel(info.ScenarioName);
         RegionChipText = battleRegion switch { Region.Eu => "EU", Region.Na => "NA", Region.Asia => "ASIA", _ => battleRegion.ToString() };
@@ -682,7 +752,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         {
             info.StartedAt?.ToString("g"),
             self is null ? null : $"{self.Name} in {self.ShipNameShown}",
-            stored is null ? null : $"stats as of {stored.DetectedAt.LocalDateTime:g}",
+            stored is null ? null : $"statistics as captured {stored.DetectedAt.LocalDateTime:g}",
+            stored is null && IsRecordedPage ? "not saved: the recorded statistics stay as they are" : null,
             stored is { OthersRemoved: true } ? $"other players removed after {Core.Data.PrivacyCleanup.RetentionDays} days (privacy)" : null,
             Regions.Label(battleRegion),
             info.ClientVersion is null ? null : "client " + info.ClientVersion.Replace(", ", "."),
@@ -970,7 +1041,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         Notice = _host.Settings.LoadNote is not null && !_host.Api.HasApplicationId
             ? "The settings file could not be read, so Foretop started with default settings (details are in the log). Enter your application ID again in Settings."
             : !_host.Api.HasApplicationId
-            ? HasBattle
+            ? HasBattle && _stored is null
                 ? "Ships and players are shown. Their statistics need a Wargaming application ID (free at developers.wargaming.net)."
                 : "No Wargaming application ID set — statistics cannot load. Add one in Settings (free at developers.wargaming.net)."
             : _host.DatabaseArchivedTo is { } dir
@@ -1132,6 +1203,84 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         return sb.ToString();
     }
 
+    /// <summary>Today's statistics are shown over a recorded battle (after Refresh); the recorded ones are one click away.</summary>
+    public bool IsCurrentOverRecorded => _viewingRecorded is not null;
+
+    public string RefreshTip => IsRecordedPage
+        ? "Show this roster with today's statistics. The statistics recorded with the battle stay as they are."
+        : "Fetch fresh statistics, ignoring the cache";
+
+    /// <summary>Back from today's statistics to the ones recorded with the battle.</summary>
+    [RelayCommand]
+    private void ShowRecordedStatistics()
+    {
+        if (_viewingRecorded is { } record) ShowStored(record);
+    }
+
+    // ------------------------------------------------------------------ deleting a recorded battle
+
+    /// <summary>Asks before a recorded battle is deleted (a yes/no question, No by default); tests answer in its place.</summary>
+    internal Func<string, bool> ConfirmDelete { get; set; } = text =>
+        Views.MessageDialog.Show(text, "Delete this battle?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    /// <summary>Raised after the battle on this page was deleted from the history.</summary>
+    public event Action? BattleDeleted;
+
+    /// <summary>
+    /// Deletes the recorded battle on this page from the history, after asking. Only the roster and the statistics
+    /// recorded with it go; your own result of the battle and the replay file stay.
+    /// </summary>
+    [RelayCommand]
+    private void DeleteBattle()
+    {
+        if ((_stored ?? _viewingRecorded) is not { } record) return;
+        if (_running?.BattleKey == record.BattleKey)
+        {
+            Views.MessageDialog.Show("This battle is still running, so Foretop would record it again. It can be deleted once it has ended.",
+                "Foretop", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var what = string.Join(", ", new[] { MapName, BattleTypeText, record.When.LocalDateTime.ToString("g") }.Where(s => !string.IsNullOrEmpty(s)));
+        if (!ConfirmDelete($"Delete this battle from the history?{Environment.NewLine}{Environment.NewLine}{what}{Environment.NewLine}{Environment.NewLine}"
+            + "Its roster and the statistics recorded with it are removed for good; this cannot be undone. "
+            + "Your own result of the battle (where Foretop has one) stays in Your results and Analytics, and the replay file is not touched."))
+            return;
+        try
+        {
+            _host.History.Delete(record.Id);
+        }
+        catch (Exception ex)
+        {
+            _host.Log.LogError(ex, "Deleting battle {Id} failed", record.Id);
+            Views.MessageDialog.Show("The battle could not be deleted: " + FriendlyError.Of(ex), "Foretop", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        CloseBattle();
+        HistoryChanged?.Invoke();
+        BattleDeleted?.Invoke();
+    }
+
+    /// <summary>Takes the battle off the page.</summary>
+    private void CloseBattle()
+    {
+        _loadCts?.Cancel();
+        (_arena, _stored, _viewingRecorded, _sessionKey, _loaded) = (null, null, null, null, null);
+        _retried.Clear();
+        _rowsByName.Clear();
+        FriendlyRows.Clear();
+        EnemyRows.Clear();
+        _loadRunning = false;
+        UpdateLoadProgress();
+        ShowComparison = false;
+        HasBattle = false;
+        IsInBattle = false;
+        MapName = "";
+        UpdateTeamSummaries();
+        UpdateNotice();
+        OnPropertyChanged(nameof(IsCurrentOverRecorded));
+        OnPropertyChanged(nameof(CanReturnToLive));
+    }
+
     [RelayCommand]
     private void Refresh()
     {
@@ -1143,6 +1292,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             var recorded = _stored ?? _viewingRecorded!;
             ShowBattle(_arena, live: false, stored: null, save: false, region: recorded.Region);
             _viewingRecorded = recorded;
+            OnPropertyChanged(nameof(IsCurrentOverRecorded));
             return;
         }
         _loadCts?.Cancel();

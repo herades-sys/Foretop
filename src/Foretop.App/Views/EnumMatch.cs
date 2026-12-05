@@ -24,6 +24,17 @@ public static class NavMark
     public static bool GetShow(System.Windows.DependencyObject o) => (bool)o.GetValue(ShowProperty);
 
     public static void SetShow(System.Windows.DependencyObject o, bool value) => o.SetValue(ShowProperty, value);
+
+    /// <summary>
+    /// The page on screen belongs to this entry without being its own page (a recorded battle under Battle History):
+    /// the entry looks selected, and a click on it still leads to its page.
+    /// </summary>
+    public static readonly System.Windows.DependencyProperty WithinProperty = System.Windows.DependencyProperty.RegisterAttached(
+        "Within", typeof(bool), typeof(NavMark), new System.Windows.PropertyMetadata(false));
+
+    public static bool GetWithin(System.Windows.DependencyObject o) => (bool)o.GetValue(WithinProperty);
+
+    public static void SetWithin(System.Windows.DependencyObject o, bool value) => o.SetValue(WithinProperty, value);
 }
 
 /// <summary>Window-level commands.</summary>

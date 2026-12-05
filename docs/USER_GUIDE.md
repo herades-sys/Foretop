@@ -52,7 +52,7 @@ the game's files, only its statistics are missing.
 
 The page shows a whole battle without scrolling, also at a large text size:
 
-- **Header line**: the map, where the roster comes from (LIVE, From file, From history), the battle type, the tiers
+- **Header line**: the map, where the roster comes from (LIVE, From file), the battle type, the tiers
   in the battle and the team size, then date, server and client version. On the right: **Comparison**, **Refresh**
   and **Open replay…** (and **Back to current battle** while a battle runs and another roster is on screen).
 - **Strip below it**: each team's average PR, win rate, damage and battles on either side of the estimated strength
@@ -238,7 +238,14 @@ statistics at that moment.
 
 - **Battle History** lists them with team averages. Double-click (or select a row and press Enter, as in every
   table that opens on a double-click) to see the full
-  rosters again. Select two (Ctrl+click) to compare them. **YOUR PR** is your Personal Rating in that one battle:
+  rosters again, on a page of their own (**Battle History › Battle**): the same tables, find box, filters, columns
+  and **Export** as Live Battle, with the statistics captured at the time. The header says *Live recording* or
+  *From a replay*. **Refresh** shows the same roster with today's statistics without changing the record, and
+  **Recorded statistics** leads back. **Delete** removes the battle from the history after a question: its roster
+  and the statistics recorded with it are gone for good; your own result of the battle (Your results, Analytics)
+  and the replay file stay. Live Battle is not touched by any of this: a battle that starts while you read an old
+  one goes to Live Battle (**Back to current battle** leads there). Back in the list, select two (Ctrl+click) to
+  compare them. **YOUR PR** is your Personal Rating in that one battle:
   the wows-numbers formula on the battle's damage, kills and result, with the expected values of that day
   (calculated by Foretop, the same battle rating as in Analytics; a single battle varies a lot). It appears about
   30 s after the battle, once Wargaming counts it ("…" until then). "—" when there is no own result (replays), when

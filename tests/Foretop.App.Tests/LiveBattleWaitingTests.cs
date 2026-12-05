@@ -86,7 +86,7 @@ public class LiveBattleWaitingTests(AppFixture app)
     }
 
     [Fact]
-    public Task The_last_recorded_battle_is_offered_between_battles_and_opens_from_the_history() => app.OnUi(() =>
+    public Task The_last_recorded_battle_is_offered_between_battles_and_asks_for_its_own_page() => app.OnUi(() =>
     {
         Assert.True(ArenaInfoParser.TryParse(ArenaJson, out var info, out var error), error);
         app.Host.History.Upsert(info!.BattleKey, Region.Eu, DateTime.Now, info.MatchGroup, info.MapName, "Me", info.RawJson, null, "file");
@@ -97,9 +97,12 @@ public class LiveBattleWaitingTests(AppFixture app)
         Assert.NotNull(live.LastBattleText);
         Assert.False(live.HasBattle);
 
+        // A recorded battle has a page of its own under Battle History: Live Battle asks for it and stays as it is.
+        BattleRecord? asked = null;
+        live.RecordedRequested += r => asked = r;
         live.OpenLastBattleCommand.Execute(null);
-        Assert.True(live.HasBattle);
-        Assert.Equal("From history", live.SourceText);
+        Assert.NotNull(asked);
+        Assert.False(live.HasBattle);
     });
 
     [Fact]

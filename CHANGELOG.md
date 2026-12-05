@@ -20,6 +20,15 @@
   show. The file is outside Foretop's own clean-up of other players' data.
 - **Live Battle: sources and colour key** behind the small "i" button beside Columns, and a thin bar under the team
   strip while statistics are being fetched.
+- **A recorded battle opens on a page of its own under Battle History** ("Battle History › Battle"), with the same
+  tables, find box, filters and Export as Live Battle. Up to 1.13 it took the place of the roster on Live Battle;
+  now Live Battle keeps the running battle (or what it shows between battles), and a battle that starts leaves the
+  recorded one open. The header says where the record comes from (*Live recording* or *From a replay*) and when its
+  statistics were captured. **Refresh** shows the roster with today's statistics as before, without changing the
+  record; **Recorded statistics** leads back. Columns and the statistics filter are the same on both pages.
+- **Delete a recorded battle**: **Delete** on the battle page, after a question. The roster and the statistics
+  recorded with it are removed for good. Your own result of the battle (Your results, Analytics) and the replay
+  file stay.
 - **Live Battle: Retry for one player.** A row whose statistics could not be loaded says "Failed" (up to 1.13:
   "Error") with **Retry** beside it; the row menu has the same as *Load statistics again*. Only that player is asked
   for again, the other rows stay, and the battle in the history gets the player's statistics. Not offered for a

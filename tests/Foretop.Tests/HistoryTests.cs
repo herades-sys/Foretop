@@ -34,6 +34,26 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Deleting_a_battle_removes_that_battle_and_nothing_else()
+    {
+        var store = new BattleHistoryStore(new Database(NewPath()));
+        store.Upsert("a", Region.Eu, new DateTime(2026, 11, 13, 20, 0, 0), "pvp", "Map A", "Me", Arena, null, "file");
+        store.Upsert("b", Region.Eu, new DateTime(2026, 11, 14, 20, 0, 0), "pvp", "Map B", "Me", Arena.Replace("19:30", "20:30"), null, "live");
+        var a = store.GetByKey("a")!;
+
+        Assert.True(store.Delete(a.Id));
+        Assert.Null(store.Get(a.Id));
+        Assert.Null(store.GetByKey("a"));
+        Assert.Equal(1, store.Count());
+        Assert.NotNull(store.GetByKey("b"));
+        Assert.DoesNotContain(a.Id, store.Index().Keys);
+
+        Assert.False(store.Delete(a.Id)); // already gone
+        Assert.False(store.Delete(987654));
+        Assert.Equal(1, store.Count());
+    }
+
+    [Fact]
     public void Finds_battles_by_player_name_case_insensitively()
     {
         var store = new BattleHistoryStore(new Database(NewPath()));

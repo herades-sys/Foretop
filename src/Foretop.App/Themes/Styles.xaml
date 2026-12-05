@@ -85,6 +85,12 @@
         </Setter>
     </Style>
 
+    <!-- An action that deletes something: asked about before it happens -->
+    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Foreground" Value="{DynamicResource StatusRed}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource StatusRed}" />
+    </Style>
+
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="{DynamicResource AccentButtonBg}" />
         <Setter Property="Foreground" Value="{DynamicResource AccentButtonFg}" />
@@ -175,6 +181,14 @@
                             <Setter Property="Foreground" Value="{DynamicResource Text}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource NavActive}" />
+                            <Setter TargetName="bar" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="icon" Property="Stroke" Value="{DynamicResource Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                        <!-- A page under this entry is open (a recorded battle under Battle History): the same look -->
+                        <Trigger Property="views:NavMark.Within" Value="True">
                             <Setter TargetName="b" Property="Background" Value="{DynamicResource NavActive}" />
                             <Setter TargetName="bar" Property="Visibility" Value="Visible" />
                             <Setter TargetName="icon" Property="Stroke" Value="{DynamicResource Accent}" />

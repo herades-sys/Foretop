@@ -108,16 +108,24 @@
                 <ToggleButton Style="{StaticResource Chip}" Content="Comparison" IsChecked="{Binding ShowComparison}" Margin="0,0,8,0"
                               ToolTip="Team averages, composition and the strength estimate in place of the player tables"
                               Visibility="{Binding HasBattle, Converter={StaticResource BoolVis}}" />
+                <Button Content="Recorded statistics" Command="{Binding ShowRecordedStatisticsCommand}" Margin="0,0,6,0"
+                        ToolTip="Back to the statistics recorded with this battle"
+                        Visibility="{Binding IsCurrentOverRecorded, Converter={StaticResource BoolVis}}" />
                 <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0"
-                        ToolTip="Fetch fresh statistics, ignoring the cache" IsEnabled="{Binding HasBattle}" />
+                        ToolTip="{Binding RefreshTip}" IsEnabled="{Binding HasBattle}" />
                 <Button Content="Export" Command="{Binding ExportCommand}" Margin="0,0,6,0" IsEnabled="{Binding HasBattle}"
                         ToolTip="Save this roster as a CSV file: one line per player with the values the tables show. The file is yours to keep; Foretop's own clean-up of other players' data does not reach it." />
+                <!-- The battle page under Battle History: the battle can be deleted; files are opened on Live Battle -->
+                <Button Content="Delete" Command="{Binding DeleteBattleCommand}" Style="{StaticResource DangerButton}" IsEnabled="{Binding HasBattle}"
+                        ToolTip="Delete this battle from the history (asked about first). Your own result and the replay file stay."
+                        Visibility="{Binding IsRecordedPage, Converter={StaticResource BoolVis}}" />
                 <Button Content="Open replay…" Command="{Binding OpenFileCommand}" Style="{StaticResource AccentButton}"
-                        ToolTip="Show the teams of a .wowsreplay or tempArenaInfo.json file" />
+                        ToolTip="Show the teams of a .wowsreplay or tempArenaInfo.json file"
+                        Visibility="{Binding IsRecordedPage, Converter={StaticResource InvBoolVis}}" />
             </StackPanel>
             <Grid VerticalAlignment="Center">
                 <!-- Between battles -->
-                <TextBlock Text="Live Battle" Style="{StaticResource H1}" TextTrimming="CharacterEllipsis"
+                <TextBlock Text="{Binding PageTitle}" Style="{StaticResource H1}" TextTrimming="CharacterEllipsis"
                            Visibility="{Binding HasBattle, Converter={StaticResource InvBoolVis}}" />
                 <!-- A battle: map, where the roster is from, type, tiers; what has no room steps out from the right -->
                 <DockPanel LastChildFill="True" Visibility="{Binding HasBattle, Converter={StaticResource BoolVis}}">
@@ -561,7 +569,7 @@
         <!-- Between battles: what the game is doing, the last battle, how detection works. The page does not scroll:
              what has no room at the bottom steps out whole (FitStack). -->
         <views:FitStack Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="640" Margin="0,16,0,0"
-                        Visibility="{Binding HasBattle, Converter={StaticResource InvBoolVis}}">
+                        Visibility="{Binding ShowWaiting, Converter={StaticResource BoolVis}}">
         <Border Style="{StaticResource Card}" Padding="24,22">
             <StackPanel HorizontalAlignment="Center">
                 <Path Data="{StaticResource IconLive}" Stroke="{DynamicResource Accent}" StrokeThickness="1.7" Width="30" Height="30" Stretch="Uniform"
@@ -604,5 +612,19 @@
             </StackPanel>
         </Border>
         </views:FitStack>
+
+        <!-- The battle page with nothing on it: its battle was deleted -->
+        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="24,22" VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="640" Margin="0,16,0,0"
+                Visibility="{Binding ShowNoBattle, Converter={StaticResource BoolVis}}">
+            <StackPanel HorizontalAlignment="Center">
+                <Path Data="{StaticResource IconHistory}" Stroke="{DynamicResource Accent}" StrokeThickness="1.7" Width="30" Height="30" Stretch="Uniform"
+                      HorizontalAlignment="Center" />
+                <TextBlock Text="No battle is open" Style="{StaticResource H1}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                <TextBlock Text="Choose a battle in Battle History to see both teams with the statistics recorded at the time."
+                           Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="20" MaxWidth="440" Margin="0,8,0,0" />
+                <Button Content="Open Battle History" Command="{Binding OpenHistoryCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Center"
+                        Margin="0,14,0,0" />
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

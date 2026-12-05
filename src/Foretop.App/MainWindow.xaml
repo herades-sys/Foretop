@@ -147,6 +147,7 @@
                     <RadioButton Style="{StaticResource NavButton}" Content="Ship Intelligence" Tag="{StaticResource IconShip}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Ships}" />
                     <RadioButton Style="{StaticResource NavButton}" Content="Battle History" Tag="{StaticResource IconHistory}" GroupName="nav"
+                                 views:NavMark.Within="{Binding IsBattlePage}"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=History}" />
                     <RadioButton Style="{StaticResource NavButton}" Content="Replays" Tag="{StaticResource IconReplay}" GroupName="nav"
                                  IsChecked="{Binding SelectedPage, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Replays}" />
