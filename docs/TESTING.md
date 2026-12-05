@@ -27,6 +27,13 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
 - An update from one signed release to the next, from an installed copy (2026-12-03): Foretop 1.12.0, installed with
   the MSI, found 1.12.1, downloaded the installer, checked its signature, installed it and started again as 1.12.1.
   The log has the lines "downloaded and verified" and "Update to 1.12.1 installed" four seconds apart.
+- The update to the redesign, from an installed copy (2026-12-05): Foretop 1.12.1, installed with the MSI and
+  started on a copy of the real data folder (`--data-dir`), found 1.14.1 at its first check, showed the release
+  notes, and after "Install and restart" downloaded the installer, checked its signature, installed it and started
+  again as 1.14.1, 16 seconds after the click. The installer log ends with status 0; the log has "downloaded and
+  verified", "Installing update 1.14.1" and, at the next start on that data, "Update to 1.14.1 installed". 1.14.1
+  opened the database and settings last written by 1.12.1 without a warning. The button was pressed through
+  Windows UI Automation, not with the mouse.
 - Clan tags in league colours (2026-12-04, EU, a development build): the roster of a real 24-player battle opened
   from its replay file and looked up live. 20 clans asked at Wargaming's clan site, 10 of them in a league; the
   league of each of the 20 was compared with the colour the clan site's own search gives the clan, and Live Battle
