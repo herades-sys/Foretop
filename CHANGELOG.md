@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.2 — 2026-12-06
 
 - **Live Battle: "Whole account first".** A new tick under **Columns** → *Lines in each row*: with both lines shown,
   the account line (or the line of the statistics filter) stands on top and is the large one, with the Personal
