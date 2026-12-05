@@ -50,10 +50,18 @@ public sealed class BarChart : ChartBase
         DependencyProperty.Register(nameof(LabelWidth), typeof(double), typeof(BarChart),
             new FrameworkPropertyMetadata(120.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>The value a full bar stands for; NaN (the default): the largest value shown. A chart that shows its bars a
+    /// page at a time sets the largest of all pages, so every page has the same scale.</summary>
+    public static readonly DependencyProperty ScaleProperty =
+        DependencyProperty.Register(nameof(Scale), typeof(double), typeof(BarChart),
+            new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public IEnumerable? Items { get => (IEnumerable?)GetValue(ItemsProperty); set => SetValue(ItemsProperty, value); }
     public double LabelWidth { get => (double)GetValue(LabelWidthProperty); set => SetValue(LabelWidthProperty, value); }
+    public double Scale { get => (double)GetValue(ScaleProperty); set => SetValue(ScaleProperty, value); }
 
-    private const double RowHeight = 22;
+    /// <summary>The height of one bar's line.</summary>
+    public const double RowHeight = 22;
 
     private List<ChartBar> Bars => Items?.OfType<ChartBar>().ToList() ?? [];
 
@@ -73,7 +81,7 @@ public sealed class BarChart : ChartBase
             dc.DrawText(Text("No data yet", 12, Res("TextDim")), new Point(0, 3));
             return;
         }
-        var max = Math.Max(bars.Max(b => b.Value), 1e-9);
+        var max = Math.Max(double.IsNaN(Scale) ? bars.Max(b => b.Value) : Math.Max(Scale, bars.Max(b => b.Value)), 1e-9);
         var valueSpace = bars.Max(b => Text(b.ValueText, 11.5, Res("TextDim")).Width) + 12;
         var barArea = Math.Max(10, ActualWidth - LabelWidth - valueSpace);
         for (var i = 0; i < bars.Count; i++)

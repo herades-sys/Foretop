@@ -294,6 +294,8 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         BuildTable();
         BuildCompare();
         foreach (var panel in Panels) panel.Refresh();
+        ShowPages();
+        RaiseMessage();
     }
 
     // ------------------------------------------------------------------ last battle
@@ -454,6 +456,7 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
                 ClassLabel(b.ShipClass), b.ResultText, b.Result == 'W' ? "good" : b.Result == 'L' ? "bad" : "", b.Damage, b.Kills, b.Deaths,
                 b.BaseXp?.ToString("N0", Inv) ?? "—", b.Xp, b.Rating?.ToString("0", Inv) ?? "—", b.LifeTime is double lt ? Clock(lt) : "—", TypeLabel(b)));
         TableText = $"{Rows.Count:N0} of {_selected.Count:N0} battles in the selected period";
+        History.Set(Rows);
     }
 
     [RelayCommand]
@@ -507,6 +510,12 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
     // ------------------------------------------------------------------ compare
 
     private void BuildCompare()
+    {
+        BuildCompareRows();
+        CompareRowPages.Set(CompareRows.ToList(), firstPage: false);
+    }
+
+    private void BuildCompareRows()
     {
         CompareRows.Clear();
         if (!_loaded) return;

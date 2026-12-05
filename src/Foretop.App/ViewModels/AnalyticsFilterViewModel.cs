@@ -254,6 +254,9 @@ public sealed partial class AnalyticsFilterViewModel : ObservableObject
     public ObservableCollection<ActiveFilter> Active { get; } = [];
     public bool HasActive => Active.Count > 0;
 
+    /// <summary>The menu with every filter is open (the toolbar shows only some of them inline).</summary>
+    [ObservableProperty] private bool _isFiltersOpen;
+
     /// <summary>The filter for the current choices. Date range and battle type only for recorded battles.</summary>
     public AnalyticsFilter Build()
     {

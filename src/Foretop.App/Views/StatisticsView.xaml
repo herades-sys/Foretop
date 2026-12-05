@@ -2,117 +2,222 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Foretop.App.Views"
-             xmlns:charts="clr-namespace:Foretop.App.Charts">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="22,18,22,12">
-            <DockPanel Margin="0,0,0,12">
-                <Button DockPanel.Dock="Right" Content="Reload" Command="{Binding ReloadCommand}" VerticalAlignment="Center" />
+             xmlns:charts="clr-namespace:Foretop.App.Charts"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <!-- "Battle overview": across the battles Foretop recorded. The figures in a line, the charts and the players as
+         cards that share the page; cards without room turn pages, lists and tables turn pages of their own. -->
+    <UserControl.Resources>
+        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Setter Property="Margin" Value="6,0,8,0" />
+        </Style>
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Margin" Value="0,0,12,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="Head" TargetType="DockPanel">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="LastChildFill" Value="True" />
+            <Setter Property="DockPanel.Dock" Value="Top" />
+        </Style>
+        <!-- A figure (StatCard) as a tile -->
+        <DataTemplate x:Key="CardTile">
+            <Border Height="74" Margin="0,0,8,0" Background="{DynamicResource Input}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusSmall}" Padding="12,6,12,6" >
+                <Border.ToolTip>
+                    <StackPanel MaxWidth="320">
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" Visibility="{Binding Sub, Converter={StaticResource NullVis}}" />
+                        <TextBlock Text="{Binding Origin, StringFormat=Source: {0}}" Style="{StaticResource Dim}" />
+                    </StackPanel>
+                </Border.ToolTip>
                 <StackPanel>
-                    <TextBlock Text="Statistics" Style="{StaticResource H1}" />
-                    <TextBlock Style="{StaticResource Dim}" Margin="0,3,0,0" TextWrapping="Wrap"
-                               Text="Across the battles Foretop has recorded. Results are not in the file the game writes, so this covers who you met, not whether you won." />
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Origin}" Style="{StaticResource Dim}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Label}" Style="{StaticResource SectionLabel}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Value}" Style="{StaticResource TileValue}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{Binding Accent, TargetNullValue={StaticResource Text}}" />
+                    <TextBlock Text="{Binding Sub}" Style="{StaticResource TileDetail}" />
                 </StackPanel>
-            </DockPanel>
-
-            <TextBlock Text="Loading recorded battles…" Style="{StaticResource Dim}" Margin="0,0,0,12"
-                       Visibility="{Binding IsLoading, Converter={StaticResource BoolVis}}" />
-            <TextBlock Text="{Binding LoadError}" Foreground="{DynamicResource StatusRed}" TextWrapping="Wrap" Margin="0,0,0,12"
-                       Visibility="{Binding LoadError, Converter={StaticResource NullVis}}" />
-
-            <Border Style="{StaticResource Card}" MaxWidth="560" HorizontalAlignment="Left"
-                    Visibility="{Binding ShowEmpty, Converter={StaticResource BoolVis}}">
-                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap"
-                           Text="No battles recorded yet. Play a battle with Foretop running, or open a replay, and statistics appear here." />
             </Border>
+        </DataTemplate>
+    </UserControl.Resources>
 
-            <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolVis}}">
-                <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StatCardTemplate}">
+    <Grid>
+        <!-- Loading, failure, nothing recorded yet -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560">
+            <TextBlock Text="Loading recorded battles…" Style="{StaticResource Dim}" HorizontalAlignment="Center"
+                       Visibility="{Binding IsLoading, Converter={StaticResource BoolVis}}" />
+            <Border Style="{StaticResource Card}" Padding="24,18" Visibility="{Binding LoadError, Converter={StaticResource NullVis}}">
+                <TextBlock Text="{Binding LoadError}" Foreground="{DynamicResource StatusRed}" TextWrapping="Wrap" TextAlignment="Center" />
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="24,18" Visibility="{Binding ShowEmpty, Converter={StaticResource BoolVis}}">
+                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center"
+                           Text="No battles recorded yet. Play a battle with Foretop running, or open a replay, and the overview appears here." />
+            </Border>
+        </StackPanel>
+
+        <Grid Visibility="{Binding HasData, Converter={StaticResource BoolVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- The figures -->
+            <DockPanel Margin="0,4,0,0" Height="74" LastChildFill="True">
+                <ContentControl DockPanel.Dock="Right" Content="{Binding CardPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" VerticalAlignment="Center"
+                                Margin="2,0,-6,0" Visibility="{Binding CardPages.HasPages, Converter={StaticResource BoolVis}}" />
+                <ItemsControl ItemsSource="{Binding CardPages.Rows}" ItemTemplate="{StaticResource CardTile}" Focusable="False" Margin="0,0,-8,0"
+                              views:GridFit.ItemWidth="190" views:GridFit.ItemHeight="74"
+                              views:GridFit.Capacity="{Binding CardPages.PageSize, Mode=OneWayToSource}">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel ItemWidth="230" /></ItemsPanelTemplate>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
+            </DockPanel>
 
-                <Grid Margin="0,4,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="12" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="12" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+            <!-- What the overview covers, and the arrows of the cards when not all fit -->
+            <DockPanel Grid.Row="1" Height="30" Margin="0,6,0,0" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,-6,0"
+                            Visibility="{Binding HasPages, ElementName=Deck, Converter={StaticResource BoolVis}}">
+                    <TextBlock Text="{Binding PageText, ElementName=Deck, StringFormat=Cards {0}}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ContentControl Content="{Binding ElementName=Deck}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Text="Results are not in the file the game writes: this covers who you met, not whether you won."
+                           ToolTip="Results are not in the file the game writes: this covers who you met, not whether you won." />
+            </DockPanel>
 
-                    <Border Style="{StaticResource Card}" Grid.ColumnSpan="3">
-                        <StackPanel>
-                            <TextBlock Text="Team strength per battle (average PR)" Style="{StaticResource H2}" Margin="0,0,0,4" />
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <Rectangle Width="10" Height="3" Fill="{StaticResource Friendly}" VerticalAlignment="Center" />
-                                <TextBlock Text="your team" Style="{StaticResource Dim}" FontSize="11" Margin="4,0,14,0" />
-                                <Rectangle Width="10" Height="3" Fill="{StaticResource Enemy}" VerticalAlignment="Center" />
+            <views:CardDeck x:Name="Deck" SpanLeavesRoom="True" Grid.Row="2" Margin="0,4,0,0" MinItemWidth="300" MinItemHeight="145">
+                <!-- Team strength -->
+                <Border Style="{StaticResource Card}" Padding="14,8,14,10" views:CardDeck.Span="2">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel Style="{StaticResource Head}">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Rectangle Width="10" Height="3" Fill="{DynamicResource Friendly}" VerticalAlignment="Center" />
+                                <TextBlock Text="your team" Style="{StaticResource Dim}" FontSize="11" Margin="4,0,12,0" />
+                                <Rectangle Width="10" Height="3" Fill="{DynamicResource Enemy}" VerticalAlignment="Center" />
                                 <TextBlock Text="enemy team" Style="{StaticResource Dim}" FontSize="11" Margin="4,0,0,0" />
                             </StackPanel>
-                            <charts:LineChart Series="{Binding StrengthTrend}" Height="190" Format="0"
-                                              EmptyText="Needs at least two recorded battles with PR data." />
-                        </StackPanel>
-                    </Border>
+                            <TextBlock Text="TEAM STRENGTH (AVERAGE PR)" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       ToolTip="The average PR of each team, battle by battle" />
+                        </DockPanel>
+                        <charts:LineChart Series="{Binding StrengthTrend}" Format="0" Margin="0,6,0,0" EmptyText="Needs at least two recorded battles with PR data." />
+                    </DockPanel>
+                </Border>
 
-                    <Border Grid.Row="2" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Your ships" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                            <charts:BarChart Items="{Binding OwnShips}" LabelWidth="150" />
-                            <TextBlock Text="Battle types" Style="{StaticResource H2}" Margin="0,14,0,8" />
-                            <charts:BarChart Items="{Binding ByType}" LabelWidth="150" />
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Maps" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                            <charts:BarChart Items="{Binding ByMap}" LabelWidth="150" />
-                            <TextBlock Text="Enemy ship classes" Style="{StaticResource H2}" Margin="0,14,0,8" />
-                            <charts:BarChart Items="{Binding EnemyClasses}" LabelWidth="150" />
-                        </StackPanel>
-                    </Border>
+                <!-- Battles per day -->
+                <Border Style="{StaticResource Card}" Padding="14,8,14,10">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel Style="{StaticResource Head}">
+                            <TextBlock DockPanel.Dock="Left" Text="BATTLES PER DAY" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="last 14 days with battles" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <charts:ColumnChart Items="{Binding DayColumns}" FromLabel="{Binding DayFromLabel}" ToLabel="{Binding DayToLabel}" Format="0" Margin="0,6,0,0" />
+                    </DockPanel>
+                </Border>
 
-                    <Border Grid.Row="4" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Battles per day (last 14 active days)" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                            <charts:BarChart Items="{Binding ByDay}" LabelWidth="110" />
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Row="4" Grid.Column="2" Style="{StaticResource Card}" Padding="0">
-                        <StackPanel>
-                            <TextBlock Text="Players you met most often" Style="{StaticResource H2}" Margin="14,12,14,8" />
-                            <TextBlock Text="Nobody seen twice yet." Margin="14,0,14,12">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Dim}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding TopPlayers.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <DataGrid ItemsSource="{Binding TopPlayers}" MaxHeight="340" MouseDoubleClick="OnPlayerDoubleClick" views:GridKeys.EnterOpens="True"
-                                      AutomationProperties.Name="Players you met most often">
+                <!-- The players met more than once -->
+                <Border Style="{StaticResource Card}" Padding="0" views:CardDeck.Span="2" ClipToBounds="True">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel Style="{StaticResource Head}" Margin="14,8,14,2">
+                            <TextBlock Text="PLAYERS YOU MET MOST OFTEN" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="14,0,8,0" Height="34">
+                            <DockPanel LastChildFill="True">
+                                <ContentControl DockPanel.Dock="Right" Content="{Binding Players.Pages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding Players.Pages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBlock Text="Double-click a player (or Enter) to open the profile" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                            </DockPanel>
+                        </Border>
+                        <Grid>
+                            <TextBlock Text="Nobody seen twice yet." Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding Players.Pages.HasRows, Converter={StaticResource InvBoolVis}}" />
+                            <DataGrid x:Name="PlayersGrid" ItemsSource="{Binding Players.Pages.Rows}" SelectionMode="Single" RowHeight="28"
+                                      MouseDoubleClick="OnPlayerDoubleClick" views:GridKeys.EnterOpens="True" views:TableSorting.Table="{Binding Players}"
+                                      AutomationProperties.Name="Players you met most often" ToolTip="Double-click a player to open the profile"
+                                      VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" views:ColumnFit.Auto="True"
+                                      views:RowFit.Watch="True" views:RowFit.Capacity="{Binding Players.Pages.PageSize, Mode=OneWayToSource}"
+                                      Visibility="{Binding Players.Pages.HasRows, Converter={StaticResource BoolVis}}">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="PLAYER" Binding="{Binding Name}" Width="*" />
-                                    <DataGridTextColumn Header="MET" Binding="{Binding Times}" Width="50" />
-                                    <DataGridTextColumn Header="WITH" Binding="{Binding With}" Width="50" />
-                                    <DataGridTextColumn Header="AGAINST" Binding="{Binding Against}" Width="66" />
-                                    <DataGridTextColumn Header="LAST SEEN" Binding="{Binding LastSeen, StringFormat=d}" Width="86" />
-                                    <DataGridTextColumn Header="THEN" Binding="{Binding LastStats}" Width="140" />
+                                    <DataGridTemplateColumn Header="PLAYER" SortMemberPath="Name" views:ColumnFit.Flex="1">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" Style="{StaticResource Cell}" Margin="14,0,12,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="MET" SortMemberPath="Times">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Times}" Style="{StaticResource Num}" FontWeight="SemiBold" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="WITH" SortMemberPath="With" views:ColumnFit.HidePriority="2">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding With}" Style="{StaticResource Num}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="AGAINST" SortMemberPath="Against" views:ColumnFit.HidePriority="2">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Against}" Style="{StaticResource Num}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="LAST SEEN" SortMemberPath="LastSeen" views:ColumnFit.HidePriority="1">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding LastSeen, StringFormat=d}" Style="{StaticResource Num}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="THEN" views:ColumnFit.HidePriority="3" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding LastStats}" Style="{StaticResource Cell}" Foreground="{DynamicResource TextDim}" ToolTip="{Binding LastStats}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-            </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+                <!-- Enemy ship classes -->
+                <Border Style="{StaticResource Card}" Padding="14,8,14,10">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel Style="{StaticResource Head}">
+                            <TextBlock Text="ENEMY SHIP CLASSES" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <views:PagedBarChart DataContext="{Binding EnemyClassPages}" LabelWidth="110" Margin="0,6,0,0" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Maps -->
+                <Border Style="{StaticResource Card}" Padding="14,8,14,10">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel Style="{StaticResource Head}">
+                            <TextBlock Text="MAPS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" ToolTip="The ten maps you played most" />
+                        </DockPanel>
+                        <views:PagedBarChart DataContext="{Binding MapPages}" LabelWidth="130" Margin="0,6,0,0" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Your ships, or the battle types -->
+                <Border Style="{StaticResource Card}" Padding="14,8,14,10">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel Style="{StaticResource Head}">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton GroupName="ownShips" Style="{StaticResource Chip}" Content="Ships" Margin="3,0,0,0"
+                                                 IsChecked="{Binding ShowBattleTypes, Converter={x:Static views:InvertBool.Instance}}" ToolTip="Your ships" />
+                                    <RadioButton GroupName="ownShips" Style="{StaticResource Chip}" Content="Battle types" Margin="3,0,0,0"
+                                                 IsChecked="{Binding ShowBattleTypes}" ToolTip="Random, Ranked, Co-op …" />
+                                </StackPanel>
+                            <Grid>
+                                <TextBlock Text="YOUR SHIPS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding ShowBattleTypes, Converter={StaticResource InvBoolVis}}" />
+                                <TextBlock Text="BATTLE TYPES" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding ShowBattleTypes, Converter={StaticResource BoolVis}}" />
+                            </Grid>
+                        </DockPanel>
+                        <Grid Margin="0,6,0,0">
+                            <views:PagedBarChart DataContext="{Binding OwnShipPages}" LabelWidth="130"
+                                                 Visibility="{Binding DataContext.ShowBattleTypes, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource InvBoolVis}}" />
+                            <views:PagedBarChart DataContext="{Binding TypePages}" LabelWidth="130"
+                                                 Visibility="{Binding DataContext.ShowBattleTypes, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolVis}}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+
+            </views:CardDeck>
+        </Grid>
+    </Grid>
 </UserControl>

@@ -58,6 +58,33 @@ public sealed record AnalyticsRow(string Label, string TierText, int Tier, Aggre
 
     public static AnalyticsRow From(AnalyticsGroups.Group g, bool highlight = false) =>
         new(g.Ship is { } s ? s.Name : g.Label, g.Tier is int t ? Fmt.Tier(t) : "", g.Tier ?? 0, g.Stats, highlight, g.Key);
+
+    /// <summary>What a column of the analytics tables sorts by (its <c>SortMemberPath</c>); a missing value sorts last.</summary>
+    public static Func<AnalyticsRow, IComparable?>? Column(string key) => key switch
+    {
+        "Label" => r => r.Label,
+        "Tier" => r => r.Tier > 0 ? r.Tier : null,
+        "Battles" => r => r.Battles,
+        "Wins" => r => r.Wins,
+        "Losses" => r => r.Losses,
+        "Draws" => r => r.Draws,
+        "WinRateSort" => r => r.S.WinRate,
+        "PrSort" => r => r.S.Pr,
+        "AvgDamageSort" => r => r.S.AvgDamage,
+        "TotalDamage" => r => r.TotalDamage,
+        "BaseXpSort" => r => r.S.BaseXp.Value,
+        "KillsSort" => r => r.S.AvgKills,
+        "DeathsSort" => r => r.S.AvgDeaths,
+        "KdSort" => r => r.S.KillDeath,
+        "SurvivalSort" => r => r.S.SurvivalRate,
+        _ => null,
+    };
+
+    /// <summary>A table of these rows: names start from A, figures from the largest; totals rows stay at the bottom.</summary>
+    public static SortedTable<AnalyticsRow> Table() => new(Column, key => key is not ("Label" or "Tier"), IsTotal);
+
+    /// <summary>A row that adds up the others ("All 3 ships together", "All tiers"): it has no group key of its own.</summary>
+    public static bool IsTotal(AnalyticsRow r) => r.Key is null;
 }
 
 /// <summary>Where a panel gets its data: the records of the current source and the global filter.</summary>
@@ -112,6 +139,10 @@ public sealed partial class ShipRankingPanel : AnalyticsPanel
     [ObservableProperty] private IReadOnlyList<ChartBar> _bars = [];
     public ObservableCollection<AnalyticsRow> Rows { get; } = [];
 
+    /// <summary>The bars a page at a time, for the chart that does not scroll.</summary>
+    public BarPages BarPages { get; } = new();
+
+    partial void OnBarsChanged(IReadOnlyList<ChartBar> value) => BarPages.Set(value);
     partial void OnMetricChanged(FilterOption<ShipMetric> value) => Refresh();
     partial void OnRankMinChanged(MinBattlesOption value) => Refresh();
 
@@ -168,6 +199,16 @@ public sealed partial class ShipMetricPanel : AnalyticsPanel
     [ObservableProperty] private IReadOnlyList<ChartBar> _bars = [];
     public ObservableCollection<AnalyticsRow> Rows { get; } = [];
 
+    /// <summary>The bars a page at a time, for the chart that does not scroll.</summary>
+    public BarPages BarPages { get; } = new();
+
+    /// <summary>The rows a page at a time, sorted by a click on a column header.</summary>
+    public SortedTable<AnalyticsRow> Table { get; } = AnalyticsRow.Table();
+
+    /// <summary>The panel shows its table instead of its bars (the same groups, with more figures).</summary>
+    [ObservableProperty] private bool _showTable;
+
+    partial void OnBarsChanged(IReadOnlyList<ChartBar> value) => BarPages.Set(value);
     partial void OnGroupByChanged(string value) => Refresh();
     partial void OnOrderChanged(string value) => Refresh();
     partial void OnMinChanged(MinBattlesOption value) => Refresh();
@@ -185,6 +226,7 @@ public sealed partial class ShipMetricPanel : AnalyticsPanel
         var (top, qualified, _) = AnalyticsRanking.Rank(groups, MetricKind, Order == "Highest first", min, GroupBy == "Ship" ? 15 : 20);
         Rows.Clear();
         foreach (var g in top) Rows.Add(AnalyticsRow.From(g));
+        Table.Set(Rows);
         var inv = CultureInfo.CurrentCulture;
         Bars = top.Select(g => new ChartBar(
             g.Ship is { } s ? $"{Fmt.Tier(g.Tier)} {s.Name}" : g.Label,
@@ -218,6 +260,20 @@ public sealed partial class ShipComparePanel : AnalyticsPanel
     partial void OnMetricChanged(FilterOption<ShipMetric> value) => Refresh();
     private bool _quiet;
 
+    /// <summary>The bars a page at a time, for the chart that does not scroll.</summary>
+    public BarPages BarPages { get; } = new();
+
+    /// <summary>The rows a page at a time (the totals row last), sorted by a click on a column header.</summary>
+    public SortedTable<AnalyticsRow> Table { get; } = AnalyticsRow.Table();
+
+    /// <summary>The ships to tick, a page at a time (a list of lines that does not scroll).</summary>
+    public PagedList<ShipPick> PickPages { get; } = new();
+
+    /// <summary>The comparison shows its table instead of its bars.</summary>
+    [ObservableProperty] private bool _showTable;
+
+    partial void OnBarsChanged(IReadOnlyList<ChartBar> value) => BarPages.Set(value);
+
     [RelayCommand]
     private void SelectAll()
     {
@@ -249,6 +305,7 @@ public sealed partial class ShipComparePanel : AnalyticsPanel
             Picks.Clear();
             foreach (var g in groups) Picks.Add(new ShipPick(g.Ship!, g.Stats.Battles, Refresh) { IsChecked = chosen.Contains(g.Ship!.Id) });
             _quiet = false;
+            PickPages.Set(Picks.ToList(), firstPage: true);
         }
         var picked = groups.Where(g => Picks.Any(p => p.IsChecked && p.Ship.Id == g.Ship!.Id)).ToList();
         Rows.Clear();
@@ -258,6 +315,7 @@ public sealed partial class ShipComparePanel : AnalyticsPanel
             var ids = picked.Select(g => g.Ship!.Id).ToHashSet();
             Rows.Add(new AnalyticsRow($"All {picked.Count} ships together", "", 0, AggregateStats.Of(records.Where(r => ids.Contains(r.Ship.Id))), true));
         }
+        Table.Set(Rows, firstPage: false);
         var inv = CultureInfo.CurrentCulture;
         Bars = picked.Where(g => AnalyticsRanking.Value(g.Stats, Metric.Value) is not null)
             .Select(g =>
@@ -295,6 +353,14 @@ public sealed partial class TierOverviewPanel : AnalyticsPanel
     [ObservableProperty] private IReadOnlyList<ChartBar> _bars = [];
     partial void OnMetricChanged(FilterOption<ShipMetric> value) => Refresh();
 
+    /// <summary>The bars a page at a time, for the chart that does not scroll.</summary>
+    public BarPages BarPages { get; } = new();
+
+    /// <summary>The rows a page at a time ("All tiers" last), sorted by a click on a column header.</summary>
+    public SortedTable<AnalyticsRow> Table { get; } = AnalyticsRow.Table();
+
+    partial void OnBarsChanged(IReadOnlyList<ChartBar> value) => BarPages.Set(value);
+
     [RelayCommand]
     private void Pick(AnalyticsRow? row)
     {
@@ -310,6 +376,7 @@ public sealed partial class TierOverviewPanel : AnalyticsPanel
         foreach (var g in tiers) Rows.Add(AnalyticsRow.From(g, Data.Global.Tiers.Contains(g.Tier!.Value)) with { Label = g.Label });
         var total = AggregateStats.Of(records.Where(r => r.Ship.Tier is not null));
         if (tiers.Count > 1) Rows.Add(new AnalyticsRow("All tiers", "", 0, total, false));
+        Table.Set(Rows, firstPage: false);
         var inv = CultureInfo.CurrentCulture;
         Bars = tiers.Where(g => AnalyticsRanking.Value(g.Stats, Metric.Value) is not null).Select(g =>
         {
@@ -364,6 +431,9 @@ public sealed partial class TierComparePanel : AnalyticsPanel
     public TierGroup C { get; }
     public IReadOnlyList<string> Presets { get; } = ["VIII vs X", "VI–VIII vs IX–XI", "VIII+ vs all", "VII vs VIII vs IX", "All vs VI+", "VI+ vs VIII+"];
     public ObservableCollection<TierCompareRow> Rows { get; } = [];
+
+    /// <summary>The lines of the comparison a page at a time (a list that does not scroll).</summary>
+    public PagedList<TierCompareRow> RowPages { get; } = new();
     [ObservableProperty] private bool _useC;
     [ObservableProperty] private string _headerA = "";
     [ObservableProperty] private string _headerB = "";
@@ -420,6 +490,7 @@ public sealed partial class TierComparePanel : AnalyticsPanel
         Row("Deaths per battle", s => s.AvgDeaths, "0.00", higherIsBetter: false);
         Row("Kills/deaths", s => s.KillDeath, "0.00");
         Row("Survival rate", s => s.SurvivalRate, "0.0", " %", relative: false);
+        RowPages.Set(Rows.ToList(), firstPage: false);
         Summary = "Same toolbar filters for every group except the tier (the groups choose the tiers)"
                   + (Local.IsActive ? ", plus the chart filter" : "") + ". Difference = B − A; % = relative to A. Rates differ in points, not percent."
                   + (Data.Source == AnalyticsSource.Account ? " Base XP is not in the account totals." : "");
@@ -450,6 +521,15 @@ public sealed partial class PrProgressionPanel : AnalyticsPanel
     [ObservableProperty] private double? _reference;
     [ObservableProperty] private string _referenceText = "";
     public ObservableCollection<PrLine> Lines { get; } = [];
+
+    /// <summary>The legend of the lines a page at a time (a list that does not scroll).</summary>
+    public PagedList<PrLine> LinePages { get; } = new();
+
+    /// <summary>"Lines: Selection", "Lines: VIII, X" for the button that opens the choice of lines.</summary>
+    public string LinesText => LineChips.Where(c => c.IsChecked).Select(c => c.Label).ToList() is { Count: > 0 } on
+        ? "Lines: " + string.Join(", ", on.Take(3)) + (on.Count > 3 ? $" +{on.Count - 3}" : "")
+        : "Lines: none";
+
     partial void OnWindowChanged(FilterOption<int?> value) => Refresh();
 
     /// <summary>The account PR for the same ship filters (official per-ship totals), drawn as a dashed line.</summary>
@@ -472,6 +552,13 @@ public sealed partial class PrProgressionPanel : AnalyticsPanel
     public override void Refresh()
     {
         if (_quiet) return;
+        Build();
+        LinePages.Set(Lines.ToList(), firstPage: false);
+        OnPropertyChanged(nameof(LinesText));
+    }
+
+    private void Build()
+    {
         Lines.Clear();
         if (Data.Source != AnalyticsSource.Recorded)
         {

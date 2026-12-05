@@ -41,6 +41,42 @@ public sealed partial class StatisticsViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<ChartBar> _byDay = [];
     [ObservableProperty] private IReadOnlyList<ChartSeries> _strengthTrend = [];
 
+    /// <summary>"412 battles recorded since 4 Oct 2026" beside the page's name; empty without battles.</summary>
+    [ObservableProperty] private string _subtitle = "";
+
+    /// <summary>The battles per day (the same days as <see cref="ByDay"/>) as columns over an axis of days.</summary>
+    [ObservableProperty] private IReadOnlyList<ChartColumn> _dayColumns = [];
+    [ObservableProperty] private string? _dayFromLabel;
+    [ObservableProperty] private string? _dayToLabel;
+
+    /// <summary>The card "Your ships" shows the ships, or the battle types.</summary>
+    [ObservableProperty] private bool _showBattleTypes;
+
+    /// <summary>The figures at the top a page at a time (a narrow window has room for fewer of them in a line).</summary>
+    public PagedList<StatCard> CardPages { get; } = new();
+
+    // The bar charts a page at a time, every page on the scale of the whole list.
+    public BarPages TypePages { get; } = new();
+    public BarPages MapPages { get; } = new();
+    public BarPages OwnShipPages { get; } = new();
+    public BarPages EnemyClassPages { get; } = new();
+
+    partial void OnByTypeChanged(IReadOnlyList<ChartBar> value) => TypePages.Set(value);
+    partial void OnByMapChanged(IReadOnlyList<ChartBar> value) => MapPages.Set(value);
+    partial void OnOwnShipsChanged(IReadOnlyList<ChartBar> value) => OwnShipPages.Set(value);
+    partial void OnEnemyClassesChanged(IReadOnlyList<ChartBar> value) => EnemyClassPages.Set(value);
+
+    /// <summary>The players met more than once a page at a time, sorted by a click on a column header.</summary>
+    public SortedTable<EncounteredPlayer> Players { get; } = new(key => key switch
+    {
+        "Name" => p => p.DisplayName,
+        "Times" => p => p.Times,
+        "With" => p => p.With,
+        "Against" => p => p.Against,
+        "LastSeen" => p => p.LastSeen,
+        _ => null,
+    }, key => key != "Name");
+
     public void MarkDirty() => _dirty = true;
 
     public async Task EnsureLoadedAsync()
@@ -71,6 +107,9 @@ public sealed partial class StatisticsViewModel : ObservableObject
         HasData = rows.Count > 0;
         Cards.Clear();
         TopPlayers.Clear();
+        Players.Set([]);
+        CardPages.Set([], firstPage: true);
+        Subtitle = "";
         if (rows.Count == 0) return;
 
         var accent = RatingBrushConverter.Res("Accent");
@@ -94,6 +133,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         var rated = rows.Count(r => r.Share is not null);
         Cards.Add(new StatCard("Stronger team on paper", rated > 0 ? $"{100.0 * favoured / rated:0}%" : "—",
             rated > 0 ? $"of {rated} battles with a PR estimate" : null, "third-party"));
+        CardPages.Set(Cards.ToList(), firstPage: true);
 
         ByType = rows.GroupBy(r => r.Type).OrderByDescending(g => g.Count())
             .Select(g => new ChartBar(g.Key, g.Count(), g.Count().ToString(), accent)).ToList();
@@ -110,8 +150,13 @@ public sealed partial class StatisticsViewModel : ObservableObject
             .Where(c => c != ShipClass.Unknown).GroupBy(c => c).OrderByDescending(g => g.Count())
             .Select(g => new ChartBar(ProfileViewModel.ClassName(g.Key), g.Count(), $"{g.Count()} ({g.Count() / (double)rows.Count:0.0} per battle)",
                 RatingBrushConverter.ForClass(g.Key))).ToList();
-        ByDay = rows.GroupBy(r => r.When.Date).OrderByDescending(g => g.Key).Take(14).OrderBy(g => g.Key)
-            .Select(g => new ChartBar(g.Key.ToString("ddd d MMM"), g.Count(), g.Count().ToString(), accent)).ToList();
+        var days = rows.GroupBy(r => r.When.Date).OrderByDescending(g => g.Key).Take(14).OrderBy(g => g.Key).ToList();
+        ByDay = days.Select(g => new ChartBar(g.Key.ToString("ddd d MMM"), g.Count(), g.Count().ToString(), accent)).ToList();
+        DayColumns = days.Select(g => new ChartColumn(g.Key.Ticks / TimeSpan.TicksPerDay, g.Count(), accent,
+            $"{g.Key:ddd d MMM}: {g.Count():N0} battle{(g.Count() == 1 ? "" : "s")}")).ToList();
+        DayFromLabel = days.Count > 0 ? days[0].Key.ToString("d MMM") : null;
+        DayToLabel = days.Count > 1 ? days[^1].Key.ToString("d MMM") : null;
+        Subtitle = $"{rows.Count:N0} battle{(rows.Count == 1 ? "" : "s")} recorded since {first:d}";
 
         var ordered = rows.OrderBy(r => r.When).ToList();
         var fSeries = ordered.Select((r, i) => (r, i)).Where(x => x.r.FriendlyPr is not null)
@@ -136,6 +181,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
             TopPlayers.Add(new EncounteredPlayer(last.v.Name, g.Count(), g.Count(x => x.v.IsFriendly), g.Count(x => !x.v.IsFriendly),
                 last.r.When, stats));
         }
+        Players.Set(TopPlayers);
     }
 
     [RelayCommand]

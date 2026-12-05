@@ -4,22 +4,67 @@
              xmlns:views="clr-namespace:Foretop.App.Views"
              xmlns:vm="clr-namespace:Foretop.App.ViewModels">
     <UserControl.Resources>
-        <DataTemplate DataType="{x:Type vm:PersonalAnalyticsViewModel}"><views:PersonalAnalyticsView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:StatisticsViewModel}"><views:StatisticsView /></DataTemplate>
-        <DataTemplate DataType="{x:Type vm:PlayerComparisonViewModel}"><views:PlayerComparisonView /></DataTemplate>
+        <!-- Each tab's view brings its own margins: the comparison has the page margin of its own -->
+        <DataTemplate DataType="{x:Type vm:PersonalAnalyticsViewModel}"><views:PersonalAnalyticsView Margin="16,8,16,10" /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StatisticsViewModel}"><views:StatisticsView Margin="16,8,16,10" /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PlayerComparisonViewModel}"><views:PlayerComparisonView Margin="0,-2,0,0" /></DataTemplate>
     </UserControl.Resources>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" Margin="22,14,0,0">
-            <StackPanel Orientation="Horizontal">
-                <RadioButton GroupName="analyticsTab" Style="{StaticResource Segment}" Content="My performance"
-                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Personal}" />
-                <RadioButton GroupName="analyticsTab" Style="{StaticResource Segment}" Content="Recorded battles"
-                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Recorded}" />
-                <RadioButton GroupName="analyticsTab" Style="{StaticResource Segment}" Content="{Binding Comparison.TabText}"
-                             ToolTip="Up to five players side by side"
-                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Comparison}" />
-            </StackPanel>
-        </Border>
-        <ContentControl Content="{Binding Current}" Focusable="False" />
-    </DockPanel>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Head: the page's name, what the tab on screen covers, and Reload -->
+        <DockPanel Margin="16,10,16,0" MinHeight="32" LastChildFill="True">
+            <TextBlock DockPanel.Dock="Left" Text="Analytics" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="Reload" Command="{Binding ReloadCommand}" VerticalAlignment="Center" Margin="10,0,0,0"
+                    ToolTip="Reads the recorded battles and your results again"
+                    Visibility="{Binding CanReload, Converter={StaticResource BoolVis}}" />
+            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="14,3,0,0" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Subtitle}" />
+        </DockPanel>
+
+        <!-- The tabs. Where the line is too narrow they take shorter names, and the note on the right goes. -->
+        <Grid Grid.Row="1" Margin="16,4,16,0">
+            <Border VerticalAlignment="Bottom" Height="1" Background="{DynamicResource Border}" />
+            <views:FitOrFallback x:Name="TabLine">
+                <DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding TabNote}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="16,0,0,4" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <RadioButton GroupName="analyticsArea" Style="{StaticResource Tab}" Content="My performance"
+                                     ToolTip="Your own results: the figures of a selection, the last battle, trends, every battle, two periods"
+                                     IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Performance}" />
+                        <RadioButton GroupName="analyticsArea" Style="{StaticResource Tab}" Content="My ships"
+                                     ToolTip="Your ships: best and worst, damage and win rate per ship, ships side by side"
+                                     IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Ships}" />
+                        <RadioButton GroupName="analyticsArea" Style="{StaticResource Tab}" Content="My tiers"
+                                     ToolTip="Your tiers: every tier in one table, tiers side by side, PR over time"
+                                     IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Tiers}" />
+                        <RadioButton GroupName="analyticsArea" Style="{StaticResource Tab}" Content="Battle overview"
+                                     ToolTip="The recorded battles: how many, the team strength, maps, ships and the players you met"
+                                     IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Overview}" />
+                        <RadioButton GroupName="analyticsArea" Style="{StaticResource Tab}" Content="{Binding Comparison.TabText}"
+                                     ToolTip="Up to five players side by side"
+                                     IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Comparison}" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <RadioButton GroupName="analyticsAreaShort" Style="{StaticResource Tab}" Content="Performance" ToolTip="My performance"
+                                 IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Performance}" />
+                    <RadioButton GroupName="analyticsAreaShort" Style="{StaticResource Tab}" Content="Ships" ToolTip="My ships"
+                                 IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Ships}" />
+                    <RadioButton GroupName="analyticsAreaShort" Style="{StaticResource Tab}" Content="Tiers" ToolTip="My tiers"
+                                 IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Tiers}" />
+                    <RadioButton GroupName="analyticsAreaShort" Style="{StaticResource Tab}" Content="Battles" ToolTip="Battle overview"
+                                 IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Overview}" />
+                    <RadioButton GroupName="analyticsAreaShort" Style="{StaticResource Tab}" Content="Compare" ToolTip="{Binding Comparison.TabText}"
+                                 IsChecked="{Binding Area, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Comparison}" />
+                </StackPanel>
+            </views:FitOrFallback>
+        </Grid>
+
+        <ContentControl Grid.Row="2" Content="{Binding Current}" Focusable="False" />
+    </Grid>
 </UserControl>

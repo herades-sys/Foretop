@@ -108,6 +108,11 @@ public partial class App
         if (args.Contains("--info-panel")) window.Dispatcher.BeginInvoke(() => shell.Live.IsInfoOpen = true, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (Arg("--find") is { } find) shell.Live.FindText = find;
 
+        // --analytics-sample: invented results (win or loss, damage, kills, replay facts) for the recorded battles that have
+        // none, so the parts of Analytics that need recorded results can be looked at. Only into a separate --data-dir.
+        if (args.Contains("--analytics-sample") && args.Contains("--data-dir") && ((App)Current)._host is { } sampleHost)
+            AddSampleResults(sampleHost);
+
         if (Arg("--page") is { } page)
         {
             if (page.Equals("Statistics", StringComparison.OrdinalIgnoreCase)) page = nameof(Page.Analytics);
@@ -130,6 +135,22 @@ public partial class App
             shell.Personal.Filters.MinBattles = mo;
         if (Arg("--analytics-class") is { } acls)
             foreach (var chip in shell.Personal.Filters.ClassChips.Where(c => c.Tip.StartsWith(acls, StringComparison.OrdinalIgnoreCase))) chip.IsChecked = true;
+        // --analytics-area Performance|Ships|Tiers|Overview|Comparison: the tab of Analytics; --analytics-part Summary|LastBattle|
+        // Trends|Battles|Periods|BestShips|PerShip|CompareShips|Tiers|CompareTiers|PrTrend: the part of your own results;
+        // --analytics-filters / --analytics-ships open the Filters menu / the ship list; --analytics-table shows the tables in place
+        // of the bars (damage, win rate, compared ships); --analytics-compare-all ticks every ship of the comparison
+        if (Enum.TryParse<AnalyticsArea>(Arg("--analytics-area"), true, out var analyticsArea)) shell.Analytics.Area = analyticsArea;
+        if (Enum.TryParse<AnalyticsPart>(Arg("--analytics-part"), true, out var analyticsPart)) shell.Personal.Part = analyticsPart;
+        if (args.Contains("--analytics-filters")) window.Dispatcher.BeginInvoke(() => shell.Personal.Filters.IsFiltersOpen = true, DispatcherPriority.ApplicationIdle);
+        if (args.Contains("--analytics-ships")) window.Dispatcher.BeginInvoke(() => shell.Personal.Filters.IsShipPickerOpen = true, DispatcherPriority.ApplicationIdle);
+        if (args.Contains("--analytics-table"))
+            shell.Personal.DamagePerShip.ShowTable = shell.Personal.WinRatePerShip.ShowTable = shell.Personal.ShipCompare.ShowTable = true;
+        if (args.Contains("--analytics-compare-all"))
+        {
+            var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; // once the results are loaded
+            tick.Tick += (_, _) => { tick.Stop(); shell.Personal.ShipCompare.SelectAllCommand.Execute(null); };
+            tick.Start();
+        }
         // --player-search <text>: searches the text on Player Search (the start of a name; an account ID with
         // --player-search-id); --player-search-all on every server instead of the one in Settings. With an application
         // ID in the data folder this asks the Wargaming API.
@@ -464,6 +485,48 @@ public partial class App
             };
             timer.Start();
         }
+    }
+
+    /// <summary>
+    /// --analytics-sample: an invented result for each recorded Random, Ranked or Co-op battle without one (the same
+    /// battle always gets the same numbers). Map, ship and rating are added by Analytics itself as for real results.
+    /// </summary>
+    private static void AddSampleResults(AppHost host)
+    {
+        try
+        {
+            var name = host.Settings.Current.PlayerName;
+            long account = !string.IsNullOrWhiteSpace(name) && host.Accounts.Get(host.Region, [name]).TryGetValue(name, out var a) && a.AccountId is long known ? known : 1;
+            var have = host.Results.Store.Since(DateTimeOffset.MinValue, 100_000).Select(r => r.BattleKey).ToHashSet();
+            var rows = new List<Core.Stats.BattleResult>();
+            foreach (var rec in host.History.List(500))
+            {
+                if (have.Contains(rec.BattleKey) || Core.Stats.ResultModes.FromMatchGroup(rec.MatchGroup) is not { } mode) continue;
+                if (!Core.Game.ArenaInfoParser.TryParse(rec.ArenaJson, out var info, out _) || info!.Self is not { } self) continue;
+                var rnd = new Random(rec.BattleKey.Aggregate(17, (h, c) => unchecked(h * 31 + c)) & 0x7fffffff);
+                var won = rnd.NextDouble() < 0.52;
+                var draw = !won && rnd.NextDouble() < 0.03;
+                var survived = rnd.NextDouble() < (won ? 0.55 : 0.3);
+                var damage = (long)(20_000 + rnd.NextDouble() * 110_000);
+                var kills = rnd.Next(0, 4);
+                var baseXp = (int)(damage / 90 + kills * 150 + (won ? 400 : 0));
+                var life = survived ? 1100 + rnd.NextDouble() * 100 : 180 + rnd.NextDouble() * 900;
+                var result = new Core.Stats.StatTotals(1, won ? 1 : 0, won || draw ? 0 : 1, draw ? 1 : 0, damage, baseXp * 2, kills, survived ? 1 : 0, 0);
+                var extras = new Core.Personal.PersonalExtras
+                {
+                    Replay = new Core.Personal.ReplayBattleFacts
+                    {
+                        BaseXp = baseXp, Damage = damage, Kills = kills, Survived = survived, LifeTime = life,
+                        TeamPosition = rnd.Next(1, 13), TeamSize = 12, Duration = 1200,
+                    },
+                };
+                rows.Add(new Core.Stats.BattleResult(rec.BattleKey, rec.Region, account, mode, self.ShipId, rec.When, rec.When.AddMinutes(20),
+                    Core.Stats.ResultStatus.Ok, result, result, rec.When.AddMinutes(25), extras));
+            }
+            host.Results.Store.UpsertMany(rows);
+            host.Log.LogInformation("--analytics-sample: {Count} invented results added", rows.Count);
+        }
+        catch (Exception ex) { host.Log.LogWarning(ex, "--analytics-sample failed"); }
     }
 
     private static void StartSoak(ShellViewModel shell, int minutes)
