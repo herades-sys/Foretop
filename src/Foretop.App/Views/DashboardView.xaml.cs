@@ -27,6 +27,8 @@ public partial class DashboardView : UserControl
 public static class PageRef
 {
     public static readonly Page Settings = Page.Settings;
+    public static readonly Page PlayerSearch = Page.PlayerSearch;
+    public static readonly Page Live = Page.Live;
     public static readonly Page History = Page.History;
     public static readonly Page Ships = Page.Ships;
     public static readonly Page Profiles = Page.Profiles;

@@ -266,6 +266,30 @@ statistics at that moment.
 - **Statistics** summarises your recorded battles: ships, maps, battle types, enemy
   classes, team strength per battle and the players you meet most often.
 
+### Dashboard
+
+The first page is an overview that fits on one screen; it does not scroll.
+
+- **Status tiles** at the top: the game client (running, not running, folder not found, detection off; *Run check*
+  opens Settings), the server, the Wargaming API (connected, offline, no application ID; requests of this session
+  and cached responses), your account (**Open my profile**) and the number of battles monitored (**Open battle
+  history**). In a narrow window the server and the API tile step out; both are in the top bar as well.
+- **Live Battle.** While the game is in a battle the card shows the map, the battle type, game mode and tiers,
+  whether the statistics are ready, how many players the game listed, when the battle started, and both teams'
+  average win rate and Personal Rating around the strength estimate. **Open live battle** shows the teams. If Live
+  Battle shows a replay or a recorded battle at that moment, the card says so and the button brings the running
+  battle back. Between battles the card says what the game is doing.
+- **Last detected battle**: how long ago, map, battle type, your ship, both teams' averages and the strength
+  estimate (past statistics, not a prediction). **Open battle** shows it with the statistics recorded at the time.
+- **Your results / Recent battles**: one card with two buttons at its top. *Your results* are described below;
+  *Recent battles* are the battles recorded last with their strength estimate. Double-click a row, or press Enter,
+  to open the battle. Without results from the last two days the card shows the recent battles.
+- **Players you meet most**: the players seen in at least two recorded battles, with how often on your side and
+  against you. A click opens the profile.
+
+The lists show as many whole rows as the window has room for, and columns step out in a narrow window; Battle
+History has every battle.
+
 ### Your results (Dashboard)
 
 The Dashboard shows **your own result in each battle**: victory or defeat, damage,

@@ -28,6 +28,24 @@
   ships. Below: links to the official profile, wows-numbers, WoWS Karma and the clan, **Open full profile** and
   **Copy name**. The × or Esc closes it. Double-click still opens the profile. On a low window the last blocks of
   the card step out; it does not scroll.
+- **Dashboard in the new look, on one page that does not scroll.**
+  - **Status tiles** in one strip: game client (with *Run check*), server region, Wargaming API (requests and cached
+    responses, with *Settings*), your account with **Open my profile**, and the number of battles monitored with
+    **Open battle history**. In a narrow window the server and the API step out; both are in the top bar too.
+  - **Live Battle card.** While the game is in a battle: map, battle type, game mode and tiers, whether the
+    statistics are ready, the players the game listed, when the battle started, both teams' average win rate and
+    Personal Rating around the strength estimate, and **Open live battle**. Between battles the card says what the
+    game is doing, in the words of the Live Battle page.
+  - **Last detected battle**: how long ago, map, battle type, your ship with class and tier, both teams' averages
+    around the strength estimate, **Open battle** and **Battle history**.
+  - **Your results and Recent battles share one card**; two buttons at its top switch between them (Recent battles
+    alone where there are no results from the last two days). The totals of this session and of today are two lines
+    of one small table, with the record (wins and losses) and the damage of all battles together as columns of
+    their own.
+  - **The lists show as many rows as fit**, in whole rows: more than the 12 own battles, 6 recent battles and 5
+    players of 1.13 in a high window, fewer in a low one. Their columns are as wide as their content and step out
+    in a narrow window (survived, frags, XP, map, battle type first).
+  - **Find a player** in the page head opens Player Search.
 - **A recorded battle opens on a page of its own under Battle History** ("Battle History › Battle"), with the same
   tables, find box, filters and Export as Live Battle. Up to 1.13 it took the place of the roster on Live Battle;
   now Live Battle keeps the running battle (or what it shows between battles), and a battle that starts leaves the

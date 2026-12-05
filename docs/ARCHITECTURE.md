@@ -293,6 +293,21 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
 - **`FitStack`** (a panel): a vertical stack that hides its last children whole where they have no room. The waiting
   state between battles uses it, so the explanation of how detection works steps out in a short window; so does the
   player card.
+  A child marked `FitStack.Fill` takes the height the ones above it leave, where that is at least its `MinHeight`
+  (the lists of the Dashboard).
+- **`FitRow`** (a panel): the horizontal twin. Blocks share the width by `FitRow.Weight` and never go below
+  `MinItemWidth`; where the row is too narrow, the block with the highest `FitRow.StepOut` leaves whole (0: never).
+  The Dashboard's status tiles, the facts of the running battle and the columns of its totals use it.
+- **`RowFit`** (attached to a `DataGrid` that is stretched to the height it gets): reports how many whole rows have
+  room (`RowFit.Capacity`, bound one way to the view model), and the view model fills the list with that many. A
+  page that must not scroll so never cuts a row or shows a scroll bar; Battle History will page with the same number.
+- **`ColumnFit.Auto`** (attached to a `DataGrid` that stands alone): the table gets a `ColumnFitGroup` of its own, so
+  its columns are as wide as their content, share spare width by `ColumnFit.Flex` and step out by
+  `ColumnFit.HidePriority`, as the team tables' do.
+- **Dashboard and Live Battle.** `DashboardViewModel` gets the shell's `LiveBattleViewModel`: the card of the running
+  battle reads the battle the game is in (`RunningBattle`, which may differ from the roster on screen) for its
+  header and facts, and binds the team figures to that page's strip while the page shows the running battle. Between
+  battles the card shows that page's waiting texts. Nothing is loaded twice.
 - **Player card** (`PlayerCardView`, data in `PlayerCard`): `LiveBattleViewModel.SelectedPlayer` is shared by both
   `TeamTable`s (`SelectedPlayer` dependency property; a row of the other team clears a table's selection). The card
   is rebuilt from the row whenever the row changes, so it has no figures of its own. It lies over the other team's

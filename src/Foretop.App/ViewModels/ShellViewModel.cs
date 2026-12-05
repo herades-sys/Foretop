@@ -44,7 +44,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Statistics = new StatisticsViewModel(host);
         Personal = new PersonalAnalyticsViewModel(host);
         Analytics = new AnalyticsViewModel(Personal, Statistics);
-        Dashboard = new DashboardViewModel(host);
+        Dashboard = new DashboardViewModel(host, Live);
         PlayerSearch = new PlayerSearchViewModel(host);
         Clans = new ClansViewModel(host);
         Ships = new ShipIntelligenceViewModel(host);

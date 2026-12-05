@@ -27,6 +27,32 @@ public static class ColumnFit
         DependencyProperty.RegisterAttached("Enabled", typeof(bool), typeof(ColumnFit), new PropertyMetadata(true));
     public static bool GetEnabled(DependencyObject o) => (bool)o.GetValue(EnabledProperty);
     public static void SetEnabled(DependencyObject o, bool v) => o.SetValue(EnabledProperty, v);
+
+    /// <summary>
+    /// Set on a DataGrid that stands alone (not one of a pair that shares widths): it gets a group of its own, so its
+    /// columns are as wide as their content, share the spare width by <see cref="FlexProperty"/> and step out by
+    /// <see cref="HidePriorityProperty"/> where the table is too narrow. The table never scrolls sideways.
+    /// </summary>
+    public static readonly DependencyProperty AutoProperty =
+        DependencyProperty.RegisterAttached("Auto", typeof(bool), typeof(ColumnFit), new PropertyMetadata(false, OnAutoChanged));
+    public static bool GetAuto(DependencyObject o) => (bool)o.GetValue(AutoProperty);
+    public static void SetAuto(DependencyObject o, bool v) => o.SetValue(AutoProperty, v);
+
+    private static readonly DependencyProperty GroupProperty =
+        DependencyProperty.RegisterAttached("Group", typeof(ColumnFitGroup), typeof(ColumnFit), new PropertyMetadata(null));
+
+    private static void OnAutoChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not DataGrid grid || e.NewValue is not true || grid.GetValue(GroupProperty) is not null) return;
+        var group = new ColumnFitGroup();
+        grid.SetValue(GroupProperty, group);
+        grid.Loaded += (_, _) => group.Add(grid);
+        grid.Unloaded += (_, _) => group.Remove(grid);
+        grid.SizeChanged += (_, _) => group.Request();
+        grid.LoadingRow += (_, _) => group.Request();
+        grid.IsVisibleChanged += (_, _) => group.Request();
+        if (grid.IsLoaded) group.Add(grid);
+    }
 }
 
 /// <summary>

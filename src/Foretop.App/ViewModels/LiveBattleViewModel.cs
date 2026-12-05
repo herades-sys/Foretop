@@ -133,6 +133,9 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     /// <summary>The game is in a battle, whatever roster this page shows: the mark on the page's navigation entry.</summary>
     public bool HasRunningBattle => _running is not null;
 
+    /// <summary>The battle the game is in right now, for the Dashboard's card; null between battles.</summary>
+    public ArenaInfo? RunningBattle => _running;
+
     /// <summary>
     /// This is the battle page under Battle History, not Live Battle: it shows recorded battles only. A battle that
     /// starts goes to the Live Battle page and leaves the one open here alone.
@@ -368,6 +371,9 @@ public sealed partial class LiveBattleViewModel : ObservableObject
     [ObservableProperty] private double _loadFraction;
     [ObservableProperty] private string _loadingText = "";
     private bool _loadRunning;
+
+    /// <summary>The statistics of the battle on screen could not be loaded (the reason is in <see cref="ProgressText"/>).</summary>
+    [ObservableProperty] private bool _loadFailed;
 
     private void UpdateLoadProgress()
     {
@@ -737,6 +743,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
         ApplySort();
         _loadRunning = false;
+        LoadFailed = false;
         UpdateLoadProgress();
         HasBattle = true;
         IsInBattle = live;
@@ -811,7 +818,11 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
             ProgressText = "Loading statistics…";
             _loadRunning = true;
-            if (key == _sessionKey) _retried.Clear(); // this load asks for everyone again
+            if (key == _sessionKey)
+            {
+                LoadFailed = false;
+                _retried.Clear(); // this load asks for everyone again
+            }
             UpdateLoadProgress();
             var sw = Stopwatch.StartNew();
             var requests = info.Vehicles.Select(v => new PlayerRequest(v.Name, v.Relation, v.ShipId, v.IsBot)).ToList();
@@ -837,6 +848,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         {
             _host.Log.LogError(ex, "Loading battle {Key} failed", key);
             ProgressText = "Loading failed: " + FriendlyError.Of(ex);
+            if (key == _sessionKey) LoadFailed = true;
         }
         finally
         {

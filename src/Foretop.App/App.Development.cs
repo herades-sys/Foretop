@@ -88,7 +88,11 @@ public partial class App
             var json = file.EndsWith(".wowsreplay", StringComparison.OrdinalIgnoreCase)
                 ? Core.Game.ReplayHeaderReader.ReadArenaJson(file)
                 : System.IO.File.ReadAllText(file);
-            if (Core.Game.ArenaInfoParser.TryParse(json, out var info, out _)) shell.Live.ShowBattle(info!, live: false);
+            // --as-live: the file is treated as the battle the game is in right now (the Dashboard's card of the
+            // running battle, the mark on Live Battle). Like a real battle it is recorded in the history of the data folder.
+            if (!Core.Game.ArenaInfoParser.TryParse(json, out var info, out _)) { }
+            else if (args.Contains("--as-live")) shell.Live.OnBattleStarted(info!);
+            else shell.Live.ShowBattle(info!, live: false);
         }
 
         // --hide-columns "XP,ACCOUNT LINE": Live Battle columns and row lines turned off for this run only ("" shows all);
