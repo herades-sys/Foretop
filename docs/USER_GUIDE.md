@@ -225,7 +225,9 @@ The rest of the page is one of four tabs:
 - **Overview**: charts of win rate, average damage and battles, recent activity (the last 7 and 28 days) and the
   share of battles by ship class and by tier. The charts have one point for each day Foretop looked at the player
   (Wargaming offers no history), so they start with the second day; **Last 28 days** or **Stored history** chooses
-  how far back they go.
+  how far back they go. An account for which Wargaming reports no Random battles has a line above the figures that
+  says so: the page is about Random battles, so everything on it is empty then. **Official profile** opens the same
+  account at Wargaming.
 - **Ships**: every ship the player has battles in. The table shows as many ships as the window is high; the arrows
   under it, or Page Up and Page Down, turn the pages, and a click on a column header sorts all ships. The find box
   looks for a ship's name, **Minimum battles** leaves out ships played less, and the tier and class buttons work

@@ -492,11 +492,15 @@
                                     <Run Text="BY SHIP CLASS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}" /><Run Text="   share of battles" FontSize="11.5" Foreground="{DynamicResource TextDim}" />
                                 </TextBlock>
                                 <ContentControl DockPanel.Dock="Top" Content="CLASS" ContentTemplate="{StaticResource ShareHead}" Focusable="False" />
-                                <ItemsControl ItemsSource="{Binding ClassShares}" ItemTemplate="{StaticResource ShareRowTemplate}" Focusable="False">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
+                                <Grid>
+                                    <ItemsControl ItemsSource="{Binding ClassShares}" ItemTemplate="{StaticResource ShareRowTemplate}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding SharesEmpty}" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Margin="4,0" Visibility="{Binding SharesEmpty, Converter={StaticResource NullVis}}" />
+                                </Grid>
                             </DockPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Padding="14,10,14,8" Margin="0,0,10,0" Grid.IsSharedSizeScope="True" views:FitRow.StepOut="1">
@@ -505,11 +509,15 @@
                                     <Run Text="BY TIER" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}" /><Run Text="   share of battles" FontSize="11.5" Foreground="{DynamicResource TextDim}" />
                                 </TextBlock>
                                 <ContentControl DockPanel.Dock="Top" Content="TIER" ContentTemplate="{StaticResource ShareHead}" Focusable="False" />
-                                <ItemsControl ItemsSource="{Binding TierShares}" ItemTemplate="{StaticResource ShareRowTemplate}" Focusable="False">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
+                                <Grid>
+                                    <ItemsControl ItemsSource="{Binding TierShares}" ItemTemplate="{StaticResource ShareRowTemplate}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><views:FitStack /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding SharesEmpty}" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Margin="4,0" Visibility="{Binding SharesEmpty, Converter={StaticResource NullVis}}" />
+                                </Grid>
                             </DockPanel>
                         </Border>
                     </views:FitRow>

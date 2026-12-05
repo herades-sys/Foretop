@@ -14,7 +14,7 @@ internal static class TestShips
 
     private static int _build = 7000;
 
-    private static ShipData Ship(string name, long id, string species, int tier) => new()
+    public static ShipData Ship(string name, long id, string species, int tier) => new()
     {
         Name = name, Index = name[..7], Id = id, DisplayName = name[8..], Nation = "Testland", NationName = "Testland", Species = species, Tier = tier,
         Group = "upgradeable", Availability = "Tech tree", Obtainable = true, Modules = [], Consumables = [], UpgradeSlots = [], Armour = [],
@@ -23,9 +23,9 @@ internal static class TestShips
 
     /// <summary>
     /// Puts the ships into the test host as the extract of a game build (each call a newer one, as after a game
-    /// update), without reading game files.
+    /// update), without reading game files. <paramref name="more"/>: ships this build has on top of the four.
     /// </summary>
-    public static async Task LoadAsync(AppFixture app)
+    public static async Task LoadAsync(AppFixture app, params ShipData[] more)
     {
         var build = Interlocked.Increment(ref _build).ToString(CultureInfo.InvariantCulture);
         var root = Path.Combine(app.DataDir, "game-" + build);
@@ -37,6 +37,7 @@ internal static class TestShips
             [
                 Ship("PXSB911_Anvil", Anvil, "Battleship", 8), Ship("PXSD912_Birch", Birch, "Destroyer", 10),
                 Ship("PXSC913_Cedar", Cedar, "Cruiser", 6), Ship("PXSA914_Dune", Dune, "AirCarrier", 8),
+                .. more,
             ],
         }, ShipDataStore.CacheFile(Path.Combine(app.DataDir, "shipdata"), build));
         var settings = app.Host.Settings.Current;

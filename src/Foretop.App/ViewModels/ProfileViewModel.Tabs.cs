@@ -237,7 +237,8 @@ public sealed partial class ProfileViewModel
 
         HistoryNote = _days.Count == 0 ? "not seen by Foretop before"
             : $"seen on {_days.Count.ToString("N0", c)} day{(_days.Count == 1 ? "" : "s")} since {_days[0].Day.ToString("d MMM yyyy", c)}";
-        HistoryEmpty = _days.Count >= 2 && Range == HistoryRange.Last28Days
+        HistoryEmpty = Player is { Hidden: false, Overall.Battles: 0 } ? "No Random battles to chart."
+            : _days.Count >= 2 && Range == HistoryRange.Last28Days
             ? "Seen on fewer than two days in the last 28. Stored history shows what there is."
             : "Wargaming publishes no history. This fills in as Foretop sees the player again: in a battle, or when you open the profile.";
     }

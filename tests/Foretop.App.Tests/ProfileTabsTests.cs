@@ -297,6 +297,61 @@ public class ProfileTabsTests(AppFixture app)
         Assert.Equal(1.0, profile.ClassShares[0].BarScale);
         Assert.Equal(new[] { 120, 306, 40 }, profile.TierShares.Select(s => s.Battles)); // tier X, VIII (two ships), VI
         Assert.Null(profile.ClassShares[3].WinRateRated); // six battles are too few for a colour
+        Assert.Null(profile.SharesEmpty);
+        app.Host.PlayerLists.ClearViewed();
+    });
+
+    [Fact]
+    public Task An_account_without_a_battle_says_so_in_place_of_empty_figures() => app.OnUi(async () =>
+    {
+        await GameData();
+        var profile = Profile();
+        var fresh = new PlayerSummary
+        {
+            Name = "Fresh", Relation = 1, AccountId = Interlocked.Increment(ref _account), State = LoadState.Ready,
+            Overall = Totals(0, 0), CreatedAt = new DateTimeOffset(2026, 6, 5, 0, 0, 0, TimeSpan.Zero), Ships = [],
+        };
+
+        // Wargaming answered, and the answer is an account that never fought: the page says so, also in its empty cards.
+        profile.Show(fresh, Region.Eu);
+        Assert.Contains("no battles on record", profile.Message);
+        Assert.Equal("No Random battles to chart.", profile.HistoryEmpty);
+        Assert.Equal("No ship has a Random battle.", profile.SharesEmpty);
+        Assert.Empty(profile.ClassShares);
+
+        // Battles, but none of them Random: the page is about Random battles.
+        profile.Show(fresh with { LastBattleAt = LastBattle }, Region.Eu);
+        Assert.Contains("no Random battles", profile.Message);
+        Assert.DoesNotContain("on record", profile.Message);
+
+        // A hidden profile keeps its own words, a player with battles has none of this.
+        Assert.Null(ProfileViewModel.NoBattlesNote(fresh with { Hidden = true }));
+        profile.Show(Player(), Region.Eu);
+        Assert.Null(profile.Message);
+        Assert.Null(profile.SharesEmpty);
+        Assert.Contains("Wargaming publishes no history", profile.HistoryEmpty);
+        app.Host.PlayerLists.ClearViewed();
+    });
+
+    [Fact]
+    public Task A_profile_opened_before_the_ship_data_takes_its_ships_once_they_arrive() => app.OnUi(async () =>
+    {
+        await GameData();
+        const long elm = 910_077; // a ship no build so far has
+        var profile = Profile();
+        profile.Show(Player() with { Ships = [new ShipPerformance(elm, Totals(50, 30), 1_500, LastBattle)] }, Region.Eu);
+        Assert.Empty(profile.ClassShares);
+        Assert.Empty(profile.TierShares);
+        Assert.Equal("The ships' tiers and classes are not loaded yet.", profile.SharesEmpty);
+
+        // The ship data arrives (as it does some seconds after the start): the profile on screen takes it.
+        await TestShips.LoadAsync(app, TestShips.Ship("PXSC977_Elm", elm, "Cruiser", 7));
+        Assert.Equal("Cruisers", Assert.Single(profile.ClassShares).Label);
+        Assert.Equal(50, Assert.Single(profile.TierShares).Battles);
+        Assert.Null(profile.SharesEmpty);
+        Assert.Equal("Elm", Assert.Single(profile.ShipPages.Items).ShipName);
+
+        await GameData(); // the four ships again, for the tests that follow
         app.Host.PlayerLists.ClearViewed();
     });
 

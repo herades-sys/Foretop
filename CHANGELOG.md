@@ -116,6 +116,9 @@
   - **Overview**: charts of win rate, average damage and battles per day, from the days Foretop looked at the
     player (**Last 28 days** or **Stored history**; a chart needs two such days), recent activity (7 and 28
     days), and battles by ship class and by tier.
+  - **An account without battles says so.** Where Wargaming answers with 0 Random battles, a line above the tiles
+    says it (and whether the account has a last battle at all), and the empty cards say "No Random battles to
+    chart" and "No ship has a Random battle". Up to 1.13 such a profile was a page of dashes.
   - **Ships**: every ship in a table that shows as many rows as fit and turns pages with the arrows or Page Up /
     Page Down. Click a column header to sort all ships. New: a find box for the ship's name, **Minimum
     battles**, a chart of win rate against battles for the ships listed, and a double-click on a ship opens it in
@@ -258,6 +261,10 @@
     over time:** the lines are chosen behind the **Lines** button. **Battle overview:** four figures in a strip
     above the cards; the ten maps and your ships or battle types are on the second page of cards where the window
     has no room for all six.
+- **Fixed: a profile opened in the first seconds after the start kept ships without name, tier and class.** The
+  ship list and the game's ship data load in the background; a profile opened before them listed "Unlisted ship"
+  lines and had no shares by class and tier until it was opened again. Now the profile on screen takes the ships
+  as soon as they arrive.
 - **Fixed: tracked clans were checked in development runs that were meant to leave the network alone.** The timer
   that checks tracked clans started as soon as the Clans page was created, not when the app asked for it. In
   normal use nothing changes: the checks start with the app as before.

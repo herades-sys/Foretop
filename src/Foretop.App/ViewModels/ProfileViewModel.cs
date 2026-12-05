@@ -100,6 +100,21 @@ public sealed partial class ProfileViewModel : ObservableObject
         _selectedMinBattles = MinBattlesOptions[3];
         Lists = new PlayerListsViewModel(host);
         Lists.ProfileRequested += (name, region) => OpenAsync(name, region: region).LogFailure(_host.Log, "Opening a player profile");
+        // Both arrive in the background after the start; a profile opened before them has ships without name, tier and class.
+        var ui = Dispatcher.CurrentDispatcher;
+        host.Ships.Updated += () => ui.BeginInvoke(RefreshShipInfo);
+        host.ShipData.Changed += () => ui.BeginInvoke(RefreshShipInfo);
+    }
+
+    /// <summary>
+    /// The ship list or the game's ship data arrived: a profile on screen whose ships were not all known is built
+    /// again from them (the ship table, the best ships, the shares by class and tier). A profile with every ship
+    /// known stays as it is, with its page and selection.
+    /// </summary>
+    private void RefreshShipInfo()
+    {
+        if (Player is not { } p || !_allShips.Any(r => r.Ship is null)) return;
+        BuildShips(p);
     }
 
     // ---- The page while no profile is open: your account, favourites, recently viewed ----
@@ -465,7 +480,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         if (p.ServiceLevel is int lvl) parts.Add($"service record level {lvl}");
         if (p.StatsFetchedAt is { } f) parts.Add($"stats fetched {f.LocalDateTime:t}");
         Subtitle = string.Join("  ·  ", parts);
-        Message = p.Hidden ? "This player has hidden their profile. Wargaming only shares the name and account dates." : null;
+        Message = p.Hidden ? "This player has hidden their profile. Wargaming only shares the name and account dates." : NoBattlesNote(p);
 
         // The profile was on screen: it leads the recently viewed ones, and a favourite gets today's figures.
         _host.PlayerLists.AddViewed(ListedPlayerRow.From(region, p, DateTimeOffset.UtcNow));
@@ -478,6 +493,22 @@ public sealed partial class ProfileViewModel : ObservableObject
     }
 
     private Region _region;
+
+    /// <summary>
+    /// What the page says about an account Wargaming answered for, but without a Random battle: the figures, charts
+    /// and ship lists are about Random battles, so they are all empty and the page has to say why. Null for an
+    /// account with Random battles and for one whose statistics are not there (hidden).
+    /// </summary>
+    internal static string? NoBattlesNote(PlayerSummary p)
+    {
+        if (p.Hidden || p.Overall is not { Battles: 0 }) return null;
+        return p.LastBattleAt is null
+            ? "Wargaming has no battles on record for this account: 0 Random battles and no last battle. That is Wargaming's answer of just now, so there are no figures to show."
+            : "This account has no Random battles, and this page shows Random battles: its figures, charts and ship lists stay empty.";
+    }
+
+    /// <summary>What the cards "By ship class" and "By tier" say while they have no line; null while they have.</summary>
+    [ObservableProperty] private string? _sharesEmpty;
 
     /// <summary>The name as the page shows it (a picture for others shows "Player 1").</summary>
     [ObservableProperty] private string _displayName = "";
@@ -514,6 +545,9 @@ public sealed partial class ProfileViewModel : ObservableObject
             .OrderByDescending(x => x.Item2), total);
         TierShares = Shares(rows.Where(r => r.Tier > 0).GroupBy(r => r.Tier).OrderByDescending(g => g.Key)
             .Select(g => ("Tier " + g.First().TierText, g.Sum(r => r.Battles), g.Sum(r => r.Perf.Totals.Wins), RatingBrushConverter.Res("Accent"))), total);
+        SharesEmpty = ClassShares.Count > 0 || TierShares.Count > 0 ? null
+            : rows.Count == 0 ? "No ship has a Random battle."
+            : "The ships' tiers and classes are not loaded yet.";
     }
 
     private int _encounterLoad;
