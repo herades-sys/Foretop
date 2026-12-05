@@ -157,7 +157,36 @@ public partial class App
             shell.SelectedPage = Page.Clans;
             _ = shell.Clans.OpenTagAsync(clanTag, clanHost.Region);
         }
+        // --clan-sample: made-up clans in place of the Wargaming API for this run (nothing is stored): the search finds
+        // them (--clan-sample-fail: the search fails), --clan-sample-open opens one with made-up members, --clan-sample-tracked
+        // lists made-up tracked clans
+        if (args.Contains("--clan-sample"))
+        {
+            shell.SelectedPage = Page.Clans;
+            shell.Clans.SearchClans = args.Contains("--clan-sample-fail")
+                ? (_, _, _) => Task.FromException<List<Core.Clans.ClanListing>>(
+                    new Core.Api.WgApiException(Core.Api.WgErrorKind.Transient, "Request timed out (a made-up failure for a development picture)"))
+                : (_, text, _) => Task.FromResult(SampleClanListings(text));
+            // --clan-sample-loading: the made-up clan never arrives, for a picture of the page while a clan loads
+            shell.Clans.LoadClan = args.Contains("--clan-sample-loading")
+                ? (_, _, ct) => Task.Delay(Timeout.Infinite, ct).ContinueWith(_ => (Core.Clans.ClanView?)null, TaskScheduler.Default)
+                : (region, id, _) => Task.FromResult<Core.Clans.ClanView?>(SampleClan(region, id));
+            if (args.Contains("--clan-sample-tracked"))
+                foreach (var listing in SampleClanListings("").Take(3))
+                    shell.Clans.TrackedClans.Add(new Core.Clans.ClanRecord(Core.Api.Region.Eu, listing.ClanId, listing.Tag, listing.Name, true,
+                        DateTimeOffset.Now.AddDays(-40), DateTimeOffset.Now.AddHours(-2)));
+            if (args.Contains("--clan-sample-open")) _ = shell.Clans.LoadAsync(Core.Api.Region.Eu, 1001);
+        }
         if (Arg("--clan-search") is { } cq) { shell.SelectedPage = Page.Clans; shell.Clans.Query = cq; }
+        // --clans-list Results|Tracked: the tab while no clan is open; --clan-tab Members|Joined|Left|About: the tab of an open clan
+        if (Enum.TryParse<ClanListTab>(Arg("--clans-list"), true, out var clansList)) shell.Clans.ListTab = clansList;
+        if (Enum.TryParse<ClanTab>(Arg("--clan-tab"), true, out var clanTab))
+        {
+            // The tab goes back to Members when a clan opens; it is chosen once the made-up clan is on screen.
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            t.Tick += (_, _) => { t.Stop(); shell.Clans.Tab = clanTab; };
+            t.Start();
+        }
         // --settings-section General|Appearance|Api|Interface|Data|Detection|About: the section Settings shows;
         // --settings-page N: the page of that section (from 1) where it has more than one
         if (Enum.TryParse<SettingsSection>(Arg("--settings-section"), true, out var settingsSection)) shell.Settings.Section = settingsSection;
@@ -490,6 +519,40 @@ public partial class App
             }
         };
         timer.Start();
+    }
+
+    /// <summary>Made-up clans for --clan-sample: the search finds those whose tag or name contains the text.</summary>
+    private static List<Core.Clans.ClanListing> SampleClanListings(string text) =>
+        Enumerable.Range(0, 24)
+            .Select(i => new Core.Clans.ClanListing(1001 + i, i == 0 ? "DEMO" : $"DEMO{i}", i == 0 ? "Demo Flotilla" : $"Demo Squadron {i}", 50 - i * 2,
+                DateTimeOffset.Now.AddDays(-400 - i * 37)))
+            .Where(c => text.Length == 0 || c.Tag.Contains(text, StringComparison.OrdinalIgnoreCase) || c.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
+                        || "sample".Contains(text, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    /// <summary>A made-up clan for --clan-sample: members of every role with statistics, some hidden, recent joins and departures.</summary>
+    private static Core.Clans.ClanView SampleClan(Core.Api.Region region, long clanId)
+    {
+        var now = DateTimeOffset.Now;
+        var random = new Random(7);
+        string[] roles = ["commander", "executive_officer", "executive_officer", "recruitment_officer", "commissioned_officer", "commissioned_officer", "officer", "officer"];
+        var members = Enumerable.Range(1, 44).Select(i => new Core.Clans.ClanMember(900_000 + i, $"Sample_Sailor_{i:00}",
+            i <= roles.Length ? roles[i - 1] : "private", i % 9 == 0 ? now.AddDays(-random.Next(1, 29)) : now.AddDays(-random.Next(40, 1500)))).ToList();
+        var stats = members.ToDictionary(m => m.AccountId, m => m.AccountId % 11 == 0
+            ? new Core.Clans.MemberStats(null, null, null, true)
+            : new Core.Clans.MemberStats(random.Next(5, 22_000), 42 + random.NextDouble() * 24, now.AddDays(-random.Next(0, 90)), false));
+        var left = Enumerable.Range(1, 6).Select(i => new Core.Clans.LeftMember(800_000 + i, $"Sample_Former_{i:00}", i == 1 ? "officer" : "private",
+            now.AddDays(-300 - i * 20), now.AddDays(-i * 4 - 1), now.AddDays(-i * 4))).ToList();
+        var listing = SampleClanListings("").FirstOrDefault(c => c.ClanId == clanId) ?? SampleClanListings("")[0];
+        var info = new Core.Clans.ClanInfo(listing.ClanId, listing.Tag, listing.Name,
+            "A made-up clan for development pictures; none of it comes from the Wargaming API.\n" +
+            "Members are expected to play in the clan battles season and to keep their statistics visible.\n" +
+            "Training on Tuesday and Thursday evenings, clan battles on Wednesday, Saturday and Sunday. Newcomers get a mentor for their first month.\n" +
+            "Voice chat is required for clan battles and optional otherwise.\n" +
+            "Ask any officer about joining; the recruitment officer answers within a day.",
+            listing.CreatedAt, members.Count, members[0].Name, "Sample_Founder", "DEMOO", null, now.AddDays(-200), false);
+        var record = new Core.Clans.ClanRecord(region, listing.ClanId, listing.Tag, listing.Name, true, now.AddDays(-60), now.AddHours(-3));
+        return new Core.Clans.ClanView(region, info, members, stats, left, record);
     }
 
     private static IEnumerable<T> FindAll<T>(System.Windows.DependencyObject root) where T : System.Windows.DependencyObject

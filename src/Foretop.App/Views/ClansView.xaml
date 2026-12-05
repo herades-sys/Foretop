@@ -1,167 +1,468 @@
 <UserControl x:Class="Foretop.App.Views.ClansView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="clr-namespace:Foretop.App.Views">
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <!-- Clans. No clan open: the search in the head, the results and the tracked clans as two tabs. A clan open: the way
+         back, the clan and its actions in the head, its figures in a strip, and its members, who joined, who left and
+         what it says about itself as tabs. Nothing scrolls: the tables show as many rows as fit and turn pages, the
+         About tab turns pages of whole paragraphs. -->
     <UserControl.Resources>
-        <!-- A change in the member list: name, date, detail -->
-        <DataTemplate x:Key="ChangeRow">
-            <DockPanel Margin="0,0,0,6">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Dim}" FontSize="12" Margin="12,0,0,0" />
-                <StackPanel>
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-            </DockPanel>
-        </DataTemplate>
+        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Setter Property="Margin" Value="6,0,10,0" />
+        </Style>
+        <!-- A text cell with air to the next column -->
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Margin" Value="0,0,14,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="DimCell" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+        </Style>
+        <Style x:Key="TagCell" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="14,0,14,0" />
+        </Style>
+        <Style x:Key="FirstCell" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="Margin" Value="14,0,14,0" />
+        </Style>
+
+        <!-- The line under a table: which rows are on screen, a hint where there is room, the two arrows -->
+        <Style x:Key="PagerLine" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="14,0,8,0" />
+            <Setter Property="Height" Value="36" />
+        </Style>
+        <Style x:Key="EmptyText" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="22,18,22,22" MaxWidth="1300" HorizontalAlignment="Left">
-            <TextBlock Text="Clans" Style="{StaticResource H1}" />
-            <TextBlock Text="Find a clan on the selected server: its members, who joined recently and who left since Foretop started watching it."
-                       Style="{StaticResource Dim}" Margin="0,2,0,16" />
+    <Grid x:Name="Root" Margin="16,10,16,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <!-- Search -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" FontSize="14" MinHeight="34"
-                             ToolTip="Clan tag or name (at least two letters)" AutomationProperties.Name="Clan tag or name" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,10">
-                        <TextBlock Text="{Binding Message}" Style="{StaticResource Dim}" />
-                        <TextBlock Text="  · searching…" Style="{StaticResource Dim}" Visibility="{Binding IsSearching, Converter={StaticResource BoolVis}}" />
+        <!-- ============================================================ Head -->
+        <Grid MinHeight="32">
+            <!-- No clan open: the page's name and the search -->
+            <views:FitOrFallback x:Name="SearchHead" Visibility="{Binding HasClan, Converter={StaticResource InvBoolVis}}">
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Left" Text="Clans" Style="{StaticResource H1}" VerticalAlignment="Center" />
+                    <TextBox DockPanel.Dock="Right" Style="{StaticResource FilterBox}" Tag="Clan tag or name" Width="280" VerticalAlignment="Center" Margin="10,0,0,0"
+                             Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Clan tag or name"
+                             ToolTip="Clan tag or name, at least two letters; the server is the one chosen in Settings" />
+                    <TextBlock Text="Its members, who joined recently and who left since Foretop started watching it" Style="{StaticResource Dim}"
+                               VerticalAlignment="Center" Margin="14,3,0,0" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Left" Text="Clans" Style="{StaticResource H1}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBox Style="{StaticResource FilterBox}" Tag="Clan tag or name" VerticalAlignment="Center" MaxWidth="280" HorizontalAlignment="Right" MinWidth="120"
+                             Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Clan tag or name"
+                             ToolTip="Clan tag or name, at least two letters; the server is the one chosen in Settings" />
+                </DockPanel>
+            </views:FitOrFallback>
+
+            <!-- A clan open: back, the clan, what can be done with it -->
+            <views:FitOrFallback x:Name="ClanHead" Visibility="{Binding HasClan, Converter={StaticResource BoolVis}}">
+                <DockPanel LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding CloseCommand}" VerticalAlignment="Center" Margin="-4,0,4,0"
+                            ToolTip="Back to the search and the tracked clans">
+                        <Path Data="{StaticResource IconBack}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" />
+                    </Button>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" Style="{StaticResource H1}" VerticalAlignment="Center" />
+                    <Border DockPanel.Dock="Left" Style="{StaticResource ServerChip}" Margin="10,1,0,0" ToolTip="The server of this clan">
+                        <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                    </Border>
+                    <Border DockPanel.Dock="Left" Style="{StaticResource ServerChip}" Margin="6,1,0,0" ToolTip="Wargaming lists this clan as disbanded"
+                            Visibility="{Binding IsDisbanded, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="Disbanded" Style="{StaticResource ChipText}" Foreground="{DynamicResource StatusRed}" />
+                    </Border>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <TextBlock Text="Refreshing…" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                   Visibility="{Binding IsLoading, Converter={StaticResource BoolVis}}" />
+                        <CheckBox Content="Track" IsChecked="{Binding IsTracked}" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="{Binding TrackTip}" />
+                        <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0" ToolTip="Loads the clan and its members again" />
+                        <Button Content="Open on wows-numbers" Command="{Binding OpenWowsNumbersCommand}" ToolTip="Opens the clan's page on wows-numbers.com" />
                     </StackPanel>
-                    <ItemsControl ItemsSource="{Binding Results}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                                        Margin="0,0,8,8" HorizontalContentAlignment="Left" Padding="12,0" MinWidth="190"
-                                        AutomationProperties.Name="{Binding Name, TargetNullValue=''}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Tag, StringFormat=[{0}]}" FontWeight="SemiBold" Margin="0,0,6,0" />
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
-                                        <TextBlock Text="{Binding Members, StringFormat=' · {0}'}" Style="{StaticResource Dim}" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <!-- Tracked clans -->
-                    <StackPanel Margin="0,6,0,0">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding TrackedClans.Count}" Value="0">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="TRACKED CLANS" Style="{StaticResource SectionLabel}" Margin="0,0,0,8" />
-                        <ItemsControl ItemsSource="{Binding TrackedClans}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Command="{Binding DataContext.OpenTrackedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                                            Margin="0,0,8,8" Padding="12,0" AutomationProperties.Name="{Binding Name, TargetNullValue=''}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Tag, StringFormat=[{0}]}" FontWeight="SemiBold" Margin="0,0,6,0" />
-                                            <TextBlock Text="{Binding Name}" />
-                                        </StackPanel>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                </DockPanel>
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding CloseCommand}" VerticalAlignment="Center" Margin="-4,0,4,0"
+                            ToolTip="Back to the search and the tracked clans">
+                        <Path Data="{StaticResource IconBack}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="12" Stretch="Uniform" />
+                    </Button>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <CheckBox Content="Track" IsChecked="{Binding IsTracked}" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="{Binding TrackTip}" />
+                        <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,6,0" ToolTip="Loads the clan and its members again" />
+                        <Button Content="wows-numbers" Command="{Binding OpenWowsNumbersCommand}" ToolTip="Opens the clan's page on wows-numbers.com"
+                                AutomationProperties.Name="Open on wows-numbers" />
                     </StackPanel>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Facts}" />
+                </DockPanel>
+            </views:FitOrFallback>
+        </Grid>
+
+        <!-- ============================================================ The clan's figures -->
+        <!-- Left out where the page is short (the smallest window at a large text size): the table needs the room, and
+             the figures are also on the About tab and in the tooltip of the clan's name -->
+        <Border x:Name="TileRow" Grid.Row="1">
+        <Border Style="{StaticResource Card}" Padding="0" Margin="0,8,0,0" Visibility="{Binding HasClan, Converter={StaticResource BoolVis}}">
+            <ItemsControl ItemsSource="{Binding Tiles}" AlternationCount="100" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><views:FitRow MinItemWidth="120" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemContainerStyle>
+                    <Style TargetType="ContentPresenter">
+                        <Setter Property="views:FitRow.StepOut" Value="{Binding StepOut}" />
+                    </Style>
+                </ItemsControl.ItemContainerStyle>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="tile" Style="{StaticResource Tile}" ToolTip="{Binding Tip}" Background="Transparent">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource SectionLabel}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Value}" Style="{StaticResource TileValue}" Typography.NumeralAlignment="Tabular" />
+                                <TextBlock Text="{Binding Sub}" Style="{StaticResource TileDetail}" />
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="0">
+                                <Setter TargetName="tile" Property="BorderThickness" Value="0" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+        </Border>
+
+        <!-- ============================================================ Tabs -->
+        <Grid Grid.Row="2" Margin="0,6,0,0">
+            <Border VerticalAlignment="Bottom" Height="1" Background="{DynamicResource Border}" />
+            <!-- No clan open: the results and the tracked clans; what the search found beside them -->
+            <DockPanel LastChildFill="True" Visibility="{Binding HasClan, Converter={StaticResource InvBoolVis}}">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <RadioButton GroupName="clanList" Style="{StaticResource Tab}" Content="{Binding ResultsTabText}"
+                                 IsChecked="{Binding ListTab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Results}" />
+                    <RadioButton GroupName="clanList" Style="{StaticResource Tab}" Content="{Binding TrackedTabText}"
+                                 ToolTip="The clans Foretop checks every 6 hours while it runs"
+                                 IsChecked="{Binding ListTab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Tracked}" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Right" Text="Searching…" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="12,0,0,4"
+                           Visibility="{Binding IsSearching, Converter={StaticResource BoolVis}}" />
+                <TextBlock Text="{Binding Message}" Style="{StaticResource Dim}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,0,4"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" Visibility="{Binding ShowsResultsNote, Converter={StaticResource BoolVis}}" />
+            </DockPanel>
+            <!-- A clan open -->
+            <!-- The tabs first: where the line is short, the find box gives way, not a tab -->
+            <DockPanel LastChildFill="True" Visibility="{Binding HasClan, Converter={StaticResource BoolVis}}">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <RadioButton GroupName="clanTab" Style="{StaticResource Tab}" Content="{Binding MembersTabText}"
+                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Members}" />
+                <RadioButton GroupName="clanTab" Style="{StaticResource Tab}" Content="{Binding JoinedTabText}" ToolTip="Who joined in the last 30 days"
+                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Joined}" />
+                <RadioButton GroupName="clanTab" Style="{StaticResource Tab}" Content="{Binding LeftTabText}" ToolTip="Who left since Foretop's first check of the clan"
+                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Left}" />
+                <RadioButton GroupName="clanTab" Style="{StaticResource Tab}" Content="About" ToolTip="What the clan is and says about itself"
+                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=About}" />
+                </StackPanel>
+                <views:FitOrFallback Margin="12,0,0,0" VerticalAlignment="Center"
+                                     Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Members}">
+                    <TextBox Style="{StaticResource FilterBox}" Tag="Find a member" Width="200" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,0,4"
+                             Text="{Binding MemberFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Find a member"
+                             ToolTip="Lists only the members whose name contains this text" />
+                    <TextBox Style="{StaticResource FilterBox}" Tag="Find a member" VerticalAlignment="Center" Margin="0,0,0,4"
+                             Text="{Binding MemberFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Find a member"
+                             ToolTip="Lists only the members whose name contains this text" />
+                </views:FitOrFallback>
+            </DockPanel>
+        </Grid>
+
+        <!-- ============================================================ A clan that could not be loaded -->
+        <Border Grid.Row="3" Background="{DynamicResource NoticeBg}" BorderBrush="{DynamicResource StatusRed}" BorderThickness="1"
+                CornerRadius="{DynamicResource RadiusSmall}" Padding="12,6,6,6" Margin="0,8,0,0" Visibility="{Binding Error, Converter={StaticResource NullVis}}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="22" Height="22" Command="{Binding DismissErrorCommand}" ToolTip="Dismiss"
+                        VerticalAlignment="Center">
+                    <Path Data="M6 6l12 12M18 6L6 18" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="8" Stretch="Uniform" />
+                </Button>
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                    <Run Text="The clan could not be loaded." FontWeight="SemiBold" /> <Run Text="{Binding Error, Mode=OneWay}" />
+                </TextBlock>
+            </DockPanel>
+        </Border>
+
+        <!-- ============================================================ Body -->
+        <Grid Grid.Row="4" Margin="0,8,0,0">
+            <!-- Search results -->
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
+                    Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Results}">
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PagerLine}" Visibility="{Binding ResultPages.HasRows, Converter={StaticResource BoolVis}}">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding ResultPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding ResultPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                            <views:FitOrFallback VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,10,0">
+                                <TextBlock Text="Double-click a clan, or press Enter, to open it" Style="{StaticResource Dim}" FontSize="11.5" Foreground="{DynamicResource TextFaint}" />
+                            </views:FitOrFallback>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="ResultsGrid" ItemsSource="{Binding ResultPages.Rows}" SelectionMode="Single" RowHeight="30" CanUserSortColumns="False"
+                                  MouseDoubleClick="OnResultDoubleClick" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Clans found"
+                                  VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" views:ColumnFit.Auto="True"
+                                  views:RowFit.Watch="True" views:RowFit.Capacity="{Binding ResultPages.PageSize, Mode=OneWayToSource}"
+                                  Visibility="{Binding ResultPages.HasRows, Converter={StaticResource BoolVis}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" ElementStyle="{StaticResource TagCell}" />
+                                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" ElementStyle="{StaticResource Cell}" views:ColumnFit.Flex="1" />
+                                <DataGridTemplateColumn Header="MEMBERS" views:ColumnFit.HidePriority="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding MembersText}" Style="{StaticResource Num}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="CREATED" Binding="{Binding CreatedText}" ElementStyle="{StaticResource DimCell}" views:ColumnFit.HidePriority="2" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <!-- Nothing listed: what to type, that the search is on its way, nothing found, or why it failed -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="24"
+                                    Visibility="{Binding ResultPages.HasRows, Converter={StaticResource InvBoolVis}}">
+                            <TextBlock Text="{Binding ResultsEmptyTitle}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SearchFailed}" Value="True"><Setter Property="Foreground" Value="{DynamicResource StatusRed}" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Message}" Style="{StaticResource EmptyText}" />
+                            <Button Content="Try again" Command="{Binding RetrySearchCommand}" HorizontalAlignment="Center" Margin="0,12,0,0"
+                                    Visibility="{Binding SearchFailed, Converter={StaticResource BoolVis}}" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- Tracked clans -->
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
+                    Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Tracked}">
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PagerLine}" Visibility="{Binding TrackedPages.HasRows, Converter={StaticResource BoolVis}}">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding TrackedPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding TrackedPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                            <views:FitOrFallback VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,10,0">
+                                <TextBlock Text="Checked every 6 hours while Foretop runs" Style="{StaticResource Dim}" FontSize="11.5" Foreground="{DynamicResource TextFaint}" />
+                            </views:FitOrFallback>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="TrackedGrid" ItemsSource="{Binding TrackedPages.Rows}" SelectionMode="Single" RowHeight="30" CanUserSortColumns="False"
+                                  MouseDoubleClick="OnTrackedDoubleClick" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Tracked clans"
+                                  VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" views:ColumnFit.Auto="True"
+                                  views:RowFit.Watch="True" views:RowFit.Capacity="{Binding TrackedPages.PageSize, Mode=OneWayToSource}"
+                                  Visibility="{Binding TrackedPages.HasRows, Converter={StaticResource BoolVis}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" ElementStyle="{StaticResource TagCell}" />
+                                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" ElementStyle="{StaticResource Cell}" views:ColumnFit.Flex="1" />
+                                <DataGridTemplateColumn Header="SERVER" views:ColumnFit.HidePriority="2">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource ServerChip}" HorizontalAlignment="Left" Margin="0,0,14,0">
+                                                <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="LAST CHECK" Binding="{Binding LastCheckedText}" ElementStyle="{StaticResource DimCell}" views:ColumnFit.HidePriority="1" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="24"
+                                    Visibility="{Binding TrackedPages.HasRows, Converter={StaticResource InvBoolVis}}">
+                            <TextBlock Text="No tracked clans" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Style="{StaticResource EmptyText}"
+                                       Text="Open a clan and tick Track: Foretop then checks it every 6 hours while it runs, so departures are noticed even when you do not open it." />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- A clan on its way, nothing else to show -->
+            <Border Style="{StaticResource Card}" Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Loading}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                    <TextBlock Text="Loading clan…" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock Style="{StaticResource EmptyText}" Text="Its members and their statistics come from the Wargaming API." />
+                    <Button Content="Cancel" Command="{Binding CloseCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource StatusRed}" Margin="0,0,0,12" TextWrapping="Wrap"
-                       Visibility="{Binding Error, Converter={StaticResource NullVis}}" />
-            <TextBlock Text="Loading clan…" Style="{StaticResource Dim}" Margin="0,0,0,12" Visibility="{Binding IsLoading, Converter={StaticResource BoolVis}}" />
-
-            <!-- The clan -->
-            <StackPanel Visibility="{Binding HasClan, Converter={StaticResource BoolVis}}">
-                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                            <CheckBox Content="Track" IsChecked="{Binding IsTracked}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                      ToolTip="Check this clan every 6 hours while Foretop runs, so departures are noticed even when you do not open it" />
-                            <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
-                            <Button Content="Open on wows-numbers" Command="{Binding OpenWowsNumbersCommand}" />
-                        </StackPanel>
-                        <StackPanel>
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" FontSize="20" />
-                            <TextBlock Text="{Binding Facts}" Style="{StaticResource Dim}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding RenameText}" Style="{StaticResource Dim}" Margin="0,2,0,0"
-                                       Visibility="{Binding RenameText, Converter={StaticResource NullVis}}" />
-                            <TextBlock Text="{Binding Clan.Info.Description}" Margin="0,8,0,0" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"
-                                       Visibility="{Binding Clan.Info.Description, Converter={StaticResource NullVis}}" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-
-                <!-- Joined / left -->
-                <Grid Margin="0,0,0,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="14" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="JOINED IN THE LAST 30 DAYS" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
-                            <TextBlock Text="Official join dates of the current members." Style="{StaticResource Dim}" FontSize="11.5" Margin="0,0,0,10" />
-                            <TextBlock Text="Nobody joined in the last 30 days." Style="{StaticResource Dim}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="Joined.Count" Converter="{x:Static views:ZeroToVisible.Instance}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                            <ItemsControl ItemsSource="{Binding Joined}" ItemTemplate="{StaticResource ChangeRow}" />
-                        </StackPanel>
+            <!-- ======================================================== Members -->
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
+                    Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Members}">
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PagerLine}" Visibility="{Binding MemberPages.HasRows, Converter={StaticResource BoolVis}}">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding MemberPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding MemberPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                            <views:FitOrFallback VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,10,0">
+                                <TextBlock Text="Battles and win rate: official random-battle totals  ·  Double-click a member, or press Enter, for their profile"
+                                           Style="{StaticResource Dim}" FontSize="11.5" Foreground="{DynamicResource TextFaint}" />
+                                <TextBlock Text="Battles and win rate: official random-battle totals" Style="{StaticResource Dim}" FontSize="11.5"
+                                           Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
+                            </views:FitOrFallback>
+                        </DockPanel>
                     </Border>
-                    <Border Grid.Column="2" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="LEFT (SEEN BY FORETOP)" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
-                            <TextBlock Text="{Binding HistoryNote}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
-                            <TextBlock Text="Nobody has left since Foretop's first check." Style="{StaticResource Dim}">
-                                <TextBlock.Visibility>
-                                    <Binding Path="Left.Count" Converter="{x:Static views:ZeroToVisible.Instance}" />
-                                </TextBlock.Visibility>
-                            </TextBlock>
-                            <ItemsControl ItemsSource="{Binding Left}" ItemTemplate="{StaticResource ChangeRow}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
-
-                <!-- Members -->
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="MEMBERS" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
-                        <TextBlock Text="Random battles and win rate: official account totals. Double-click a member for their profile."
-                                   Style="{StaticResource Dim}" FontSize="11.5" Margin="0,0,0,10" />
-                        <DataGrid x:Name="MembersGrid" ItemsSource="{Binding Members}" IsReadOnly="True" MouseDoubleClick="OnMemberDoubleClick" views:GridKeys.EnterOpens="True"
-                                  MaxHeight="700" CanUserSortColumns="True" AutomationProperties.Name="Members">
+                    <Grid>
+                        <DataGrid x:Name="MembersGrid" ItemsSource="{Binding MemberPages.Rows}" SelectionMode="Single" RowHeight="30" Sorting="OnMembersSorting"
+                                  MouseDoubleClick="OnMemberDoubleClick" views:GridKeys.EnterOpens="True" AutomationProperties.Name="Members"
+                                  VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" views:ColumnFit.Auto="True"
+                                  views:RowFit.Watch="True" views:RowFit.Capacity="{Binding MemberPages.PageSize, Mode=OneWayToSource}"
+                                  Visibility="{Binding MemberPages.HasRows, Converter={StaticResource BoolVis}}">
+                            <!-- In a narrow window the columns step out: last battle, days in clan, join date, role, battles; the win rate last -->
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="PLAYER" Binding="{Binding Name}" Width="*" MinWidth="160" />
-                                <DataGridTextColumn Header="ROLE" Binding="{Binding Role}" Width="Auto" SortMemberPath="RoleOrder" />
-                                <DataGridTextColumn Header="JOINED" Binding="{Binding JoinedText}" Width="Auto" SortMemberPath="JoinedAt" />
-                                <DataGridTextColumn Header="DAYS IN CLAN" Binding="{Binding DaysText}" Width="Auto" SortMemberPath="DaysInClan" />
-                                <DataGridTextColumn Header="BATTLES" Binding="{Binding BattlesText}" Width="Auto" SortMemberPath="Battles" />
-                                <DataGridTemplateColumn Header="WR" Width="Auto" SortMemberPath="WinRate">
+                                <DataGridTemplateColumn Header="PLAYER" SortMemberPath="Name" views:ColumnFit.Flex="1">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding WinRateText}" VerticalAlignment="Center"
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PlayerNameCell}" Focusable="False" Margin="14,0,14,0" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="ROLE" Binding="{Binding Role}" SortMemberPath="RoleOrder" ElementStyle="{StaticResource DimCell}"
+                                                    views:ColumnFit.HidePriority="3" />
+                                <DataGridTextColumn Header="JOINED" Binding="{Binding JoinedText}" SortMemberPath="JoinedAt" ElementStyle="{StaticResource Cell}"
+                                                    views:ColumnFit.HidePriority="4" />
+                                <DataGridTemplateColumn Header="DAYS IN CLAN" SortMemberPath="DaysInClan" views:ColumnFit.HidePriority="5">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding DaysText}" Style="{StaticResource Num}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="BATTLES" SortMemberPath="Battles" views:ColumnFit.HidePriority="2">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding BattlesText}" Style="{StaticResource Num}" /></DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="WIN RATE" SortMemberPath="WinRate" views:ColumnFit.HidePriority="1">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding WinRateText}" Style="{StaticResource Num}" FontWeight="SemiBold"
                                                        Foreground="{Binding WinRateRated, Converter={StaticResource Rating}, ConverterParameter=wr}" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="LAST BATTLE" Binding="{Binding LastBattleText}" Width="Auto" SortMemberPath="LastBattle" />
+                                <DataGridTextColumn Header="LAST BATTLE" Binding="{Binding LastBattleText}" SortMemberPath="LastBattle" ElementStyle="{StaticResource Cell}"
+                                                    views:ColumnFit.HidePriority="6" />
                             </DataGrid.Columns>
                         </DataGrid>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="24"
+                                    Visibility="{Binding MemberEmptyText, Converter={StaticResource NullVis}}">
+                            <TextBlock Text="{Binding MemberEmptyText}" Style="{StaticResource EmptyText}" />
+                            <Button Content="Show all members" Command="{Binding ClearMemberFilterCommand}" HorizontalAlignment="Center" Margin="0,12,0,0"
+                                    Visibility="{Binding MemberFilter.Length, Converter={x:Static views:NonZeroToVisible.Instance}}" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- ======================================================== Joined -->
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
+                    Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Joined}">
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PagerLine}" Visibility="{Binding JoinedPages.HasRows, Converter={StaticResource BoolVis}}">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding JoinedPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding JoinedPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                            <TextBlock Text="Current members who joined in the last 30 days, by their official join date" Style="{StaticResource Dim}" FontSize="11.5"
+                                       Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,10,0"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="JoinedGrid" ItemsSource="{Binding JoinedPages.Rows}" SelectionMode="Single" RowHeight="30" CanUserSortColumns="False"
+                                  AutomationProperties.Name="Joined in the last 30 days" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                  views:ColumnFit.Auto="True" views:RowFit.Watch="True" views:RowFit.Capacity="{Binding JoinedPages.PageSize, Mode=OneWayToSource}"
+                                  Visibility="{Binding JoinedPages.HasRows, Converter={StaticResource BoolVis}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="PLAYER" Binding="{Binding DisplayName}" ElementStyle="{StaticResource FirstCell}" views:ColumnFit.Flex="1" />
+                                <DataGridTextColumn Header="JOINED" Binding="{Binding When}" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="ROLE" Binding="{Binding Detail}" ElementStyle="{StaticResource DimCell}" views:ColumnFit.HidePriority="1" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="Nobody joined in the last 30 days." Style="{StaticResource EmptyText}" VerticalAlignment="Center" Margin="24"
+                                   Visibility="{Binding JoinedPages.HasRows, Converter={StaticResource InvBoolVis}}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- ======================================================== Left -->
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
+                    Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=Left}">
+                <DockPanel LastChildFill="True">
+                    <!-- What Foretop can know about departures; one line where the page is short, the whole note in its tooltip -->
+                    <TextBlock x:Name="HistoryNoteText" DockPanel.Dock="Top" Text="{Binding HistoryNote}" ToolTip="{Binding HistoryNote}" Style="{StaticResource Dim}"
+                               FontSize="11.5" TextWrapping="Wrap" TextTrimming="WordEllipsis" Margin="14,9,14,9" />
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PagerLine}" Visibility="{Binding LeftPages.HasRows, Converter={StaticResource BoolVis}}">
+                        <DockPanel LastChildFill="True">
+                            <ContentControl DockPanel.Dock="Right" Content="{Binding LeftPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                            <TextBlock Text="{Binding LeftPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <DataGrid x:Name="LeftGrid" ItemsSource="{Binding LeftPages.Rows}" SelectionMode="Single" RowHeight="30" CanUserSortColumns="False"
+                                  AutomationProperties.Name="Left the clan" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                  views:ColumnFit.Auto="True" views:RowFit.Watch="True" views:RowFit.Capacity="{Binding LeftPages.PageSize, Mode=OneWayToSource}"
+                                  Visibility="{Binding LeftPages.HasRows, Converter={StaticResource BoolVis}}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="PLAYER" Binding="{Binding DisplayName}" ElementStyle="{StaticResource FirstCell}" views:ColumnFit.Flex="1" />
+                                <DataGridTextColumn Header="LEFT" Binding="{Binding When}" ElementStyle="{StaticResource Cell}" />
+                                <DataGridTextColumn Header="ROLE AND MEMBERSHIP" Binding="{Binding Detail}" ElementStyle="{StaticResource DimCell}" views:ColumnFit.HidePriority="1" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="Nobody has left since Foretop's first check." Style="{StaticResource EmptyText}" VerticalAlignment="Center" Margin="24"
+                                   Visibility="{Binding LeftPages.HasRows, Converter={StaticResource InvBoolVis}}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- ======================================================== About -->
+            <Border Style="{StaticResource Card}" Padding="14,0,14,10" ClipToBounds="True"
+                    Visibility="{Binding Body, Converter={x:Static views:EqualsToVisible.Instance}, ConverterParameter=About}">
+                <DockPanel LastChildFill="True">
+                    <DockPanel DockPanel.Dock="Top" Height="38" LastChildFill="True">
+                        <ContentControl x:Name="AboutPager" DockPanel.Dock="Right" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" Margin="8,0,-6,0"
+                                        Visibility="Collapsed" />
+                        <TextBlock x:Name="AboutPageText" DockPanel.Dock="Right" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock Text="ABOUT THE CLAN" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ItemsControl x:Name="AboutList" ItemsSource="{Binding AboutBlocks}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><views:FitDeck /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource SectionLabel}" Margin="0,0,0,4"
+                                               Visibility="{Binding Title, Converter={StaticResource NullVis}}" />
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
 </UserControl>
