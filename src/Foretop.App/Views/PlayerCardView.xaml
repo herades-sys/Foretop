@@ -60,6 +60,8 @@
                             Margin="6,0" ToolTip="The player on wows-karma.com (opens the browser)" />
                     <Button Content="Clan" Style="{StaticResource LinkButton}" Command="{Binding OpenClanCommand}" CommandParameter="{Binding Card.Row}"
                             Margin="6,0" ToolTip="The player's clan in Foretop" Visibility="{Binding Card.Row.ClanTag, Converter={StaticResource NullVis}}" />
+                    <Button Content="Compare" Style="{StaticResource LinkButton}" Command="{Binding ComparePlayerCommand}" CommandParameter="{Binding Card.Row}"
+                            Margin="6,0" ToolTip="Puts this player beside others (Analytics, Player comparison)" />
                 </WrapPanel>
                 <Grid>
                     <Grid.ColumnDefinitions>

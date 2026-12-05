@@ -42,6 +42,7 @@ public sealed class ShipStatRow : ObservableObject
     public double? AvgFrags => Perf.Totals.AvgFrags;
     public double? Pr => Perf.Pr;
     public double? PrRated => Battles >= RatingScale.MinBattles ? Pr : null;
+    public bool HasPr => PrRated is not null;
     public DateTime? LastBattle => Perf.LastBattle?.LocalDateTime;
     public string WinRateText => WinRate is double w ? w.ToString("0.0", CultureInfo.CurrentCulture) + "%" : "—";
     public string AvgDamageText => AvgDamage?.ToString("N0", CultureInfo.CurrentCulture) ?? "—";
@@ -132,7 +133,10 @@ public sealed partial class ProfileViewModel : ObservableObject
         _loadCts?.Cancel();
         IsLoading = false;
         Player = null;
+        Tab = ProfileTab.Overview;
+        ShipFind = "";
         Title = "";
+        DisplayName = "";
         ClanTag = null;
         Message = null;
         _suppressSearch = true;
@@ -270,21 +274,32 @@ public sealed partial class ProfileViewModel : ObservableObject
     {
         _resettingFilter = true;
         foreach (var c in TierChips.Concat(ClassChips)) c.IsChecked = false;
+        ShipFind = "";
+        ShipMin = ShipMinOptions[0];
         _resettingFilter = false;
         ApplyShipFilter();
     }
 
-    /// <summary>Shows the ships matching the checked tiers and classes, with their combined results.</summary>
+    /// <summary>
+    /// Lists the ships matching the checked tiers and classes, the find box and the minimum battles, with their
+    /// combined results.
+    /// </summary>
     private void ApplyShipFilter()
     {
         if (_resettingFilter) return;
         var tiers = TierChips.Where(c => c.IsChecked).Select(c => c.Value).ToHashSet();
         var classes = ClassChips.Where(c => c.IsChecked).Select(c => (ShipClass)c.Value).ToHashSet();
-        var shown = _allShips.Where(r => (tiers.Count == 0 || tiers.Contains(r.Tier)) && (classes.Count == 0 || classes.Contains(r.ShipClass))).ToList();
-        Ships.Clear();
-        foreach (var r in shown) Ships.Add(r);
+        var find = ShipFind.Trim();
+        var least = ShipMin.Value;
+        var shown = _allShips.Where(r => (tiers.Count == 0 || tiers.Contains(r.Tier)) && (classes.Count == 0 || classes.Contains(r.ShipClass))
+                                         && r.Battles >= least && (find.Length == 0 || r.ShipName.Contains(find, StringComparison.CurrentCultureIgnoreCase))).ToList();
+        _shownShips = shown;
+        ListShips(firstPage: true);
+        BuildShipDots(shown);
 
-        IsShipFilterActive = tiers.Count + classes.Count > 0;
+        IsShipFilterActive = tiers.Count + classes.Count > 0 || least > 0 || find.Length > 0;
+        ShipCountText = IsShipFilterActive ? $"{shown.Count:N0} of {_allShips.Count:N0} ships" : $"{_allShips.Count:N0} ship{(_allShips.Count == 1 ? "" : "s")}";
+        ShipsEmpty = shown.Count > 0 ? null : _allShips.Count == 0 ? "No ship statistics for this player." : "No ship matches the filters.";
         var battles = shown.Sum(r => r.Battles);
         var wins = shown.Sum(r => r.Perf.Totals.Wins);
         var damage = shown.Sum(r => (double)r.Perf.Totals.Damage);
@@ -326,25 +341,19 @@ public sealed partial class ProfileViewModel : ObservableObject
     [ObservableProperty] private string? _clanTag;
     [ObservableProperty] private IReadOnlyList<ChartBar> _mostPlayed = [];
     [ObservableProperty] private IReadOnlyList<ChartBar> _bestShips = [];
-    [ObservableProperty] private IReadOnlyList<ChartBar> _classBreakdown = [];
-    [ObservableProperty] private IReadOnlyList<ChartBar> _tierBreakdown = [];
-    [ObservableProperty] private IReadOnlyList<ChartSeries> _winRateHistory = [];
-    [ObservableProperty] private string _winRateHistoryNote = "";
+    [ObservableProperty] private IReadOnlyList<ShareRow> _classShares = [];
+    [ObservableProperty] private IReadOnlyList<ShareRow> _tierShares = [];
 
     public ObservableCollection<string> Suggestions { get; } = [];
-    public ObservableCollection<StatCard> Cards { get; } = [];
-    public ObservableCollection<StatCard> RecentCards { get; } = [];
-    public ObservableCollection<ShipStatRow> Ships { get; } = [];
     public IReadOnlyList<FilterChip> TierChips { get; }
     public IReadOnlyList<FilterChip> ClassChips { get; }
     [ObservableProperty] private string _shipFilterSummary = "";
     [ObservableProperty] private bool _isShipFilterActive;
     private List<ShipStatRow> _allShips = [];
     private bool _resettingFilter;
-    public ObservableCollection<EncounterRow> Encounters { get; } = [];
 
     public bool HasPlayer => Player is not null;
-    public bool HasEncounters => Encounters.Count > 0;
+    public bool HasEncounters => EncounterPages.Count > 0;
 
     partial void OnPlayerChanged(PlayerSummary? value) => OnPropertyChanged(nameof(HasPlayer));
 
@@ -437,11 +446,20 @@ public sealed partial class ProfileViewModel : ObservableObject
             return;
         }
 
+        // Another player starts on the Overview, without the ship name typed for the one before; a refresh stays where it is.
+        if (Player is { } shown && (shown.AccountId != p.AccountId || _region != region))
+        {
+            Tab = ProfileTab.Overview;
+            ShipFind = "";
+        }
         Player = p;
         _region = region;
-        Title = p.Name;
-        ClanTag = p.ClanTag is null ? null : $"[{p.ClanTag}]";
-        var parts = new List<string> { Regions.Label(region) };
+        ClanTag = Anonymizer.Clan(p.ClanTag) is { Length: > 0 } tag ? $"[{tag}]" : null;
+        DisplayName = Anonymizer.Name(p.Name);
+        Server = Regions.Short(region);
+        Title = p.Name; // the shell's breadcrumb follows the title and shows the display name
+        var parts = new List<string>();
+        if (p.AccountId is long id && !Anonymizer.Enabled) parts.Add($"ID {id.ToString(CultureInfo.InvariantCulture)}");
         if (p.CreatedAt is { } c) parts.Add($"account created {c.LocalDateTime:d}");
         if (p.LastBattleAt is { } l) parts.Add($"last battle {l.LocalDateTime:g}");
         if (p.ServiceLevel is int lvl) parts.Add($"service record level {lvl}");
@@ -453,7 +471,7 @@ public sealed partial class ProfileViewModel : ObservableObject
         _host.PlayerLists.AddViewed(ListedPlayerRow.From(region, p, DateTimeOffset.UtcNow));
         IsFavourite = _host.PlayerLists.IsFavourite(region, p.Name);
 
-        BuildCards(p);
+        BuildTiles(p);
         BuildShips(p);
         BuildHistory(p, region);
         BuildEncounters(p);
@@ -461,56 +479,25 @@ public sealed partial class ProfileViewModel : ObservableObject
 
     private Region _region;
 
-    private void BuildCards(PlayerSummary p)
-    {
-        var inv = CultureInfo.CurrentCulture;
-        Cards.Clear();
-        RecentCards.Clear();
-        if (p.Overall is { } o)
-        {
-            Cards.Add(new StatCard("Battles", o.Battles.ToString("N0", inv), $"{o.Wins:N0} wins · {o.Losses:N0} losses · {o.Draws:N0} draws", "official"));
-            Cards.Add(new StatCard("Win rate", Pct(o.WinRate), "Random battles", "derived", RatingBrushConverter.For(o.Battles >= RatingScale.MinBattles ? o.WinRate : null, "wr")));
-            Cards.Add(new StatCard("Personal Rating", p.Pr?.ToString("0", inv) ?? "—", PersonalRating.BandLabel(PersonalRating.Band(p.Pr)), "third-party",
-                RatingBrushConverter.For(p.Pr, "pr")));
-            Cards.Add(new StatCard("Average damage", o.AvgDamage?.ToString("N0", inv) ?? "—",
-                p.DamageRatio is double r ? $"{r:P0} of expected" : "per battle", "derived", RatingBrushConverter.For(p.DamageRatio, "ratio")));
-            Cards.Add(new StatCard("Average experience", o.AvgXp?.ToString("N0", inv) ?? "—", "per battle", "derived"));
-            Cards.Add(new StatCard("Average frags", o.AvgFrags?.ToString("0.00", inv) ?? "—", "ships destroyed per battle", "derived"));
-            Cards.Add(new StatCard("Survival rate", Pct(o.SurvivalRate), $"{o.Survived:N0} battles survived", "derived"));
-            Cards.Add(new StatCard("Planes destroyed", o.AvgPlanes?.ToString("0.00", inv) ?? "—", "per battle", "derived"));
-            if (p.Ranked is { Battles: > 0 } rk)
-                Cards.Add(new StatCard("Ranked battles", rk.Battles.ToString("N0", inv), $"{Pct(rk.WinRate)} wins, {rk.AvgDamage:N0} dmg", "official / derived"));
-        }
+    /// <summary>The name as the page shows it (a picture for others shows "Player 1").</summary>
+    [ObservableProperty] private string _displayName = "";
 
-        void AddRecent(string label, RecentStats? r)
-        {
-            if (r is null)
-            {
-                RecentCards.Add(new StatCard(label, "—",
-                    "Not seen by Foretop long enough ago. Wargaming has no recent-stats API, so this builds up over time.", "Foretop snapshots"));
-                return;
-            }
-            var t = r.Totals;
-            RecentCards.Add(new StatCard(label, $"{t.Battles:N0} battles",
-                t.Battles > 0 ? $"{Pct(t.WinRate)} wins · {t.AvgDamage:N0} dmg · since {r.Since.LocalDateTime:d} ({r.Days} days)" : $"since {r.Since.LocalDateTime:d}",
-                "Foretop snapshots", RatingBrushConverter.For(t.Battles >= 5 ? t.WinRate : null, "wr")));
-        }
-        if (p.Overall is not null)
-        {
-            AddRecent("Last 7 days", p.Recent7);
-            AddRecent("Last 28 days", p.Recent28);
-        }
-    }
+    /// <summary>"EU": the server the profile was looked up on.</summary>
+    [ObservableProperty] private string _server = "";
 
     /// <summary>Same fallback as the tier filter elsewhere: the installed game knows ships the API list omits.</summary>
-    private ShipInfo? FromGameFiles(long shipId) =>
-        _host.ShipData.FindById(shipId) is { Tier: > 0 } d
+    /// <summary>
+    /// A ship by its ID: from Wargaming's list of ships, or (a ship the list does not have yet) from the files of the
+    /// installed game.
+    /// </summary>
+    internal static ShipInfo? ShipInfoOf(AppHost host, long shipId) =>
+        host.Ships.Get(shipId) ?? (host.ShipData.FindById(shipId) is { Tier: > 0 } d
             ? new ShipInfo(shipId, d.DisplayName, d.Tier, ShipInfo.ParseClass(d.Species), d.Nation, false, false, null, null)
-            : null;
+            : null);
 
     private void BuildShips(PlayerSummary p)
     {
-        var rows = (p.Ships ?? []).Select(s => new ShipStatRow(s, _host.Ships.Get(s.ShipId) ?? FromGameFiles(s.ShipId))).ToList();
+        var rows = (p.Ships ?? []).Select(s => new ShipStatRow(s, ShipInfoOf(_host, s.ShipId))).ToList();
         _allShips = rows;
         UpdateChipCounts();
         ApplyShipFilter(); // the filter stays when switching players
@@ -521,36 +508,12 @@ public sealed partial class ProfileViewModel : ObservableObject
 
         BuildBestShips(); // tier and minimum-battles filter stay when switching players
 
-        var total = Math.Max(1, rows.Sum(r => r.Battles));
-        ClassBreakdown = rows.GroupBy(r => r.ShipClass).Where(g => g.Key != ShipClass.Unknown)
-            .Select(g => (Cls: g.Key, Battles: g.Sum(r => r.Battles), Wins: g.Sum(r => r.Perf.Totals.Wins)))
-            .OrderByDescending(x => x.Battles)
-            .Select(x => new ChartBar(ClassName(x.Cls), x.Battles,
-                $"{100.0 * x.Battles / total:0}% · {100.0 * x.Wins / Math.Max(1, x.Battles):0.0}% WR", RatingBrushConverter.ForClass(x.Cls)))
-            .ToList();
-
-        TierBreakdown = rows.Where(r => r.Tier > 0).GroupBy(r => r.Tier).OrderByDescending(g => g.Key)
-            .Select(g => (Tier: g.Key, Battles: g.Sum(r => r.Battles), Wins: g.Sum(r => r.Perf.Totals.Wins), Text: g.First().TierText))
-            .Select(x => new ChartBar("Tier " + x.Text, x.Battles,
-                $"{x.Battles:N0} · {100.0 * x.Wins / Math.Max(1, x.Battles):0.0}% WR", RatingBrushConverter.Res("Accent")))
-            .ToList();
-    }
-
-    private void BuildHistory(PlayerSummary p, Region region)
-    {
-        if (p.AccountId is not long id)
-        {
-            WinRateHistory = [];
-            return;
-        }
-        var snaps = _host.Snapshots.GetAll(region, id);
-        var pts = snaps.Where(s => s.Totals.Battles > 0)
-            .Select(s => new ChartPoint(s.TakenAt.ToUnixTimeSeconds() / 86400.0, s.Totals.WinRate!.Value, s.TakenAt.LocalDateTime.ToString("d")))
-            .ToList();
-        WinRateHistory = pts.Count >= 2 ? [new ChartSeries("Win rate", RatingBrushConverter.Res("Accent"), pts)] : [];
-        WinRateHistoryNote = pts.Count >= 2
-            ? $"Overall win rate at each of {pts.Count} snapshots Foretop took of this player."
-            : "Wargaming does not publish history, so this chart fills in as Foretop sees the player again over time.";
+        var total = rows.Sum(r => r.Battles);
+        ClassShares = Shares(rows.GroupBy(r => r.ShipClass).Where(g => g.Key != ShipClass.Unknown)
+            .Select(g => (ClassName(g.Key), g.Sum(r => r.Battles), g.Sum(r => r.Perf.Totals.Wins), RatingBrushConverter.ForClass(g.Key)))
+            .OrderByDescending(x => x.Item2), total);
+        TierShares = Shares(rows.Where(r => r.Tier > 0).GroupBy(r => r.Tier).OrderByDescending(g => g.Key)
+            .Select(g => ("Tier " + g.First().TierText, g.Sum(r => r.Battles), g.Sum(r => r.Perf.Totals.Wins), RatingBrushConverter.Res("Accent"))), total);
     }
 
     private int _encounterLoad;
@@ -562,8 +525,7 @@ public sealed partial class ProfileViewModel : ObservableObject
     private async void BuildEncounters(PlayerSummary p)
     {
         var mine = ++_encounterLoad;
-        Encounters.Clear();
-        OnPropertyChanged(nameof(HasEncounters));
+        ShowEncounters([]);
         try
         {
             var name = p.Name;
@@ -583,13 +545,20 @@ public sealed partial class ProfileViewModel : ObservableObject
                 return list;
             });
             if (mine != _encounterLoad) return;
-            foreach (var r in rows) Encounters.Add(new EncounterRow(r.Id, r.When, r.Battle, r.Side, _host.Ships.Get(r.ShipId)?.Name ?? "?", r.Stats));
+            ShowEncounters(rows.Select(r => new EncounterRow(r.Id, r.When, r.Battle, r.Side, _host.Ships.Get(r.ShipId)?.Name ?? "?", r.Stats)).ToList());
         }
         catch (Exception ex) when (ex is System.IO.IOException or Microsoft.Data.Sqlite.SqliteException)
         {
             _host.Log.LogWarning("Encounters for {Name} not read: {Error}", p.Name, ex.Message);
         }
+    }
+
+    private void ShowEncounters(IReadOnlyList<EncounterRow> rows)
+    {
+        _encounters = rows;
+        EncounterPages.Set(_encounterSort.Apply(rows), firstPage: true);
         OnPropertyChanged(nameof(HasEncounters));
+        OnPropertyChanged(nameof(BattlesTabText));
     }
 
     [RelayCommand]

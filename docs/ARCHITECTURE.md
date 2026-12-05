@@ -325,6 +325,21 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
   so the database format is unchanged and an older Foretop ignores them. At most 200 viewed profiles and 30
   searches. `ProfileViewModel.Show` records a view; `Changed` tells Player Search, Player Profiles
   (`PlayerListsViewModel`) and the Dashboard to read again. A list that cannot be read starts empty and is logged.
+- **A profile's tabs** (`ProfileViewModel.Tabs.cs`, a partial of `ProfileViewModel`): the tiles, the day series of
+  the charts (`ProfileHistory`, from the snapshots `SnapshotStore` keeps of a player: one point a day Foretop looked),
+  the paged ship table (`ShipPages`, sorted by `TableSort<T>`: the sort key and direction of a table whose sorting
+  is the view model's), the battles together and the CSV export. `ColumnChart` and `ScatterChart`
+  (`Charts/PlotCharts.cs`) draw the bars per day and the ships by battles and win rate; both draw nothing in a
+  space too small for their axes. `EvenRows` (`Views/EvenRows.cs`) is a panel that gives its children equal
+  heights and leaves out those that would fall below `MinRowHeight`.
+- **Player comparison** (`PlayerComparisonViewModel`, third tab of `AnalyticsViewModel`): up to five
+  `ComparedPlayer`s, held for the session only. A player is loaded through `PlayerStatsService.LoadAsync` like a
+  profile (so its snapshot is stored as for any viewed player) but is not recorded in `PlayerListStore`. `Rows`
+  (the statistics with the best value marked), the two day series and `ShipPages` (ships at least two have played)
+  are rebuilt when a player arrives or leaves. `ShellViewModel.Compare` is the one way in; the profile, the player
+  card and Player Search raise `CompareRequested`. `HasApplicationId`, `Load` and `History` are functions that
+  tests replace. In the view the columns of the ships table belong to the player slots: `ColumnFit.Enabled` keeps
+  the fitter from showing the column of a slot that is empty.
 - **`ColumnFit.Auto`** (attached to a `DataGrid` that stands alone): the table gets a `ColumnFitGroup` of its own, so
   its columns are as wide as their content, share spare width by `ColumnFit.Flex` and step out by
   `ColumnFit.HidePriority`, as the team tables' do.

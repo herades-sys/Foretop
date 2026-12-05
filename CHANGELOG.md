@@ -107,6 +107,40 @@
   the figures of the last time you opened it, and **Open**), **Favourites** and **Recently viewed** (sortable by
   its columns, with **Clear**, which asks first). Double-click a player, or press Enter, to open the profile on
   the player's own server. An open profile has a back arrow to the lists and the favourite star beside the name.
+- **A player's profile in the new look, on one page that does not scroll**, with four tabs:
+  - **Head and tiles.** Name, clan, server and the favourite star in one line with **Compare**, **Refresh**,
+    **Export**, **Official profile**, **wows-numbers** and a small menu (**Copy name**, **Copy account ID**); in a
+    narrow window they are behind **More**. Under it a strip of tiles: victories, defeats, win rate, average
+    damage, Personal Rating (with its step in a word), frags, experience, survival, planes and Ranked. The tiles
+    that do not fit step out; each has a tooltip that says where the figure comes from.
+  - **Overview**: charts of win rate, average damage and battles per day, from the days Foretop looked at the
+    player (**Last 28 days** or **Stored history**; a chart needs two such days), recent activity (7 and 28
+    days), and battles by ship class and by tier.
+  - **Ships**: every ship in a table that shows as many rows as fit and turns pages with the arrows or Page Up /
+    Page Down. Click a column header to sort all ships. New: a find box for the ship's name, **Minimum
+    battles**, a chart of win rate against battles for the ships listed, and a double-click on a ship opens it in
+    Ship Intelligence. The tier and class buttons work as before.
+  - **Best ships**: the ranking by Personal Rating with its tier and minimum-battles filters, as before.
+  - **Battles together**: the battles you recorded with that player, sortable by time, battle, side and ship.
+  - **Export** saves the ships listed (with the filters set) as a CSV file.
+  - While a profile is open the name box is hidden; the back arrow leads to the lists and the box. Opening
+    another player starts on Overview; **Refresh** keeps the tab.
+- **Player comparison** (Analytics → **Player comparison**): up to five players side by side.
+  - **Add players** by name and server in the box above, with **Compare** on a profile or on the player card, or
+    by ticking players in the results of Player Search and pressing **Compare n players** there (five at most).
+    The × beside a name takes a player out; **Clear all** empties the comparison. Each player has a colour of
+    their own.
+  - **Statistics**: win rate, battles, average damage, Personal Rating, experience, frags and survival, and
+    battles, win rate and average damage of the last 28 days. The best value of each line is marked. A hidden
+    profile shows dashes.
+  - **Charts**: win rate and average damage per day for the last 28 days, one line a player, from the days
+    Foretop looked at each of them.
+  - **Ships in common**: the ships at least two of the players have battles in, with each one's win rate and
+    battles; the best win rate among those with 10 battles or more is marked.
+  - In a wide window the statistics stand beside the charts or the ships; in a narrow one the buttons at the top
+    choose which of them has the page.
+  - The comparison lasts until you close Foretop; it is not stored. A player added to it is loaded like an
+    opened profile (one statistics request, saved like any other), but is not put on the recently viewed list.
 - **Dashboard: the players card has three lists**, chosen with the buttons at its top: **Met most** (as before),
   **Viewed** (the profiles opened last) and **Searched** (the searches made last; a click makes one again on Player
   Search).

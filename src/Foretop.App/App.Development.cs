@@ -114,6 +114,9 @@ public partial class App
             if (Enum.TryParse<Page>(page, true, out var p)) shell.SelectedPage = p;
         }
         if (Arg("--profile") is { } name) shell.OpenProfile(name);
+        // --profile-tab Overview|Ships|BestShips|Battles / --profile-range Last28Days|Stored: the tab and the chart range of a profile
+        if (Enum.TryParse<ProfileTab>(Arg("--profile-tab"), true, out var profileTab)) shell.Profiles.Tab = profileTab;
+        if (Enum.TryParse<HistoryRange>(Arg("--profile-range"), true, out var profileRange)) shell.Profiles.Range = profileRange;
         // --ship-filter 8,10,BB: pre-select profile ship filter chips (tiers as numbers, classes as DD/CA/BB/CV/SS)
         if (Arg("--ship-filter") is { } filter)
             foreach (var part in filter.Split(',', StringSplitOptions.TrimEntries))
@@ -138,6 +141,11 @@ public partial class App
             shell.PlayerSearch.Query = q;
             shell.PlayerSearch.SearchCommand.Execute(null);
         }
+        // --compare-players <name>,<name>: puts these players of the Settings server side by side (Analytics, Player comparison; with
+        // an application ID in the data folder this asks the Wargaming API); --compare-part Statistics|Charts|Ships
+        if (Arg("--compare-players") is { } compared && ((App)Current)._host is { } compareHost)
+            shell.Compare(compared.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(n => (n, compareHost.Region)).ToList());
+        if (Enum.TryParse<ComparePart>(Arg("--compare-part"), true, out var comparePart)) shell.Comparison.Part = comparePart;
         // --dashboard-players MetMost|Viewed|Searched: the list the Dashboard's players card shows
         if (Enum.TryParse<DashboardPlayers>(Arg("--dashboard-players"), true, out var dashboardPlayers)) shell.Dashboard.PlayersShown = dashboardPlayers;
         // --player-filter <battles>,<win rate>: the two minimum filters of Player Search
@@ -304,6 +312,17 @@ public partial class App
                 if (shell.History.Battles.Count < 2) return;
                 shell.History.MarkForCompareCommand.Execute(shell.History.Battles[0]);
                 shell.History.CompareToCommand.Execute(shell.History.Battles[1]);
+            };
+            t.Start();
+        }
+        // --player-search-tick N: once the list of Player Search is there, the first N players are ticked for the comparison
+        if (int.TryParse(Arg("--player-search-tick"), out var ticks) && ticks > 0)
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                foreach (var row in shell.PlayerSearch.Pages.Items.Take(ticks)) shell.PlayerSearch.ToggleComparedCommand.Execute(row);
             };
             t.Start();
         }

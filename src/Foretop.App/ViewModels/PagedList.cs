@@ -126,3 +126,38 @@ public static class RowSort
             a is string s && b is string t ? string.Compare(s, t, StringComparison.CurrentCultureIgnoreCase) : a!.CompareTo(b);
     }
 }
+
+/// <summary>
+/// The sort order of a paged table: the key of a column (its <c>SortMemberPath</c>) and a direction. A click on a
+/// column header sorts by that column, a second click the other way round.
+/// </summary>
+/// <param name="column">What a key sorts by; null for a key the table does not sort by.</param>
+/// <param name="descendingFirst">The columns whose first click puts the largest value on top (figures); the others
+/// start with the smallest (names).</param>
+public sealed class TableSort<T>(string key, bool descending, Func<string, Func<T, IComparable?>?> column, Func<string, bool>? descendingFirst = null)
+{
+    private readonly string _startKey = key;
+    private readonly bool _startDescending = descending;
+
+    public string Key { get; private set; } = key;
+    public bool Descending { get; private set; } = descending;
+
+    /// <summary>A click on a column header. False for a key the table does not sort by: nothing changed.</summary>
+    public bool Toggle(string key)
+    {
+        if (column(key) is null) return false;
+        Descending = key == Key ? !Descending : descendingFirst?.Invoke(key) ?? false;
+        Key = key;
+        return true;
+    }
+
+    /// <summary>Back to the order the table starts with.</summary>
+    public void Reset() => (Key, Descending) = (_startKey, _startDescending);
+
+    /// <summary>The rows in this order; rows without a value in the column come last, equal ones stay as they were.</summary>
+    public List<T> Apply(IEnumerable<T> rows)
+    {
+        var indexed = rows.Select((row, index) => (row, index)).ToList();
+        return RowSort.By(indexed, x => column(Key)!(x.row), Descending, asListed: x => x.index).Select(x => x.row).ToList();
+    }
+}

@@ -1,0 +1,336 @@
+<UserControl x:Class="Foretop.App.Views.PlayerComparisonView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             xmlns:vm="clr-namespace:Foretop.App.ViewModels"
+             xmlns:charts="clr-namespace:Foretop.App.Charts">
+    <UserControl.Resources>
+        <!-- A value of one player: the best of its line is marked with a tick and set in bold -->
+        <DataTemplate x:Key="Cell" DataType="{x:Type vm:PlayerCompareCell}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding Tip}" Background="Transparent">
+                <Path Data="M2 6.5l3 3l5.5-6.5" Stroke="{DynamicResource Accent}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round" Width="11" Height="9" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"
+                      Visibility="{Binding Best, Converter={StaticResource BoolVis}}" />
+                <TextBlock x:Name="Value" Text="{Binding Text}" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Best}" Value="True">
+                    <Setter TargetName="Value" Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Colour, Converter={StaticResource NullVis}}" Value="Visible">
+                    <Setter TargetName="Value" Property="Foreground" Value="{Binding Colour}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A player as a line of a chart: its colour and its name -->
+        <DataTemplate x:Key="LegendEntry" DataType="{x:Type vm:ComparedPlayer}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                <Rectangle Width="10" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{Binding Colour}" VerticalAlignment="Center" Margin="0,1,6,0" />
+                <TextBlock Text="{Binding DisplayName}" Style="{StaticResource Dim}" FontSize="11.5" />
+            </StackPanel>
+        </DataTemplate>
+
+        <Style x:Key="RemoveButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="16,10,16,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- How many players, and what a window too narrow for everything shows -->
+        <DockPanel MinHeight="32" LastChildFill="True">
+            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedHost}" VerticalAlignment="Center"
+                    Visibility="{Binding HasPlayers, Converter={StaticResource BoolVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="StatisticsChoice" GroupName="comparePart" Style="{StaticResource Segment}" Content="Statistics"
+                                 ToolTip="The figures side by side"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Statistics}" />
+                    <RadioButton GroupName="comparePart" Style="{StaticResource Segment}" Content="Charts"
+                                 ToolTip="Win rate and average damage over the days Foretop saw the players"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Charts}" />
+                    <RadioButton GroupName="comparePart" Style="{StaticResource Segment}" Content="Ships in common"
+                                 ToolTip="The ships at least two of the players have played"
+                                 IsChecked="{Binding Part, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Ships}" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding CountText}" Style="{StaticResource Dim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       ToolTip="The players are kept until Foretop is closed" />
+        </DockPanel>
+
+        <!-- The players, a name to add, the server it is looked up on. A narrow window leaves the players to the table. -->
+        <views:FitOrFallback x:Name="ToolLine" Grid.Row="1" Margin="0,6,0,0">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Command="{Binding ClearCommand}" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Takes every player out of the comparison">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource IconTrash}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
+                        <TextBlock Text="Clear all" />
+                    </StackPanel>
+                </Button>
+                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedHost}" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="The server a typed name is looked up on">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton GroupName="compareServer" Style="{StaticResource Segment}" Content="EU"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Eu}" />
+                        <RadioButton GroupName="compareServer" Style="{StaticResource Segment}" Content="NA"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Na}" />
+                        <RadioButton GroupName="compareServer" Style="{StaticResource Segment}" Content="ASIA"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Asia}" />
+                    </StackPanel>
+                </Border>
+                <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Players}" VerticalAlignment="Center" Focusable="False">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}"
+                                    Height="30" Padding="9,0,5,0" Margin="0,0,8,0" ToolTip="{Binding Tip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Rectangle Width="9" Height="9" RadiusX="2" RadiusY="2" Fill="{Binding Colour}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding ClanTagText}" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" Margin="0,0,5,0"
+                                               Visibility="{Binding ClanTagText, Converter={StaticResource NullVis}}" />
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="120" TextTrimming="CharacterEllipsis" />
+                                    <Border Style="{StaticResource ServerChip}" Margin="7,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Server}" Style="{StaticResource ChipText}" />
+                                    </Border>
+                                    <Button Style="{StaticResource RemoveButton}" Margin="4,0,0,0" ToolTip="Take out of the comparison" AutomationProperties.Name="Remove player"
+                                            Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <Path Data="M6 6l12 12M18 6L6 18" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="8" Stretch="Uniform" />
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Style="{StaticResource FilterBox}" Tag="Add a player by name" MinWidth="170" VerticalAlignment="Center" KeyDown="OnAddKey"
+                         Text="{Binding AddText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanAdd}" AutomationProperties.Name="Add a player by name"
+                         ToolTip="Type the exact name and press Enter" />
+            </DockPanel>
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                        ToolTip="Takes every player out of the comparison" />
+                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedHost}" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="The server a typed name is looked up on">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton GroupName="compareServerShort" Style="{StaticResource Segment}" Content="EU"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Eu}" />
+                        <RadioButton GroupName="compareServerShort" Style="{StaticResource Segment}" Content="NA"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Na}" />
+                        <RadioButton GroupName="compareServerShort" Style="{StaticResource Segment}" Content="ASIA"
+                                     IsChecked="{Binding Server, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Asia}" />
+                    </StackPanel>
+                </Border>
+                <TextBox Style="{StaticResource FilterBox}" Tag="Add a player by name" VerticalAlignment="Center" KeyDown="OnAddKey"
+                         Text="{Binding AddText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanAdd}" AutomationProperties.Name="Add a player by name"
+                         ToolTip="Type the exact name and press Enter" />
+            </DockPanel>
+        </views:FitOrFallback>
+
+        <Border Grid.Row="2" Background="{DynamicResource NoticeBg}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}"
+                Padding="12,6,6,6" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource NullVis}}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Style="{StaticResource RemoveButton}" Command="{Binding DismissMessageCommand}" ToolTip="Dismiss" AutomationProperties.Name="Dismiss">
+                    <Path Data="M6 6l12 12M18 6L6 18" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="8" Stretch="Uniform" />
+                </Button>
+                <TextBlock Text="{Binding Message}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Nobody to compare yet -->
+        <StackPanel Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Margin="24"
+                    Visibility="{Binding HasPlayers, Converter={StaticResource InvBoolVis}}">
+            <TextBlock Text="Compare up to five players" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Dim}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Type a name above and press Enter, tick players on Player Search, or press Compare on a profile or a player card. Their statistics stand side by side, with the best value of each line marked." />
+        </StackPanel>
+
+        <views:FitRow x:Name="Body" Grid.Row="3" Margin="0,10,-10,0" MinItemWidth="330" Visibility="{Binding HasPlayers, Converter={StaticResource BoolVis}}">
+            <!-- The figures side by side -->
+            <Border Padding="14,4,14,6" Margin="0,0,10,0" views:FitRow.Weight="1.4">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="views:FitRow.StepOut" Value="1" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ComparePart.Statistics}">
+                                <Setter Property="views:FitRow.StepOut" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Height="32">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="112" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="STATISTICS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center"
+                                       ToolTip="Account statistics in Random battles. The best value of each line is marked with a tick." />
+                            <ItemsControl x:Name="PlayerHeads" Grid.Column="1" ItemsSource="{Binding Players}" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel LastChildFill="True" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="{Binding Tip}" Background="Transparent">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource RemoveButton}" Margin="2,0,-4,0" ToolTip="Take out of the comparison"
+                                                    AutomationProperties.Name="Remove player"
+                                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <Path Data="M6 6l12 12M18 6L6 18" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="8" Stretch="Uniform" />
+                                            </Button>
+                                            <Rectangle DockPanel.Dock="Left" Width="8" Height="8" RadiusX="2" RadiusY="2" Fill="{Binding Colour}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Border>
+                    <DockPanel DockPanel.Dock="Bottom" Height="30" Margin="0,0,-8,0" LastChildFill="True"
+                               Visibility="{Binding HasMoreLines, Converter={StaticResource BoolVis}}">
+                        <ContentControl DockPanel.Dock="Right" Content="{Binding RowPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                        <TextBlock Text="{Binding RowPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <!-- The lines share the height; a short window turns pages -->
+                    <ItemsControl x:Name="StatLines" ItemsSource="{Binding RowPages.Rows}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><views:EvenRows MinRowHeight="22" Gap="0" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="112" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Dim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}" />
+                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource Cell}" VerticalAlignment="Center" Focusable="False">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
+
+            <!-- Beside them: the day charts, or the ships in common -->
+            <Grid Margin="0,0,10,0">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="views:FitRow.StepOut" Value="0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Part}" Value="{x:Static vm:ComparePart.Statistics}">
+                                <Setter Property="views:FitRow.StepOut" Value="1" />
+                            </DataTrigger>
+                            <!-- A column a player needs the width: the ships take the page, unless the window is very wide -->
+                            <DataTrigger Binding="{Binding ShowsShips}" Value="True">
+                                <Setter Property="views:FitRow.Weight" Value="2.6" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+
+                <views:EvenRows x:Name="ChartRows" MinRowHeight="150" Gap="10" Visibility="{Binding ShowsShips, Converter={StaticResource InvBoolVis}}">
+                    <Border Style="{StaticResource Card}" Padding="14,10,14,8">
+                        <DockPanel LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Top" TextTrimming="CharacterEllipsis" Margin="0,0,0,6">
+                                <Run Text="WIN RATE, LAST 28 DAYS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}" /><Run Text="   account, after each day seen" FontSize="11.5" Foreground="{DynamicResource TextDim}" />
+                            </TextBlock>
+                            <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Players}" ItemTemplate="{StaticResource LegendEntry}" Margin="0,4,0,0" Height="18" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <charts:LineChart Series="{Binding WinRateSeries}" Format="0.00'%'" EmptyText="{Binding HistoryEmpty}" />
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="14,10,14,8">
+                        <DockPanel LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Top" TextTrimming="CharacterEllipsis" Margin="0,0,0,6">
+                                <Run Text="AVERAGE DAMAGE, LAST 28 DAYS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}" /><Run Text="   account, after each day seen" FontSize="11.5" Foreground="{DynamicResource TextDim}" />
+                            </TextBlock>
+                            <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Players}" ItemTemplate="{StaticResource LegendEntry}" Margin="0,4,0,0" Height="18" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <charts:LineChart Series="{Binding DamageSeries}" Format="N0" EmptyText="{Binding HistoryEmpty}" />
+                        </DockPanel>
+                    </Border>
+                </views:EvenRows>
+
+                <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True" Visibility="{Binding ShowsShips, Converter={StaticResource BoolVis}}">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Height="38" Margin="14,0,14,0" LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Left" Text="SHIPS IN COMMON" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                            <TextBlock Text="win rate · battles in the ship" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                       Margin="16,0,0,0" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="14,0,8,0" Height="36"
+                                Visibility="{Binding ShipPages.HasRows, Converter={StaticResource BoolVis}}">
+                            <DockPanel LastChildFill="True">
+                                <ContentControl DockPanel.Dock="Right" Content="{Binding ShipPages}" ContentTemplate="{StaticResource PagerButtons}" Focusable="False" />
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding ShipPages.RangeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ShipsText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                           Margin="12,0,10,0" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Border>
+                        <Grid>
+                            <DataGrid x:Name="ShipsGrid" ItemsSource="{Binding ShipPages.Rows}" SelectionMode="Single" RowHeight="30" CanUserSortColumns="False"
+                                      AutomationProperties.Name="Ships in common" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                      views:ColumnFit.Auto="True" views:RowFit.Watch="True" views:RowFit.Capacity="{Binding ShipPages.PageSize, Mode=OneWayToSource}"
+                                      Visibility="{Binding ShipPages.HasRows, Converter={StaticResource BoolVis}}">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="SHIP" views:ColumnFit.Flex="1">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="8,0,10,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ClassShort}" FontSize="11" FontWeight="SemiBold" Width="24" VerticalAlignment="Center"
+                                                               Foreground="{Binding ShipClass, Converter={StaticResource ClassBrush}}" />
+                                                    <TextBlock Text="{Binding TierText}" Style="{StaticResource Dim}" Width="30" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding ShipName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><ContentControl Content="{Binding Cells[0]}" ContentTemplate="{StaticResource Cell}" Margin="10,0,10,0" Focusable="False" /></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><ContentControl Content="{Binding Cells[1]}" ContentTemplate="{StaticResource Cell}" Margin="10,0,10,0" Focusable="False" /></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn views:ColumnFit.HidePriority="1">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><ContentControl Content="{Binding Cells[2]}" ContentTemplate="{StaticResource Cell}" Margin="10,0,10,0" Focusable="False" /></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn views:ColumnFit.HidePriority="2">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><ContentControl Content="{Binding Cells[3]}" ContentTemplate="{StaticResource Cell}" Margin="10,0,10,0" Focusable="False" /></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn views:ColumnFit.HidePriority="3">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate><ContentControl Content="{Binding Cells[4]}" ContentTemplate="{StaticResource Cell}" Margin="10,0,10,0" Focusable="False" /></DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="{Binding ShipsEmpty}" Style="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                       TextWrapping="Wrap" Margin="24" MaxWidth="380" Visibility="{Binding ShipsEmpty, Converter={StaticResource NullVis}}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </views:FitRow>
+    </Grid>
+</UserControl>

@@ -534,6 +534,64 @@ public class PlayerSearchTests(AppFixture app)
     // ------------------------------------------------------------------ the pages on screen
 
     [Fact]
+    public Task Ticked_players_go_to_the_comparison() => app.OnUi(async () =>
+    {
+        ResetLists();
+        var many = Enumerable.Range(0, 8).Select(i => Summary($"Krasny_{i:00}", 100 + i * 200, 45 + i, 700 + i * 40)).ToArray();
+        var vm = Search(new() { [Region.Eu] = many });
+        vm.Server = SearchServer.Eu;
+        vm.Query = "krasny";
+        await vm.SearchCommand.ExecuteAsync(null);
+        await Finished(vm);
+        var sent = new List<IReadOnlyList<(string Name, Region Region)>>();
+        vm.CompareRequested += sent.Add;
+
+        // Nothing ticked: nothing to compare.
+        Assert.Equal(0, vm.ComparedCount);
+        Assert.False(vm.CompareCommand.CanExecute(null));
+        Assert.DoesNotContain("selected", vm.ResultText);
+
+        var rows = vm.Pages.Items;
+        vm.ToggleComparedCommand.Execute(rows[2]);
+        Assert.Equal((1, "Compare 1 player"), (vm.ComparedCount, vm.CompareText));
+        vm.ToggleComparedCommand.Execute(rows[5]);
+        Assert.True(rows[5].IsCompared);
+        Assert.Equal((2, "Compare 2 players"), (vm.ComparedCount, vm.CompareText));
+        Assert.Contains("2 selected", vm.ResultText);
+        Assert.True(vm.CompareCommand.CanExecute(null));
+        vm.ToggleComparedCommand.Execute(rows[5]); // a second click takes the tick off
+        Assert.False(rows[5].IsCompared);
+        vm.ToggleComparedCommand.Execute(rows[5]);
+
+        // As many as the comparison holds, and not one more.
+        foreach (var i in new[] { 0, 1, 3 }) vm.ToggleComparedCommand.Execute(rows[i]);
+        Assert.Equal(5, vm.ComparedCount);
+        vm.ToggleComparedCommand.Execute(rows[7]);
+        Assert.False(rows[7].IsCompared);
+        Assert.Equal("Up to 5 players can be compared.", vm.Message);
+
+        // The ticks stay over a sort order and a filter; the button sends them all, in the order found, and takes them off.
+        vm.SortBy("Battles");
+        vm.MinBattlesText = "1000";
+        Assert.Equal(5, vm.ComparedCount);
+        vm.CompareCommand.Execute(null);
+        Assert.Equal(new[] { "Krasny_00", "Krasny_01", "Krasny_02", "Krasny_03", "Krasny_05" }, Assert.Single(sent).Select(p => p.Name));
+        Assert.All(sent[0], p => Assert.Equal(Region.Eu, p.Region));
+        Assert.Equal(0, vm.ComparedCount);
+        Assert.False(vm.CompareCommand.CanExecute(null));
+        Assert.DoesNotContain("selected", vm.ResultText);
+
+        // Another search starts without ticks.
+        vm.MinBattlesText = "";
+        vm.ToggleComparedCommand.Execute(vm.Pages.Items[0]);
+        Assert.Equal(1, vm.ComparedCount);
+        await vm.SearchCommand.ExecuteAsync(null);
+        await Finished(vm);
+        Assert.Equal(0, vm.ComparedCount);
+        Assert.False(vm.CompareCommand.CanExecute(null));
+    });
+
+    [Fact]
     public Task The_search_page_does_not_scroll_and_folds_in_a_small_window() => app.OnUi(async () =>
     {
         ResetLists();
@@ -555,7 +613,8 @@ public class PlayerSearchTests(AppFixture app)
             Assert.Equal(0, Assert.IsType<FitOrFallback>(view.FindName("FilterLine")).Shown);
             Assert.Equal(2, Assert.IsType<FitRow>(view.FindName("Body")).ShownCount);
             Assert.All(grid.Columns, c => Assert.Equal(Visibility.Visible, c.Visibility));
-            Assert.Equal("PLAYER", grid.Columns[0].Header); // as found: no arrow
+            Assert.Equal("", grid.Columns[0].Header); // the ticks for the comparison
+            Assert.Equal("PLAYER", grid.Columns[1].Header); // as found: no arrow
 
             vm.SortBy("Battles");
             vm.SortBy("Battles");
@@ -574,8 +633,9 @@ public class PlayerSearchTests(AppFixture app)
             Assert.Equal(1, Assert.IsType<FitOrFallback>(view.FindName("FilterLine")).Shown);
             Assert.Equal(1, Assert.IsType<FitRow>(view.FindName("Body")).ShownCount);
             Assert.Equal(Visibility.Visible, grid.Columns[0].Visibility);
-            Assert.NotEqual(Visibility.Visible, grid.Columns[2].Visibility); // the day the account was created goes first
-            Assert.Equal("BATTLES ↓", grid.Columns[3].Header);
+            Assert.Equal(Visibility.Visible, grid.Columns[1].Visibility);
+            Assert.NotEqual(Visibility.Visible, grid.Columns[3].Visibility); // the day the account was created goes first
+            Assert.Equal("BATTLES ↓", grid.Columns[4].Header);
         });
     });
 

@@ -43,7 +43,8 @@ public sealed partial class ShellViewModel : ObservableObject
         History = new HistoryViewModel(host);
         Statistics = new StatisticsViewModel(host);
         Personal = new PersonalAnalyticsViewModel(host);
-        Analytics = new AnalyticsViewModel(Personal, Statistics);
+        Comparison = new PlayerComparisonViewModel(host);
+        Analytics = new AnalyticsViewModel(Personal, Statistics, Comparison);
         Dashboard = new DashboardViewModel(host, Live);
         PlayerSearch = new PlayerSearchViewModel(host);
         Clans = new ClansViewModel(host);
@@ -78,6 +79,10 @@ public sealed partial class ShellViewModel : ObservableObject
             Dashboard.MarkDirty();
         }
         Live.ClanRequested += OpenClan;
+        Live.CompareRequested += (name, region) => Compare([(name, region)]);
+        Battle.CompareRequested += (name, region) => Compare([(name, region)]);
+        Profiles.CompareRequested += (name, region) => Compare([(name, region)]);
+        PlayerSearch.CompareRequested += Compare;
         Dashboard.ProfileRequested += OpenProfile;
         Dashboard.PlayerRequested += (name, region) => OpenProfile(name, region);
         Dashboard.SearchRequested += entry =>
@@ -156,6 +161,12 @@ public sealed partial class ShellViewModel : ObservableObject
         Dashboard.PageRequested += p => SelectedPage = p;
         Live.PageRequested += p => SelectedPage = p;
         Ships.SettingsRequested += () => SelectedPage = Page.Settings;
+        Profiles.ShipOpener = name =>
+        {
+            if (!Ships.TryOpenShip(name)) return false;
+            SelectedPage = Page.Ships;
+            return true;
+        };
         Profiles.BattleRequested += id =>
         {
             if (host.History.Get(id) is { } record) OpenRecorded(record);
@@ -201,6 +212,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public StatisticsViewModel Statistics { get; }
     public PersonalAnalyticsViewModel Personal { get; }
     public AnalyticsViewModel Analytics { get; }
+    public PlayerComparisonViewModel Comparison { get; }
     public DashboardViewModel Dashboard { get; }
     public PlayerSearchViewModel PlayerSearch { get; }
     public ClansViewModel Clans { get; }
@@ -254,6 +266,14 @@ public sealed partial class ShellViewModel : ObservableObject
     private bool _canGoForward;
 
     public void OpenProfile(string name) => OpenProfile(name, null);
+
+    /// <summary>Puts players beside those already compared and shows the comparison (Analytics, Player comparison).</summary>
+    public void Compare(IReadOnlyList<(string Name, Region Region)> players)
+    {
+        foreach (var (name, region) in players) Comparison.Add(name, region);
+        Analytics.Tab = AnalyticsTab.Comparison;
+        SelectedPage = Page.Analytics;
+    }
 
     /// <summary>Opens a profile on a given server (a recorded battle's), or the Settings server when null.</summary>
     public void OpenProfile(string name, Region? region)
@@ -377,7 +397,7 @@ public sealed partial class ShellViewModel : ObservableObject
             Page.Live => (null, "Live Battle"),
             Page.PlayerSearch => (null, "Player Search"),
             Page.Clans => Clans.HasClan ? ("Clans", Clans.Title) : (null, "Clans"),
-            Page.Profiles => (string.IsNullOrEmpty(Profiles.Title) ? (null, "Player Profiles") : ("Player Profiles", Profiles.Title)),
+            Page.Profiles => (string.IsNullOrEmpty(Profiles.Title) ? (null, "Player Profiles") : ("Player Profiles", Profiles.DisplayName)),
             Page.Ships => ("Ship Intelligence", Ships.SectionTitle),
             Page.History => (null, "Battle History"),
             Page.Replays => (null, "Replays"),

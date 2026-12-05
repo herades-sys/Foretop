@@ -57,8 +57,13 @@ public sealed class BarChart : ChartBase
 
     private List<ChartBar> Bars => Items?.OfType<ChartBar>().ToList() ?? [];
 
-    protected override Size MeasureOverride(Size availableSize) =>
-        new(double.IsInfinity(availableSize.Width) ? 300 : availableSize.Width, Math.Max(RowHeight, Bars.Count * RowHeight));
+    /// <summary>Where the height is limited the chart asks for whole rows only, so the last bar is never cut through.</summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var rows = Bars.Count;
+        if (!double.IsInfinity(availableSize.Height)) rows = Math.Min(rows, (int)(availableSize.Height / RowHeight));
+        return new(double.IsInfinity(availableSize.Width) ? 300 : availableSize.Width, Math.Max(RowHeight, rows * RowHeight));
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -75,6 +80,7 @@ public sealed class BarChart : ChartBase
         {
             var b = bars[i];
             var y = i * RowHeight;
+            if (i > 0 && y + RowHeight > ActualHeight + 0.5) break;
             var label = Text(b.Label, 12, Res("Text"));
             label.MaxTextWidth = LabelWidth - 8;
             label.MaxLineCount = 1;
@@ -114,7 +120,14 @@ public sealed class LineChart : ChartBase
         DependencyProperty.Register(nameof(EmptyText), typeof(string), typeof(LineChart),
             new FrameworkPropertyMetadata("Not enough data yet", FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty AreaProperty =
+        DependencyProperty.Register(nameof(Area), typeof(bool), typeof(LineChart),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public IEnumerable? Series { get => (IEnumerable?)GetValue(SeriesProperty); set => SetValue(SeriesProperty, value); }
+
+    /// <summary>The space under the line is tinted with its colour (a chart of one series).</summary>
+    public bool Area { get => (bool)GetValue(AreaProperty); set => SetValue(AreaProperty, value); }
     public double? Reference { get => (double?)GetValue(ReferenceProperty); set => SetValue(ReferenceProperty, value); }
     public string Format { get => (string)GetValue(FormatProperty); set => SetValue(FormatProperty, value); }
     public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
@@ -221,6 +234,20 @@ public sealed class LineChart : ChartBase
                 foreach (var p in s.Points.Skip(1)) ctx.LineTo(new Point(X(p.X), Y(p.Y)), true, true);
             }
             geo.Freeze();
+            if (Area && s.Points.Count >= 2)
+            {
+                var under = new StreamGeometry();
+                using (var ctx = under.Open())
+                {
+                    ctx.BeginFigure(new Point(X(s.Points[0].X), h - bottom), true, true);
+                    foreach (var p in s.Points) ctx.LineTo(new Point(X(p.X), Y(p.Y)), false, false);
+                    ctx.LineTo(new Point(X(s.Points[^1].X), h - bottom), false, false);
+                }
+                under.Freeze();
+                dc.PushOpacity(0.14);
+                dc.DrawGeometry(s.Stroke, null, under);
+                dc.Pop();
+            }
             dc.DrawGeometry(null, pen, geo);
             if (s.Points.Count <= 40)
                 foreach (var p in s.Points) dc.DrawEllipse(s.Stroke, null, new Point(X(p.X), Y(p.Y)), 2.5, 2.5);

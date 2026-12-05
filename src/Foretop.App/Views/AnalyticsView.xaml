@@ -6,13 +6,18 @@
     <UserControl.Resources>
         <DataTemplate DataType="{x:Type vm:PersonalAnalyticsViewModel}"><views:PersonalAnalyticsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:StatisticsViewModel}"><views:StatisticsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PlayerComparisonViewModel}"><views:PlayerComparisonView /></DataTemplate>
     </UserControl.Resources>
     <DockPanel>
         <Border DockPanel.Dock="Top" Style="{StaticResource SegmentedHost}" HorizontalAlignment="Left" Margin="22,14,0,0">
             <StackPanel Orientation="Horizontal">
                 <RadioButton GroupName="analyticsTab" Style="{StaticResource Segment}" Content="My performance"
-                             IsChecked="{Binding ShowRecorded, Converter={x:Static views:InvertBool.Instance}}" />
-                <RadioButton GroupName="analyticsTab" Style="{StaticResource Segment}" Content="Recorded battles" IsChecked="{Binding ShowRecorded}" />
+                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Personal}" />
+                <RadioButton GroupName="analyticsTab" Style="{StaticResource Segment}" Content="Recorded battles"
+                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Recorded}" />
+                <RadioButton GroupName="analyticsTab" Style="{StaticResource Segment}" Content="{Binding Comparison.TabText}"
+                             ToolTip="Up to five players side by side"
+                             IsChecked="{Binding Tab, Converter={x:Static views:EnumMatch.Instance}, ConverterParameter=Comparison}" />
             </StackPanel>
         </Border>
         <ContentControl Content="{Binding Current}" Focusable="False" />

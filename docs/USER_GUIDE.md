@@ -206,9 +206,34 @@ performance; it is not a prediction of the result.
 ## 4. Player Profiles
 
 Type a name (suggestions appear after three letters) or double-click a player in a
-battle. You get overall and ranked statistics, recent activity, most played and
-best ships, battles by class and tier, every ship, a win-rate chart and the battles
-you recorded with that player. A player opened from a recorded battle is looked up on that battle's server.
+battle. A player opened from a recorded battle is looked up on that battle's server.
+
+An open profile has the player's name, clan and server at the top, with the favourite star and these buttons:
+**Compare** (puts the player into the player comparison of Analytics), **Refresh** (fresh statistics, ignoring the
+cache), **Export** (saves the ships listed on the Ships tab as a CSV file), **Official profile** and
+**wows-numbers** (open the player's page there), and a small menu with **Copy name** and **Copy account ID**. In a
+narrow window all of them are behind **More**. The arrow left of the name leads back to the lists and the name box.
+
+Under the head is a strip of tiles: victories, defeats, win rate, average damage, Personal Rating (with the step of
+the rating scale in a word), frags, experience, survival, planes destroyed and Ranked battles. Point at a tile to
+read where its figure comes from. Tiles that do not fit the window step out.
+
+The rest of the page is one of four tabs:
+
+- **Overview**: charts of win rate, average damage and battles, recent activity (the last 7 and 28 days) and the
+  share of battles by ship class and by tier. The charts have one point for each day Foretop looked at the player
+  (Wargaming offers no history), so they start with the second day; **Last 28 days** or **Stored history** chooses
+  how far back they go.
+- **Ships**: every ship the player has battles in. The table shows as many ships as the window is high; the arrows
+  under it, or Page Up and Page Down, turn the pages, and a click on a column header sorts all ships. The find box
+  looks for a ship's name, **Minimum battles** leaves out ships played less, and the tier and class buttons work
+  as described below. The chart beside the table sets win rate against battles for the ships listed. Double-click
+  a ship to open it in Ship Intelligence.
+- **Best ships**: the ranking described below.
+- **Battles together**: the battles you recorded with that player (the tab names their number), sortable by time,
+  battle, side and ship.
+
+Opening another player starts on Overview; **Refresh** keeps the tab you are on.
 
 While no profile is open, the page shows three lists:
 
@@ -372,9 +397,34 @@ battle's result.
 - It needs your account name (Settings → Your account, filled in automatically) and a
   public profile.
 
+### Player comparison (Analytics)
+
+**Analytics → Player comparison** sets up to five players side by side.
+
+- **Add a player**: type the name in the box, choose the server (EU, NA, ASIA) and press Enter. Or press
+  **Compare** on a profile or on the player card of Live Battle, or tick players in the results of Player Search
+  and press **Compare n players** there (five at most; the ticks are taken off again).
+- The × beside a name takes that player out; **Clear all** empties the comparison. Each player has a colour, used
+  in the charts.
+- **Statistics**: win rate, battles, average damage, Personal Rating, experience, frags per battle and survival
+  (Random battles), and battles, win rate and average damage of the last 28 days as far as Foretop has seen the
+  player. The best value of each line has a tick. A hidden profile shows dashes. In a low window the lines turn
+  pages with the arrows under them.
+- **Charts**: win rate and average damage per day over the last 28 days, one line a player. As on a profile, a
+  line needs two days on which Foretop looked at the player.
+- **Ships in common**: the ships at least two of the players have battles in, most played first, with each
+  player's win rate and battles. The best win rate among those with 10 battles or more has a tick.
+- In a wide window the statistics stand beside the charts or the ships. In a narrow one the buttons at the top
+  (Statistics, Charts, Ships in common) choose which has the page.
+
+Comparing needs your application ID. A player you add is loaded like an opened profile (one statistics request,
+saved like any other player's), but is not put on the recently viewed list. The comparison itself is not stored:
+it is empty again after a restart.
+
 ### My performance (Analytics)
 
-**Analytics → My performance** analyses your own results; **Recorded battles** is the earlier page about who you met.
+**Analytics → My performance** analyses your own results; **Recorded battles** is the earlier page about who you met;
+**Player comparison** is described above.
 
 **The filter toolbar** at the top stays in view and applies to everything on the page:
 

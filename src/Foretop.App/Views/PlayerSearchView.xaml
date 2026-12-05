@@ -157,6 +157,9 @@
                 <DockPanel LastChildFill="True">
                     <DockPanel DockPanel.Dock="Top" Height="38" Margin="14,0,14,0" LastChildFill="True">
                         <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                        <Button x:Name="CompareButton" DockPanel.Dock="Right" Content="{Binding CompareText}" Command="{Binding CompareCommand}" VerticalAlignment="Center"
+                                Margin="10,0,-6,0" Padding="10,3" ToolTip="Puts the ticked players side by side (Analytics, Player comparison)"
+                                Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolVis}}" />
                         <TextBlock Text="{Binding ResultText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
                                    Margin="16,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding ResultText}" />
                     </DockPanel>
@@ -185,6 +188,16 @@
                             <!-- Where the table is too narrow, columns step out: first the day the account was created, then the last
                                  battle, the average damage, the server and the battles. The player, the win rate and the rating stay longest. -->
                             <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsCompared, Mode=OneWay}" Margin="10,0,0,0" VerticalAlignment="Center" Focusable="False"
+                                                      Command="{Binding DataContext.ToggleComparedCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                      CommandParameter="{Binding}" ToolTip="Tick to compare this player with others"
+                                                      AutomationProperties.Name="Compare this player" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="PLAYER" SortMemberPath="Name" views:ColumnFit.Flex="1">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>

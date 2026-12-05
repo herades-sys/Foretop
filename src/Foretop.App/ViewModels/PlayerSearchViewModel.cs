@@ -65,6 +65,15 @@ public sealed class PlayerSearchRow(Region region, string name, long? accountId,
     /// <summary>"Met 3 times in your recorded battles, last 2 days ago" for a player from the recorded battles.</summary>
     public string? MetText { get; init; }
 
+    private bool _isCompared;
+
+    /// <summary>Ticked for the player comparison.</summary>
+    public bool IsCompared
+    {
+        get => _isCompared;
+        internal set => SetProperty(ref _isCompared, value);
+    }
+
     public string CreatedText => Created?.LocalDateTime.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? Dash;
     public string BattlesText => Battles is int b ? b.ToString("N0", CultureInfo.CurrentCulture) : Dash;
     public string WinRateText => WinRate is null ? Dash : PlayerFigures.Percent(WinRate);
@@ -396,6 +405,7 @@ public sealed partial class PlayerSearchViewModel : ObservableObject
             HasFilters ? $"{_listed.Count.ToString("N0", c)} of {_all.Count.ToString("N0", c)} players"
                 : _all.Count == 1 ? "1 player" : $"{_all.Count.ToString("N0", c)} players",
         };
+        if (_all.Count(r => r.IsCompared) is > 0 and var ticked) parts.Add($"{ticked.ToString("N0", c)} selected");
         if (IsRecent) parts.Add("figures as recorded with the battle");
         if (_moreExist) parts.Add("more exist, type more of the name");
         if (loading > 0) parts.Add($"loading statistics, {(_all.Count - loading).ToString("N0", c)} of {_all.Count.ToString("N0", c)} done");
@@ -420,6 +430,7 @@ public sealed partial class PlayerSearchViewModel : ObservableObject
         (SortKey, SortDescending) = ("Order", false);
         Refill(firstPage: true);
         SortChanged?.Invoke();
+        ComparedChanged(); // other rows: no player is ticked
     }
 
     /// <summary>The table went back to the order as found (a new search): the view takes the arrow out of its header.</summary>
@@ -666,6 +677,51 @@ public sealed partial class PlayerSearchViewModel : ObservableObject
             rows.Add(row);
         }
         return rows;
+    }
+
+    // ------------------------------------------------------------------ picking players for the comparison
+
+    /// <summary>Raised with the ticked players when they are to be compared (Analytics, Player comparison).</summary>
+    public event Action<IReadOnlyList<(string Name, Region Region)>>? CompareRequested;
+
+    /// <summary>How many players of the table are ticked.</summary>
+    public int ComparedCount => _all.Count(r => r.IsCompared);
+
+    public string CompareText => ComparedCount == 1 ? "Compare 1 player" : $"Compare {ComparedCount} players";
+
+    /// <summary>The tick in front of a player: at most as many as the comparison holds.</summary>
+    [RelayCommand]
+    private void ToggleCompared(PlayerSearchRow? row)
+    {
+        if (row is null) return;
+        if (!row.IsCompared && ComparedCount >= PlayerComparisonViewModel.MaxPlayers)
+        {
+            Message = $"Up to {PlayerComparisonViewModel.MaxPlayers} players can be compared.";
+            return;
+        }
+        row.IsCompared = !row.IsCompared;
+        ComparedChanged();
+    }
+
+    private void ComparedChanged()
+    {
+        OnPropertyChanged(nameof(ComparedCount));
+        OnPropertyChanged(nameof(CompareText));
+        CompareCommand.NotifyCanExecuteChanged();
+        UpdateTexts();
+    }
+
+    private bool CanCompare => ComparedCount > 0;
+
+    /// <summary>Sends the ticked players to the comparison; the ticks are taken off, the players are over there now.</summary>
+    [RelayCommand(CanExecute = nameof(CanCompare))]
+    private void Compare()
+    {
+        var picked = _all.Where(r => r.IsCompared).ToList();
+        if (picked.Count == 0) return;
+        foreach (var row in picked) row.IsCompared = false;
+        ComparedChanged();
+        CompareRequested?.Invoke(picked.Select(r => (r.Name, r.Region)).ToList());
     }
 
     // ------------------------------------------------------------------ opening a profile, favourites

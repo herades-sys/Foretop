@@ -1368,6 +1368,15 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         if (row is { IsBot: false }) ProfileRequested?.Invoke(row.Summary.Name, row.Region); // real name (also with --anonymize), battle's server
     }
 
+    /// <summary>Raised when a player of the battle is to be put beside others (Analytics, Player comparison).</summary>
+    public event Action<string, Region>? CompareRequested;
+
+    [RelayCommand]
+    private void ComparePlayer(PlayerRowViewModel? row)
+    {
+        if (row is { IsBot: false }) CompareRequested?.Invoke(row.Summary.Name, row.Region);
+    }
+
     [RelayCommand]
     private void OpenOfficialProfile(PlayerRowViewModel? row)
     {
