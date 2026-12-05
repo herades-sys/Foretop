@@ -300,7 +300,12 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
   The Dashboard's status tiles, the facts of the running battle and the columns of its totals use it.
 - **`RowFit`** (attached to a `DataGrid` that is stretched to the height it gets): reports how many whole rows have
   room (`RowFit.Capacity`, bound one way to the view model), and the view model fills the list with that many. A
-  page that must not scroll so never cuts a row or shows a scroll bar; Battle History will page with the same number.
+  page that must not scroll so never cuts a row or shows a scroll bar. Battle History pages with the same number:
+  `HistoryViewModel` keeps every battle (`_all`), filters and sorts them into `_listed`, and puts `PageSize` of
+  them (the table's capacity) into `Battles`. Sorting is the view model's (the table's `Sorting` event is handled),
+  so it covers every page. What the list does to the history (import, delete) is told to the shell through
+  `HistoryChanged`; dialogs are functions on the view model (`ConfirmDelete`, `Tell`, `AskSavePath`,
+  `AskReplayFiles`) that tests replace.
 - **`ColumnFit.Auto`** (attached to a `DataGrid` that stands alone): the table gets a `ColumnFitGroup` of its own, so
   its columns are as wide as their content, share spare width by `ColumnFit.Flex` and step out by
   `ColumnFit.HidePriority`, as the team tables' do.

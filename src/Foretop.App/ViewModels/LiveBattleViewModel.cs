@@ -1291,10 +1291,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             return;
         }
         var what = string.Join(", ", new[] { MapName, BattleTypeText, record.When.LocalDateTime.ToString("g") }.Where(s => !string.IsNullOrEmpty(s)));
-        if (!ConfirmDelete($"Delete this battle from the history?{Environment.NewLine}{Environment.NewLine}{what}{Environment.NewLine}{Environment.NewLine}"
-            + "Its roster and the statistics recorded with it are removed for good; this cannot be undone. "
-            + "Your own result of the battle (where Foretop has one) stays in Your results and Analytics, and the replay file is not touched."))
-            return;
+        if (!ConfirmDelete(DeleteQuestion(what))) return;
         try
         {
             _host.History.Delete(record.Id);
@@ -1308,6 +1305,20 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         CloseBattle();
         HistoryChanged?.Invoke();
         BattleDeleted?.Invoke();
+    }
+
+    /// <summary>What is asked before a recorded battle is deleted, here and in the list of Battle History.</summary>
+    internal static string DeleteQuestion(string battle) =>
+        $"Delete this battle from the history?{Environment.NewLine}{Environment.NewLine}{battle}{Environment.NewLine}{Environment.NewLine}"
+        + "Its roster and the statistics recorded with it are removed for good; this cannot be undone. "
+        + "Your own result of the battle (where Foretop has one) stays in Your results and Analytics, and the replay file is not touched.";
+
+    /// <summary>The recorded battle on this page was deleted elsewhere (in the list of Battle History): the page is empty.</summary>
+    internal bool CloseIfShowing(long recordId)
+    {
+        if ((_stored ?? _viewingRecorded)?.Id != recordId) return false;
+        CloseBattle();
+        return true;
     }
 
     /// <summary>Takes the battle off the page.</summary>

@@ -248,8 +248,27 @@ tag comes first). In Live Battle, right-click a player → *Open clan* opens the
 Every detected battle (and every replay you open) is saved with everyone's
 statistics at that moment.
 
-- **Battle History** lists them with team averages. Double-click (or select a row and press Enter, as in every
-  table that opens on a double-click) to see the full
+- **Battle History** lists them, newest first: date, battle type, map, your ship, the ships of both teams, your
+  Personal Rating in the battle, both teams' average win rate and Personal Rating, the strength estimate as a bar
+  between the two shares, and whether Foretop saw the battle live or took it from a replay. The battle the game is
+  in right now carries a *Live* mark.
+  - **Filters**, in the line above the list: the find box (map, your ship or battle type), the battle type, the
+    period and **With statistics only** (leaves out battles recorded without an application ID, and imported
+    ones). They work on the whole history; the line says how many battles are listed.
+  - **Pages.** The page does not scroll: the list shows as many battles as the window is high, and the arrows under
+    it (or Page Up and Page Down) turn the pages. A click on a column header sorts the whole history (again: the
+    other way round); battles without a value in that column come last. In a narrow window columns step out, the
+    ship counts and the source first.
+  - **Import replays** adds the battles of replay files you choose: their rosters, without statistics (open one and
+    press **Refresh** for today's statistics). Battles already in the history are left as they are. Like every
+    battle, an imported one keeps only your own ship once it is older than 90 days.
+  - **Export all** saves the listed battles (every page of them) as a CSV file, one line per battle.
+  - **Right-click a battle** for **Open battle**, **Export this battle…** (both teams as a CSV file), **Compare
+    with another battle** and **Delete…** (asks first; the Delete key does the same). The running battle cannot be
+    deleted.
+
+  Double-click a battle (or select it and press Enter, as in every
+  table that opens on a double-click, or **Open selected**) to see the full
   rosters again, on a page of their own (**Battle History › Battle**): the same tables, find box, filters, columns
   and **Export** as Live Battle, with the statistics captured at the time. The header says *Live recording* or
   *From a replay*. **Refresh** shows the same roster with today's statistics without changing the record, and
@@ -257,7 +276,9 @@ statistics at that moment.
   and the statistics recorded with it are gone for good; your own result of the battle (Your results, Analytics)
   and the replay file stay. Live Battle is not touched by any of this: a battle that starts while you read an old
   one goes to Live Battle (**Back to current battle** leads there). Back in the list, select two (Ctrl+click) to
-  compare them. **YOUR PR** is your Personal Rating in that one battle:
+  compare them: a panel opens over the right of the list (× or Esc closes it). For two battles on different pages,
+  right-click the first and choose *Compare with another battle*, then right-click the second and choose
+  *Compare with …*. **YOUR PR** is your Personal Rating in that one battle:
   the wows-numbers formula on the battle's damage, kills and result, with the expected values of that day
   (calculated by Foretop, the same battle rating as in Analytics; a single battle varies a lot). It appears about
   30 s after the battle, once Wargaming counts it ("…" until then). "—" when there is no own result (replays), when

@@ -14,10 +14,10 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
 - 520 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle, the six-step rating scale) and 153 of the
+  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle, the six-step rating scale) and 165 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
   keyboard, theme colours, the question window, value converters, league colours in every theme, the text size of
-  every kind of list, tooltip and menu, the layout of the Live Battle page and what it shows between battles, the battle page under Battle History with Delete, the player card, the Dashboard and its panels). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
+  every kind of list, tooltip and menu, the layout of the Live Battle page and what it shows between battles, the battle page under Battle History with Delete, the player card, the Dashboard and its panels, the list of Battle History with its filters, pages, import, export and delete). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
   every push.
 - With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
   real 24-player replay parsed with all players linked, and the pages rendered at 1080×600 and at 150 % text size

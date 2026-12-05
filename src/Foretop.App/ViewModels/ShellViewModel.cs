@@ -85,15 +85,32 @@ public sealed partial class ShellViewModel : ObservableObject
         Battle.ClanRequested += OpenClan;
         Battle.HistoryChanged += HistoryChanged;
         Battle.PageRequested += p => SelectedPage = p;
-        Battle.BattleDeleted += () =>
+        // Back and Forward do not lead to the page of a battle that is gone.
+        void ForgetBattlePage()
         {
-            SelectedPage = Page.History;
-            // Back and Forward do not lead to the page of a battle that is gone.
             _back.RemoveAll(p => p == Page.Battle);
             _forward.RemoveAll(p => p == Page.Battle);
             while (_back.Count > 0 && _back[^1] == SelectedPage) _back.RemoveAt(_back.Count - 1);
             CanGoBack = _back.Count > 0;
             CanGoForward = _forward.Count > 0;
+        }
+        Battle.BattleDeleted += () =>
+        {
+            SelectedPage = Page.History;
+            ForgetBattlePage();
+        };
+        // Battles imported, or one deleted, in the list of Battle History (which reloads itself).
+        History.HistoryChanged += deleted =>
+        {
+            Statistics.MarkDirty();
+            Dashboard.MarkDirty();
+            if (deleted is long id && Battle.CloseIfShowing(id)) ForgetBattlePage();
+        };
+        // The running battle carries a mark in the list, and cannot be deleted there.
+        History.SetRunning(Live.RunningBattle?.BattleKey);
+        Live.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LiveBattleViewModel.HasRunningBattle)) History.SetRunning(Live.RunningBattle?.BattleKey);
         };
         Live.RecordedRequested += OpenRecorded;
         // Your result (and PR) for a battle arrives about 30 s after it ends: Battle History shows it then.

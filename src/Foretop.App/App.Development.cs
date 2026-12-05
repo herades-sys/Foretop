@@ -278,6 +278,21 @@ public partial class App
             t.Start();
         }
         if (args.Contains("--compare")) shell.Live.ShowComparison = true;
+        // --history-find "text": the find box of Battle History. --history-compare: once the list has loaded, the two
+        // battles at its top are compared (the drawer opens)
+        if (Arg("--history-find") is { } historyFind) shell.History.FindText = historyFind;
+        if (args.Contains("--history-compare"))
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                if (shell.History.Battles.Count < 2) return;
+                shell.History.MarkForCompareCommand.Execute(shell.History.Battles[0]);
+                shell.History.CompareToCommand.Execute(shell.History.Battles[1]);
+            };
+            t.Start();
+        }
         // --select-player N: after the statistics have loaded, selects the Nth row (1-based) of your team, or of the
         // enemy team with a negative number, which opens the player card
         if (Arg("--select-player") is { } pick && int.TryParse(pick, out var nth) && nth != 0)

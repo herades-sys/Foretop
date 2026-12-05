@@ -55,6 +55,28 @@
 - **Delete a recorded battle**: **Delete** on the battle page, after a question. The roster and the statistics
   recorded with it are removed for good. Your own result of the battle (Your results, Analytics) and the replay
   file stay.
+- **Battle History in the new look, on one page that does not scroll.**
+  - **Filters** in one line above the list: a find box (map, your ship or battle type), battle type, period (all
+    time, today, the last 7, 30 or 90 days) and **With statistics only**. They work on the whole history, and the
+    line says how many battles are listed ("96 of 412 battles"). An empty result offers **Clear filters**.
+  - **Pages instead of scrolling.** The list shows as many battles as the window is high; the arrows under it, or
+    Page Up and Page Down, turn the pages ("1–18 of 96"). A click on a column header sorts the whole history, not
+    only the page in view; the header shows an arrow, and battles without a value in that column come last.
+  - **The list**: the date in few words (*Today, 20:41*, *Yesterday, 18:25*, *3 Dec, 21:17*), your ship with
+    class and tier, the ships of both teams, and the strength estimate as a bar between the two shares (**TEAM
+    COMPARISON**, up to 1.13 one number under STRENGTH). The battle the game is in right now carries a *Live* mark.
+    In a narrow window columns step out, the ship counts and the source first; date, map and your ship always stay.
+  - **Import replays** (page head): choose replay files, and their battles are added to the history with the
+    roster, without statistics; open one and press **Refresh** for today's statistics. Battles that are in the
+    history already are left as they are, and files that could not be read are named. As for every battle, the
+    other players are removed from battles older than 90 days.
+  - **Export all** saves the battles the filters list (every page) as a CSV file, one line per battle.
+  - **Right-click a battle**: **Open battle**, **Export this battle…** (both teams as a CSV file, as Export on the
+    battle page), **Compare with another battle** and **Delete…** (asks first; the Delete key does the same for the
+    selected battle). The running battle cannot be deleted.
+  - **Compare two battles** is a panel that opens over the right of the list while two battles are selected
+    (Ctrl+click), no longer a card that is always there. Two battles on different pages are compared from the menu:
+    *Compare with another battle* on the first, *Compare with …* on the second. × or Esc closes it.
 - **Live Battle: Retry for one player.** A row whose statistics could not be loaded says "Failed" (up to 1.13:
   "Error") with **Retry** beside it; the row menu has the same as *Load statistics again*. Only that player is asked
   for again, the other rows stay, and the battle in the history gets the player's statistics. Not offered for a
