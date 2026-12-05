@@ -91,6 +91,10 @@
             <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
         </Style>
     </UserControl.Resources>
+    <UserControl.InputBindings>
+        <!-- Esc closes the card of the selected player (and takes the selection with it) -->
+        <KeyBinding Key="Escape" Command="{Binding ClosePlayerCardCommand}" />
+    </UserControl.InputBindings>
     <Grid Margin="16,10,16,10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -505,15 +509,42 @@
                                  Rows="{Binding FriendlyView}" Compact="{Binding CompactMode}" ShowKarma="{Binding ShowKarma}" RandomStats="{Binding IsRandomMode}"
                                  ShowRecent="{Binding HasRecentData}" HiddenColumns="{Binding HiddenColumns}"
                                  ShipLine="{Binding ShowShipLine}" AccountLine="{Binding ShowAccountLine}"
-                                 AccountLabel="{Binding AccountLineLabel}" LinesTip="{Binding TableBadgeTip}" />
+                                 AccountLabel="{Binding AccountLineLabel}" LinesTip="{Binding TableBadgeTip}"
+                                 SelectedPlayer="{Binding SelectedPlayer}" />
                 <Border Grid.Column="1" Width="1" Background="{DynamicResource Border}" HorizontalAlignment="Center" Margin="0,6,0,2" />
                 <views:TeamTable Grid.Column="2" Header="Enemy team" FitGroup="{StaticResource TeamColumns}" Mirrored="True"
                                  Rows="{Binding EnemyView}" Compact="{Binding CompactMode}" ShowKarma="{Binding ShowKarma}" RandomStats="{Binding IsRandomMode}"
                                  ShowRecent="{Binding HasRecentData}" HiddenColumns="{Binding HiddenColumns}"
                                  ShipLine="{Binding ShowShipLine}" AccountLine="{Binding ShowAccountLine}"
-                                 AccountLabel="{Binding AccountLineLabel}" LinesTip="{Binding TableBadgeTip}" />
+                                 AccountLabel="{Binding AccountLineLabel}" LinesTip="{Binding TableBadgeTip}"
+                                 SelectedPlayer="{Binding SelectedPlayer}" />
             </Grid>
         </Border>
+
+        <!-- The card of the selected player, a drawer over the other team's side of the page: right for a player of
+             your team, left for an enemy, so the selected row stays in view. It may use the whole height of the page
+             (at a large text size the tables alone are too low for it) and is as high as what it shows. -->
+        <views:PlayerCardView Grid.Row="0" Grid.RowSpan="4" Width="340" VerticalAlignment="Top">
+            <views:PlayerCardView.Style>
+                <Style TargetType="views:PlayerCardView">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Setter Property="HorizontalAlignment" Value="Right" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding HasBattle}" Value="True" />
+                                <Condition Binding="{Binding ShowComparison}" Value="False" />
+                                <Condition Binding="{Binding Card, Converter={StaticResource NullVis}}" Value="Visible" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding Card.Row.IsFriendly}" Value="False">
+                            <Setter Property="HorizontalAlignment" Value="Left" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </views:PlayerCardView.Style>
+        </views:PlayerCardView>
 
         <!-- Team comparison -->
         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">

@@ -228,6 +228,44 @@ public partial class TeamTable : UserControl
 
     private void OnRetry(object sender, RoutedEventArgs e) => Vm?.RetryPlayerCommand.Execute(RowFrom(sender));
 
+    // ---- the selected player, shared by both team tables: the card beside them is about that one
+
+    public static readonly DependencyProperty SelectedPlayerProperty =
+        DependencyProperty.Register(nameof(SelectedPlayer), typeof(PlayerRowViewModel), typeof(TeamTable),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, e) => ((TeamTable)d).ShowSelected(e.NewValue as PlayerRowViewModel)));
+
+    /// <summary>The player selected on the page. A row of the other team: this table shows no selection.</summary>
+    public PlayerRowViewModel? SelectedPlayer
+    {
+        get => (PlayerRowViewModel?)GetValue(SelectedPlayerProperty);
+        set => SetValue(SelectedPlayerProperty, value);
+    }
+
+    private bool _showingSelected;
+
+    private void ShowSelected(PlayerRowViewModel? row)
+    {
+        if (ReferenceEquals(Grid.SelectedItem, row)) return;
+        _showingSelected = true;
+        try
+        {
+            if (row is not null && Grid.Items.Contains(row)) Grid.SelectedItem = row;
+            else Grid.UnselectAll();
+        }
+        finally
+        {
+            _showingSelected = false;
+        }
+    }
+
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_showingSelected || !ReferenceEquals(e.OriginalSource, Grid)) return;
+        if (Grid.SelectedItem is PlayerRowViewModel row) SetCurrentValue(SelectedPlayerProperty, row);
+        // The selection was taken away here (Ctrl+click, or the row was filtered out): the card goes with it.
+        else if (SelectedPlayer is { } selected && e.RemovedItems.Contains(selected)) SetCurrentValue(SelectedPlayerProperty, null);
+    }
+
     private void OnCopyName(object sender, RoutedEventArgs e)
     {
         if (RowFrom(sender) is { } row) Clipboard.SetText(row.Name);

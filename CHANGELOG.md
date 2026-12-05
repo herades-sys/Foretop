@@ -20,6 +20,14 @@
   show. The file is outside Foretop's own clean-up of other players' data.
 - **Live Battle: sources and colour key** behind the small "i" button beside Columns, and a thin bar under the team
   strip while statistics are being fetched.
+- **Player card.** Select a player in either team table (a click, or the arrow keys) and a card opens over the
+  other team's side of the page: team, others of the same clan in the battle, ship and the year the account was
+  created, the clan's league, the Personal Rating in this ship in a word (*Very strong in this ship*), a table of
+  ship against account (battles, win rate, damage, XP, ships destroyed, survived, Personal Rating), damage against
+  the average for the ship, what Foretop has seen of the player in the last 7 and 28 days, and the most played
+  ships. Below: links to the official profile, wows-numbers, WoWS Karma and the clan, **Open full profile** and
+  **Copy name**. The × or Esc closes it. Double-click still opens the profile. On a low window the last blocks of
+  the card step out; it does not scroll.
 - **A recorded battle opens on a page of its own under Battle History** ("Battle History › Battle"), with the same
   tables, find box, filters and Export as Live Battle. Up to 1.13 it took the place of the roster on Live Battle;
   now Live Battle keeps the running battle (or what it shows between battles), and a battle that starts leaves the

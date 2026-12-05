@@ -714,6 +714,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+        SelectedPlayer = null;
         _rowsByName.Clear();
         FriendlyRows.Clear();
         EnemyRows.Clear();
@@ -845,6 +846,43 @@ public sealed partial class LiveBattleViewModel : ObservableObject
                 _loadRunning = false;
                 UpdateLoadProgress();
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ the player card
+
+    /// <summary>The row selected in either team table; the card beside the tables is about this player. Null: no card.</summary>
+    [ObservableProperty] private PlayerRowViewModel? _selectedPlayer;
+
+    /// <summary>What the card shows; built anew whenever the selected row changes (statistics arrive, a filter is set).</summary>
+    [ObservableProperty] private PlayerCard? _card;
+
+    partial void OnSelectedPlayerChanged(PlayerRowViewModel? oldValue, PlayerRowViewModel? newValue)
+    {
+        if (oldValue is not null) oldValue.PropertyChanged -= OnSelectedRowChanged;
+        if (newValue is not null) newValue.PropertyChanged += OnSelectedRowChanged;
+        UpdateCard();
+    }
+
+    private void OnSelectedRowChanged(object? sender, PropertyChangedEventArgs e) => UpdateCard();
+
+    private void UpdateCard() =>
+        Card = SelectedPlayer is { } row ? new PlayerCard(row, _rowsByName.Values, _host.Ships.Get, AccountLineLabel) : null;
+
+    [RelayCommand]
+    private void ClosePlayerCard() => SelectedPlayer = null;
+
+    [RelayCommand]
+    private void CopyName(PlayerRowViewModel? row)
+    {
+        if (row is null) return;
+        try
+        {
+            Clipboard.SetText(row.Name);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException)
+        {
+            _host.Log.LogWarning(ex, "The clipboard could not be written"); // another program holds it: nothing is lost
         }
     }
 
@@ -1266,6 +1304,7 @@ public sealed partial class LiveBattleViewModel : ObservableObject
         _loadCts?.Cancel();
         (_arena, _stored, _viewingRecorded, _sessionKey, _loaded) = (null, null, null, null, null);
         _retried.Clear();
+        SelectedPlayer = null;
         _rowsByName.Clear();
         FriendlyRows.Clear();
         EnemyRows.Clear();

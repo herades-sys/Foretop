@@ -1,0 +1,174 @@
+<UserControl x:Class="Foretop.App.Views.PlayerCardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Foretop.App.Views"
+             AutomationProperties.Name="Player details">
+    <!-- The card of the player selected in a team table (DataContext: the battle page; Card is what it shows).
+         Header and actions are always in view; of the blocks between them, the last ones step out whole where the
+         card is too short for them (FitStack), so the card never scrolls. -->
+    <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border2}" BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}"
+            Padding="14,10,14,12">
+        <DockPanel LastChildFill="True">
+            <!-- Who it is -->
+            <StackPanel DockPanel.Dock="Top">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Command="{Binding ClosePlayerCardCommand}" ToolTip="Close (Esc)"
+                            VerticalAlignment="Top" Margin="6,0,-6,0">
+                        <Path Data="M6 6l12 12M18 6L6 18" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.8"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="11" Height="11" Stretch="Uniform" />
+                    </Button>
+                    <WrapPanel VerticalAlignment="Center">
+                        <Border CornerRadius="{DynamicResource RadiusSmall}" Padding="7,2" Margin="0,0,6,0" Background="{DynamicResource Selected}">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle Width="7" Height="7" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Margin="0,0,5,0">
+                                    <Rectangle.Style>
+                                        <Style TargetType="Rectangle">
+                                            <Setter Property="Fill" Value="{DynamicResource Friendly}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Card.Row.IsFriendly}" Value="False">
+                                                    <Setter Property="Fill" Value="{DynamicResource Enemy}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Rectangle.Style>
+                                </Rectangle>
+                                <TextBlock Text="{Binding Card.TeamText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="{DynamicResource RadiusSmall}" Padding="7,2" Background="{DynamicResource Selected}"
+                                Visibility="{Binding Card.SameClan, Converter={StaticResource NullVis}}">
+                            <TextBlock Text="{Binding Card.SameClan}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        </Border>
+                    </WrapPanel>
+                </DockPanel>
+                <TextBlock Margin="0,8,0,0" FontSize="18" FontWeight="SemiBold" FontFamily="{DynamicResource HeadingFont}" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Card.Row.ClanTag, Mode=OneWay}" Foreground="{Binding Card.Row.ClanLeague, Converter={StaticResource LeagueBrush}}" /><Run Text=" " /><Run Text="{Binding Card.Row.Name, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Text="{Binding Card.ShipLine}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding Card.LeagueText}" Foreground="{Binding Card.Row.ClanLeague, Converter={StaticResource LeagueBrush}}" FontSize="12"
+                           Margin="0,3,0,0" Visibility="{Binding Card.LeagueText, Converter={StaticResource NullVis}}" />
+            </StackPanel>
+
+            <!-- What can be done with the player -->
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <WrapPanel HorizontalAlignment="Center" Margin="0,0,0,8">
+                    <Button Content="Official profile" Style="{StaticResource LinkButton}" Command="{Binding OpenOfficialProfileCommand}" CommandParameter="{Binding Card.Row}"
+                            Margin="6,0" ToolTip="The player's page on the World of Warships website (opens the browser)" />
+                    <Button Content="wows-numbers" Style="{StaticResource LinkButton}" Command="{Binding OpenWowsNumbersCommand}" CommandParameter="{Binding Card.Row}"
+                            Margin="6,0" ToolTip="The player on wows-numbers.com (opens the browser)" />
+                    <Button Content="WoWS Karma" Style="{StaticResource LinkButton}" Command="{Binding OpenWowsKarmaCommand}" CommandParameter="{Binding Card.Row}"
+                            Margin="6,0" ToolTip="The player on wows-karma.com (opens the browser)" />
+                    <Button Content="Clan" Style="{StaticResource LinkButton}" Command="{Binding OpenClanCommand}" CommandParameter="{Binding Card.Row}"
+                            Margin="6,0" ToolTip="The player's clan in Foretop" Visibility="{Binding Card.Row.ClanTag, Converter={StaticResource NullVis}}" />
+                </WrapPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Content="Open full profile" Style="{StaticResource AccentButton}" Command="{Binding OpenProfileCommand}" CommandParameter="{Binding Card.Row}"
+                            ToolTip="The player's profile in Foretop (also: double-click the row)" />
+                    <Button Grid.Column="2" Content="Copy name" Command="{Binding CopyNameCommand}" CommandParameter="{Binding Card.Row}" />
+                </Grid>
+            </StackPanel>
+
+            <views:FitStack Margin="0,10,0,0" ClipToBounds="True">
+                <!-- The rating in this ship, in a word -->
+                <Border Background="{DynamicResource Panel}" CornerRadius="{DynamicResource RadiusCard}" Padding="10,8">
+                    <DockPanel LastChildFill="True">
+                        <Grid DockPanel.Dock="Left" MinWidth="64" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <Border CornerRadius="{DynamicResource RadiusControl}" Background="{Binding Card.PrBrush}" Opacity="0.16" />
+                            <TextBlock Text="{Binding Card.PrText}" Foreground="{Binding Card.PrBrush}" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                       Margin="8,4" Typography.NumeralAlignment="Tabular" />
+                        </Grid>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Card.PrTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Card.PrNote}" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- In this ship against the account -->
+                <Border Background="{DynamicResource Panel}" CornerRadius="{DynamicResource RadiusCard}" Padding="10,6,10,8" Margin="0,8,0,0">
+                    <StackPanel Grid.IsSharedSizeScope="True">
+                        <Grid Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CardShip" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CardAccount" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="1" Text="SHIP" Style="{StaticResource SectionLabel}" HorizontalAlignment="Right" Margin="12,0,0,0" />
+                            <TextBlock Grid.Column="2" Text="{Binding Card.AccountLabel}" Style="{StaticResource SectionLabel}" HorizontalAlignment="Right" Margin="14,0,0,0" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Card.Lines}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,3">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CardShip" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="CardAccount" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Ship}" Foreground="{Binding ShipBrush}" HorizontalAlignment="Right" Margin="12,0,0,0"
+                                                       Typography.NumeralAlignment="Tabular" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Account}" Foreground="{Binding AccountBrush}" HorizontalAlignment="Right" Margin="14,0,0,0"
+                                                       Typography.NumeralAlignment="Tabular" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Card.DamageNote}" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding Card.DamageNote, Converter={StaticResource NullVis}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Recent activity: only what Foretop has seen itself -->
+                <Border>
+                    <Border Background="{DynamicResource Panel}" CornerRadius="{DynamicResource RadiusCard}" Padding="10,6,10,8" Margin="0,8,0,0"
+                            Visibility="{Binding Card.RecentText, Converter={StaticResource NullVis}}"
+                            ToolTip="From the statistics Foretop saved when it met this player before. Wargaming publishes no recent statistics, so there is no day-by-day history of other players.">
+                        <StackPanel>
+                            <TextBlock Text="SEEN BY FORETOP" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{Binding Card.RecentText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Border>
+
+                <!-- Most played ships -->
+                <Border>
+                    <Border Background="{DynamicResource Panel}" CornerRadius="{DynamicResource RadiusCard}" Padding="10,6,10,6" Margin="0,8,0,0"
+                            Visibility="{Binding Card.HasShips, Converter={StaticResource BoolVis}}">
+                        <StackPanel Grid.IsSharedSizeScope="True">
+                            <TextBlock Text="MOST PLAYED SHIPS" Style="{StaticResource SectionLabel}" Margin="0,0,0,2" />
+                            <ItemsControl ItemsSource="{Binding Card.Ships}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,3">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="CardTier" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="CardBattles" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="CardWinRate" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Tier}" Style="{StaticResource Dim}" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Battles}" HorizontalAlignment="Right" Margin="10,0,0,0" Typography.NumeralAlignment="Tabular" />
+                                                <TextBlock Grid.Column="3" Text="{Binding WinRate}" Foreground="{Binding WinRateBrush}" HorizontalAlignment="Right" Margin="12,0,0,0"
+                                                           Typography.NumeralAlignment="Tabular" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Border>
+            </views:FitStack>
+        </DockPanel>
+    </Border>
+</UserControl>

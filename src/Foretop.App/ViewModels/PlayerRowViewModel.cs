@@ -221,6 +221,14 @@ public sealed class PlayerRowViewModel : ObservableObject
     public double? RecentWinRate => Primary.Recent7 is { Totals.Battles: > 0 } r ? r.Totals.WinRate : null;
     public double? RecentWinRateRated => Primary.Recent7 is { Totals.Battles: >= 5 } r ? r.Totals.WinRate : null;
     public int? RecentBattles => Primary.Recent7?.Totals.Battles;
+    // ---- for the player card
+    public string ShipAvgFragsText => CurrentShip?.AvgFrags is double f ? f.ToString("0.00", Inv) : "—";
+    public string AvgFragsText => AvgFrags is double f ? f.ToString("0.00", Inv) : "—";
+    public string ShipSurvivalText => CurrentShip?.SurvivalRate is double v ? v.ToString("0", Inv) + "%" : "—";
+    public string SurvivalText => SurvivalRate is double v ? v.ToString("0", Inv) + "%" : "—";
+    public RecentStats? Recent7 => Primary.Recent7;
+    public RecentStats? Recent28 => Primary.Recent28;
+
     public string RecentText => Primary.Recent7 is { } r
         ? r.Totals.Battles > 0 ? $"{Pct(r.Totals.WinRate)} ({r.Totals.Battles})" : "0 battles"
         : "—";

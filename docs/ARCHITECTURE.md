@@ -291,7 +291,12 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
   (the battle-type and tier chips step out). The child not shown is `Hidden`, so it takes no focus and no clicks.
 - The strip with the team averages is a one-line `WrapPanel` that clips: a figure that would wrap is not shown.
 - **`FitStack`** (a panel): a vertical stack that hides its last children whole where they have no room. The waiting
-  state between battles uses it, so the explanation of how detection works steps out in a short window.
+  state between battles uses it, so the explanation of how detection works steps out in a short window; so does the
+  player card.
+- **Player card** (`PlayerCardView`, data in `PlayerCard`): `LiveBattleViewModel.SelectedPlayer` is shared by both
+  `TeamTable`s (`SelectedPlayer` dependency property; a row of the other team clears a table's selection). The card
+  is rebuilt from the row whenever the row changes, so it has no figures of its own. It lies over the other team's
+  half of the page and may use the page's whole height.
 
 `LiveBattleLayoutTests` lays the page out at 1064 × 620 and at 1700 × 900 and checks rows, lines, mirror order and
 the toolbar; `RowLayoutTests`, `ColumnLayoutTests` and `LiveColumnsTests` cover the arithmetic.

@@ -73,6 +73,39 @@ public class LiveBattleLayoutTests(AppFixture app)
     });
 
     [Fact]
+    public Task The_selected_player_is_selected_in_one_table_only_and_the_card_opens_on_the_other_side() => app.OnUi(async () =>
+    {
+        var live = Live(perTeam: 3);
+        await Shown(live, Wide, async view =>
+        {
+            var tables = Tables(view);
+            var (friendly, enemy) = (tables.Single(t => !t.Mirrored), tables.Single(t => t.Mirrored));
+            var card = Descendants(view).OfType<PlayerCardView>().Single();
+            Assert.False(card.IsVisible);
+
+            live.SelectedPlayer = live.FriendlyRows[1];
+            await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Same(live.FriendlyRows[1], friendly.Grid.SelectedItem);
+            Assert.Null(enemy.Grid.SelectedItem);
+            Assert.True(card.IsVisible);
+            Assert.Equal(HorizontalAlignment.Right, card.HorizontalAlignment); // over the enemy table
+
+            // A click in the other table: the selection moves there, the card to the other side.
+            enemy.Grid.SelectedItem = live.EnemyRows[0];
+            await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Same(live.EnemyRows[0], live.SelectedPlayer);
+            Assert.Null(friendly.Grid.SelectedItem);
+            Assert.Equal(HorizontalAlignment.Left, card.HorizontalAlignment);
+            Assert.InRange(card.ActualHeight, 1, view.ActualHeight); // never higher than the page
+
+            live.ClosePlayerCardCommand.Execute(null);
+            await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Null(enemy.Grid.SelectedItem);
+            Assert.False(card.IsVisible);
+        });
+    });
+
+    [Fact]
     public Task Rows_are_no_higher_than_is_comfortable_in_a_large_window() => OnPage(Live(perTeam: 7), Wide, view =>
     {
         Assert.All(Tables(view), t => Assert.Equal(46, t.Grid.RowHeight));

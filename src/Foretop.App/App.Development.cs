@@ -274,6 +274,20 @@ public partial class App
             t.Start();
         }
         if (args.Contains("--compare")) shell.Live.ShowComparison = true;
+        // --select-player N: after the statistics have loaded, selects the Nth row (1-based) of your team, or of the
+        // enemy team with a negative number, which opens the player card
+        if (Arg("--select-player") is { } pick && int.TryParse(pick, out var nth) && nth != 0)
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                var live = shell.SelectedPage == Page.Battle ? shell.Battle : shell.Live;
+                var rows = (nth > 0 ? live.FriendlyView : live.EnemyView).Cast<PlayerRowViewModel>().ToList();
+                live.SelectedPlayer = rows.ElementAtOrDefault(Math.Abs(nth) - 1);
+            };
+            t.Start();
+        }
         // --fail-rows: after the statistics have loaded, the third row of each team is shown as a failed lookup ("Failed · Retry")
         if (args.Contains("--fail-rows"))
         {

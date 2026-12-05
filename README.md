@@ -173,7 +173,7 @@ Ship Intelligence (applied once the ship data is loaded): `--ship <name>`,
 `--account <name>` (session only, not saved).
 Others: `--data-dir <folder>` (use another data folder, so test runs never touch your real settings and database),
 `--anonymize` (player names → "Player 1, 2…", no clan tags; for screenshots), `--stats-filter <min tier>`, `--stats-mode <Random|Ranked|Coop|Operations|Battle>`,
-`--hide-columns "XP,ACCOUNT LINE"` (Live Battle columns and row lines off for this run, not saved), `--column-picker` (open the Columns list), `--filters-menu` (open the Filters menu), `--info-panel` (open the sources and colour key), `--find "text"` (fill the find box), `--fail-rows` (show one row a team as a failed lookup), `--replay <path|latest>` (any folder), `--replay-time <s>`, `--replay-debug`, `--replay-full`, `--replay-zoom <z>[,x,z]`,
+`--hide-columns "XP,ACCOUNT LINE"` (Live Battle columns and row lines off for this run, not saved), `--column-picker` (open the Columns list), `--filters-menu` (open the Filters menu), `--info-panel` (open the sources and colour key), `--find "text"` (fill the find box), `--fail-rows` (show one row a team as a failed lookup), `--select-player <n>` (open the card of the nth row of your team; negative: of the enemy team), `--replay <path|latest>` (any folder), `--replay-time <s>`, `--replay-debug`, `--replay-full`, `--replay-zoom <z>[,x,z]`,
 `--render-minimap <WxH,…> <folder>`, `--window <WxH>` (may exceed the monitor), `--analytics-source <Account|Recorded>`, `--analytics-tiers 8,10`,
 `--analytics-min 20`, `--analytics-class Battleship`, `--player-search <text>`, `--clan <tag>`, `--clan-search <text>`, `--soak <minutes>` (long-session test, needs
 `--data-dir`), `--update-feed <json>`,

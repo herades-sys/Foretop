@@ -99,26 +99,6 @@
         <Storyboard x:Key="Pulse" RepeatBehavior="Forever" AutoReverse="True">
             <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.25" Duration="0:0:0.7" />
         </Storyboard>
-        <!-- "Retry" beside a name whose lookup failed: a word to click, no box around it (the cell is 16 px high) -->
-        <Style x:Key="CellLink" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource AccentLight}" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <TextBlock x:Name="t" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}"
-                                   Background="Transparent" />
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="t" Property="TextDecorations" Value="Underline" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <ContextMenu x:Key="RowMenu" x:Shared="False">
             <MenuItem Header="Open profile" Click="OnOpenProfile" FontWeight="SemiBold" />
             <MenuItem Header="Open official profile" Click="OnOpenOfficial" />
@@ -149,6 +129,7 @@
     <DataGrid x:Name="Grid" ItemsSource="{Binding Rows, ElementName=Root}" MouseDoubleClick="OnRowDoubleClick" views:GridKeys.EnterOpens="True"
               AutomationProperties.Name="{Binding Header, ElementName=Root, TargetNullValue=''}"
               EnableRowVirtualization="False" LoadingRow="OnLoadingRow" UnloadingRow="OnUnloadingRow" ContextMenu="{StaticResource ColumnMenu}"
+              SelectionChanged="OnSelectionChanged"
               ToolTipService.InitialShowDelay="350" ToolTipService.ShowDuration="30000">
         <DataGrid.RowStyle>
             <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -205,7 +186,7 @@
                         <StackPanel VerticalAlignment="Center">
                             <DockPanel x:Name="nameLine" LastChildFill="True" HorizontalAlignment="Left" Height="16">
                                 <!-- "Failed · Retry": one player again, the other rows stay -->
-                                <Button x:Name="retry" DockPanel.Dock="Right" Content="Retry" Click="OnRetry" Style="{StaticResource CellLink}" Margin="5,0,0,0"
+                                <Button x:Name="retry" DockPanel.Dock="Right" Content="Retry" Click="OnRetry" Style="{StaticResource LinkButton}" FontSize="11" Margin="5,0,0,0"
                                         VerticalAlignment="Center" ToolTip="Load this player's statistics again"
                                         Visibility="{Binding CanRetry, Converter={StaticResource BoolVis}}" />
                                 <TextBlock x:Name="state" DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Dim}" FontSize="11"

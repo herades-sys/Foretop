@@ -114,6 +114,18 @@ there can be one mark: **You** (your own ship), **Hidden** (the profile is hidde
 battles in this ship, so its ship line says little yet). In the strip a small arrow marks the higher of the two
 teams' averages.
 
+**Player card.** Select a player (click the row, or move with the arrow keys) and a card opens over the other
+team's side of the page, so the selected row stays in view. It shows the same figures as the row, laid out to read:
+the team, others of the same clan in this battle, the ship, the year the account was created, the clan's Clan
+Battles league, the Personal Rating in this ship with its step in a word, and a table of *ship* against *account*
+(battles, win rate, average damage and XP, ships destroyed per battle, survived, Personal Rating). While a
+statistics filter is set, the account column counts the filter's tiers, as in the table. *Seen by Foretop* lists
+the player's battles of the last 7 and 28 days where Foretop saved their statistics before (Wargaming publishes no
+recent statistics, so there is no day-by-day chart for other players). *Most played ships* appears for a battle
+that was loaded in this session. The links open the official profile, wows-numbers, WoWS Karma or the clan;
+**Open full profile** the profile in Foretop; **Copy name** puts the name on the clipboard. Close the card with ×
+or Esc.
+
 **Failed · Retry.** When one player's statistics could not be loaded (the API did not answer, say), the row says
 *Failed*; **Retry** beside it, or *Load statistics again* in the row's right-click menu, asks for that player again
 and leaves the other rows alone. A battle opened from the history shows the statistics recorded at the time, so
