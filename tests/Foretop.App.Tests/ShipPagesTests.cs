@@ -274,8 +274,10 @@ public class ShipPagesTests(AppFixture app)
     public Task Your_battles_in_a_ship_open_the_battle_history_with_the_ship_in_its_find_box() => app.OnUi(async () =>
     {
         await LoadShips();
+        // The Ships page is not shown here: showing it starts a look at the game folder in the background, which
+        // the next test's own ship data would run into.
         var shell = new ShellViewModel(app.Host);
-        shell.SelectedPage = ViewModels.Page.Ships;
+        Assert.NotEqual(ViewModels.Page.History, shell.SelectedPage);
         Assert.True(shell.Ships.TryOpenShip("Gamma"));
 
         shell.Ships.OpenBattlesCommand.Execute(null);

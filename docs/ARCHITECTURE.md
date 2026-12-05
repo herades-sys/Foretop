@@ -245,13 +245,14 @@ foretop/
     Layout/    ColumnLayout (widths, and which columns step out, for a table of a given width), RowLayout (row
                height and lines for a table of a given height); no UI types, tested without a window
     GameData/  GameFileSystem (idx/pkg), Unpickler, GameParamsReader, GameTexts, ShipExtractor,
-               ShipDataStore (per-build cache, helper process), ArmourGeometry, Ballistics, ArmourMaterials
+               ShipDataStore (per-build cache, helper process), ArmourGeometry, ModelNodes (assets.bin: where the
+               mounts stand), Ballistics, ArmourMaterials
     Replays/   ReplayFile (decrypt), EntityDefs + BigWorldReader (entity definitions), ReplayParser, ReplayLibrary
     Updates/   UpdateChecker (GitHub release, download rules), UpdateInstall (stall timeout, note of a started
                installation), UpdateFolderCleanup
   src/Foretop.App/           net10.0-windows, WPF
     ViewModels/  Shell, LiveBattle, PlayerRow, Settings, …
-    Views/       XAML per screen (Ship Intelligence: ShipIntelligenceView hosts ShipDatabase/Profile,
+    Views/       XAML per screen (Ship Intelligence: ShipIntelligenceView hosts ShipDatabase/Profile (+ FiringArcs),
                  ShipArmour (+ ArmourCanvas), ShipStatistics, ShipComparison, ShipEquipment); MessageDialog (the
                  questions Foretop asks, in its theme and text size; the message of a failed start stays a Windows
                  message box); Themes/
@@ -298,6 +299,16 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
 - **`FitRow`** (a panel): the horizontal twin. Blocks share the width by `FitRow.Weight` and never go below
   `MinItemWidth`; where the row is too narrow, the block with the highest `FitRow.StepOut` leaves whole (0: never).
   The Dashboard's status tiles, the facts of the running battle and the columns of its totals use it.
+  `AllShown` says whether a block has stepped out: a choice of which part stays on screen (the three cards of the
+  Armament tab, of the armour viewer, the two of Equipment) binds its visibility to it and sets the chosen block's
+  `StepOut` to 0, so the choice is offered only where the window is too narrow for all parts.
+- **`FitDeck`** (a panel): blocks under each other that must all stay reachable. Where the height is not enough,
+  the blocks that fit make the first page and the rest follows on further pages, never cut in half; `HasPages`,
+  `PageText`, `NextCommand` and `PreviousCommand` let the `PagerButtons` template turn them. A block marked
+  `FitDeck.Fill` (a drawing, a chart) counts with its `MinHeight` and takes what its page has left. The cards of
+  the Armament tab and the plate card of the armour viewer use it.
+- **`LineFit`** (attached to a plain list of lines of one height): the twin of `RowFit` for an `ItemsControl`;
+  `LineFit.Capacity` is the number of whole lines, bound to a `PagedList`'s `PageSize`.
 - **`RowFit`** (attached to a `DataGrid` that is stretched to the height it gets): reports how many whole rows have
   room (`RowFit.Capacity`, bound one way to the view model), and the view model fills the list with that many. A
   page that must not scroll so never cuts a row or shows a scroll bar.
@@ -584,14 +595,25 @@ Read-only, from the installed client; details and verified values in [GAME_DATA.
    complete and `GameFileSystem.Open` falls back to the previous build; nothing read that way is saved under the new
    build's name (`GameDataUnavailableException`), and a cache file is used only when the build recorded inside it is
    the build in its name.
-2. **Ship records** (`ShipExtractor`): stock and fully upgraded configuration from the module tree, shells, AA,
-   torpedoes, consumables, applicable upgrades, armour plates and the hull model path.
+2. **Ship records** (`ShipExtractor`): stock and fully upgraded configuration from the module tree, shells, AA
+   (with its zones), torpedoes, secondary guns with reload and shell, consumables, applicable upgrades, armour plates
+   and the hull model path. Every gun turret and torpedo launcher is a `GunMount`: the sector it trains through and
+   its dead zones from GameParams, and, from `ModelNodes` (`content/assets.bin`), where it stands on the hull and
+   which way it faces at rest. Without a readable `assets.bin` the mounts have sectors only and the Armament tab
+   shows no drawing.
 3. **Armour model on demand** (`ShipDataStore.LoadArmourAsync` → `ArmourGeometry.LoadHull`): opens the file index once
    (0.5 s), then reads the hull's main `.geometry` (Yamato 6,978 triangles in about 80 ms); the last 24 hulls stay in
    memory. `ArmourCanvas` draws them with an orthographic projection and the painter's algorithm, one colour per
    thickness class with simple shading; click selection is a point-in-triangle test from the nearest triangle back.
-4. **Own results** (Ship Statistics): `PlayerStatsService` for the account in Settings, joined to the game records by
+4. **Own results** (Your ships): `PlayerStatsService` for the account in Settings, joined to the game records by
    `ship_id` (the GameParams `id`).
+5. **The page** (`ShipIntelligenceViewModel`, in two files: the data in `.cs`, what the views page and choose in
+   `.Pages.cs`). `Head` names the page's head ("List", "Ship", "Picker", "Comparison", "Statistics") and `Body` the
+   view under it; the armour and equipment views exist once and serve both the page of that name and the tab of an
+   open ship. Every list is a `PagedList` (`Pages`, `FactPages`, `ZonePages`, `ArmourPages`, `UpgradePages`,
+   `EquipPages`, `ComparePages`, `OwnPages`). `FiringArcs` draws the hull box with the mounts and the parts of their
+   sectors that are free of dead zones (`FreeParts`). The penetration curve of a shell is `Ballistics.Table` at
+   steps of 1 km (2.5 km over 16 km of range).
 
 ## 9. Replays (minimap player)
 

@@ -178,13 +178,43 @@
   - **A set statistics filter replaces the account line.** With Tier VIII+ chosen, the lower line of every cell shows
     the filtered values in place of the whole account and is marked "VIII+"; the whole account stays in the row's
     tooltip. The switch Overall / Filtered / Both is gone.
+- **Ship Intelligence in the new look, on pages that do not scroll.** The five pages are tabs under the page name:
+  Ship database, Armour viewer, Ship comparison, Equipment & upgrades and Your ships (up to 1.13: Ship Statistics).
+  - **Ship database.** Find box, nation, class buttons, tier and availability in one line (in a narrow window the
+    find box and a **Filters** button that opens the rest); the table shows the rows that fit and turns pages with the two arrows or Page Up / Page Down. A click on a column
+    header sorts all ships, not only the page. New columns: the average damage, win rate and ships destroyed of all
+    players in the ship (from wows-numbers, as for the Personal Rating). Columns step out in a narrow window.
+  - **A ship opens with five tabs**: Overview, Armament, Armour, Equipment & upgrades and Player performance.
+    **Overview** has six figures in a strip, the picture with the description, and all characteristics as one list
+    under headings. **Player performance** shows what all players average in the ship beside your own results in
+    it, with **Open your battles in this ship** (Battle History with the ship in its find box) and **All your ships**.
+  - **Armament tab (new).** *Main battery*: a drawing of the ship from above with every turret where it stands and
+    the arcs it can fire into (dead zones cut out), the figures of the guns and the turret armour. *Shells*: one
+    shell at a time (AP, HE, SAP) with its figures, a chart of penetration by range with the ship's own belt as a
+    line, and the table by range. *Secondary battery, anti-aircraft and torpedoes*: every gun with mounts, reload,
+    shell damage, fire chance and penetration; the anti-aircraft zones with reach, damage per second and hit chance;
+    torpedoes with range, speed, damage, detectability and the launchers' arcs. Ships with torpedoes can switch the
+    drawing between guns and launchers. In a narrow window the three cards become a choice of one.
+  - **Armour viewer.** Layers at the left, the model in the middle (the view choice in its head, the meaning of the
+    colours under it), and at the right the selected plate or the **Armour table** of all plates. The plate card
+    now also says what gets through it: the calibre from which AP overmatches it (thickness × 14.3) and the HE
+    penetration it takes. **Profile + plan** shows the profile alone where the window is too low for both.
+  - **Ship comparison**: the lines in groups (survivability, main battery, …), a page at a time.
+  - **Equipment & upgrades**: the upgrades by slot as one list with the effects under each name; modules, what they
+    change between stock and fully upgraded, and the consumables as a second list.
+  - **Your ships**: totals in a strip (battles, win rate, Personal Rating, average damage, ships played) above the
+    table, which pages, sorts over all ships and has a find box.
+  - **Ship data is read again once after this update** (about ten seconds in the background): the saved data gains
+    where every gun and launcher stands and where it can train to, the secondary guns' reload and shells, and the
+    anti-aircraft zones.
+  - Not shown, because the game files give Foretop no verified source for them: the in-game ship ratings (0–100)
+    and spotter-aircraft range of the design.
 - **Changed for existing settings:** a hidden ship column of 1.13 or earlier has no counterpart any more. If all four
   were hidden, the ship line is off; otherwise the ship line shows, hidden ship columns included. A statistics
   filter that was set to Overall or Both now shows filtered values, like Filtered before. The Teams /
   Comparison switch is now one Comparison button, and the badge beside each team name ("TIER VI+", "RANKED") is
   replaced by the label of the account line and the text of the Filters button.
-- Not part of this version: the player card, the battle overlay, the find box, Export and the further statistics
-  filters of the design.
+- Not part of this version: the battle overlay of the design.
 
 ## 1.13.1 — 2026-12-04
 

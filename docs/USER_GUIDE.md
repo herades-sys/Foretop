@@ -509,34 +509,58 @@ from your installed game client. The first time (and after each game update) it
 reads the game files for about ten seconds in the background; the previous data
 stays in use until it is done. Nothing in the game folder is changed.
 
-- **Ship Database** lists all 1,246 ships with nation, class, tier, availability
-  and key figures. Filter by name, nation, class, tier and availability (the
-  default shows the 954 ships you can obtain). Double-click a ship to open its
-  profile; tick up to four ships and click **Compare ships**.
+The five pages are tabs under the page name. None of them scrolls: a list shows
+the rows that fit and turns pages with the two arrows beside it (or Page Up /
+Page Down), and where a narrow window cannot show two or three cards side by
+side, buttons above them choose the one on screen.
+
+- **Ship database** lists all 1,246 ships with nation, class, tier, availability
+  and key figures, and what all players average in the ship (damage, win rate,
+  ships destroyed; from wows-numbers). Filter by name, nation, class, tier and
+  availability (the default shows the 954 ships you can obtain). A click on a
+  column header sorts all ships. Double-click a ship (or Enter) to open it; tick
+  up to four ships and click **Compare ships**.
 - **Test ships** (availability "Test ship": ships the game marks as still being
   tested) show only name, nation, tier and class. Foretop shows no damage,
   characteristics, armour, equipment or statistics for them, anywhere in the app,
   and they cannot be compared.
-- **Ship profile**: artwork, description, key figures, general characteristics,
-  main armament, shells with penetration by range, turret armour and a summary.
-  **Stock / Fully upgraded** switches the configuration.
-- **Armour Viewer**: the hull's armour model from the game files, coloured by
-  thickness. **Profile + plan** shows the side and the view from above; **Side**,
+- **An open ship** has five tabs; **Stock / Fully upgraded** in its head switches
+  the configuration for all of them.
+  - **Overview**: six key figures, the artwork with the description, and every
+    characteristic in one list under headings.
+  - **Armament**: *Main battery* draws the ship from above with every turret where
+    it stands and the arcs it can fire into; below it the guns' figures and the
+    turret armour. *Shells* shows one shell at a time (AP, HE or SAP) with its
+    figures, a chart of penetration by range (the dashed line is the ship's own
+    belt) and the same as a table. The third card lists the secondary battery gun
+    by gun, the anti-aircraft zones and the torpedoes; ships with torpedoes can
+    switch the drawing to the launchers.
+  - **Armour** and **Equipment & upgrades**: the pages of that name, for this ship.
+  - **Player performance**: what all players average in the ship, and your own
+    results in it. **Open your battles in this ship** opens Battle History with the
+    ship in its find box; **All your ships** opens Your ships.
+- **Armour viewer**: the hull's armour model from the game files, coloured by
+  thickness (the colours are explained under the model). **Profile + plan** shows
+  the side and the view from above (the side alone in a low window); **Side**,
   **Top**, **Bow** and **3D** show one view (in 3D drag to rotate, Shift-drag to
-  move, wheel to zoom, double-click to reset). Switch zones on and off on the left
+  move, wheel to zoom, double-click to reset). Switch layers on and off on the left
   (**Citadel only** shows the citadel, barbettes and steering gear on their own).
-  Click a plate to see its thickness, zone and position. Turret armour is listed on
-  the profile; it is not part of the model yet.
-- **Ship Statistics**: your own random-battle results per ship, from the Wargaming
-  API. It needs your account name, which Foretop picks up from the first battle it
-  sees; you can also enter it in Settings → Your account.
-- **Ship Comparison**: up to four ships side by side, any tier, nation and class.
-  Bars show each value against the largest in its row; the best value is
+  Click a plate to see its thickness, where it sits, and what gets through it: the
+  calibre from which AP shells overmatch it (ignore its angle), and the HE
+  penetration it takes. **Armour table** lists all plates. Turret armour is listed
+  on the Armament tab; it is not part of the model yet. On its own page, type a
+  ship's name in the box at the top right to change the ship.
+- **Ship comparison**: up to four ships side by side, any tier, nation and class.
+  Bars show each value against the largest in its line; the best value is
   highlighted (for reload, dispersion, detectability, turning circle and rudder
-  shift, lower is better).
-- **Equipment & Upgrades**: what changes from stock to fully upgraded, every
-  module with its research and credit cost, every upgrade the ship can mount per
-  slot with the effects the game data gives it, and the consumables.
+  shift, lower is better; these lines carry a ↓).
+- **Equipment & upgrades**: every upgrade the ship can mount, slot by slot, with
+  the effects the game data gives it; every module with its research and credit
+  cost; what changes from stock to fully upgraded; and the consumables.
+- **Your ships** (up to 1.13: Ship Statistics): your own random-battle results per
+  ship, from the Wargaming API, with the totals above the table. It needs your
+  account name, which Foretop picks up from the first battle it sees; you can also
+  enter it in Settings → Your account.
 
 Values marked **calculated** come from a ballistic model; **theoretical** ones
 assume every shell hits and deals full damage. Neither is how players actually do;

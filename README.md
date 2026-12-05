@@ -169,7 +169,9 @@ skips the single-instance guard). Also: `--profile <name>`, `--compare`,
 `--diag` (logs memory every 30 s), `--software` (software rendering).
 Ship Intelligence (applied once the ship data is loaded): `--ship <name>`,
 `--compare-ships "A;B;C"`, `--ships-section <Database|Armour|Statistics|Comparison|Equipment>`,
-`--armour-view <Profile + plan|Side|Top|Bow|3D>`, `--plate <key>`, `--citadel-only`,
+`--ship-tab <Overview|Armament|Armour|Equipment|Performance>`, `--armament-part <Guns|Shells|Defences>`, `--shell <AP|HE|SAP>`,
+`--armour-view <Profile + plan|Side|Top|Bow|3D>`, `--plate <key|thickest>`, `--citadel-only`, `--armour-table`,
+`--armour-part <Model|Layers|Plate>`, `--equipment-part <Upgrades|Modules>` (the part a narrow window shows),
 `--account <name>` (session only, not saved).
 Others: `--data-dir <folder>` (use another data folder, so test runs never touch your real settings and database),
 `--anonymize` (player names → "Player 1, 2…", no clan tags; for screenshots), `--stats-filter <min tier>`, `--stats-mode <Random|Ranked|Coop|Operations|Battle>`,

@@ -22,7 +22,10 @@ read-only; nothing in the game folder is changed.
 `dump <outdir> <names…>`, `type <TypeName> <out.json>`, `ships <out.json>`, `armour <hull .model>`, `field <entity> <key>`.
 Run as `dotnet run --project tools/Foretop.Probe -- <game folder> <command> …`.
 
-The cache carries `ShipExtractor.FormatVersion` (now 5); a cache from an older format is rebuilt automatically.
+The cache carries `ShipExtractor.FormatVersion` (now 7: mounts with sectors and places, secondary reload and shells,
+anti-aircraft zones); a cache from an older format is rebuilt automatically.
+
+`ModelNodes.cs` reads the skeleton nodes of the hull models from `content/assets.bin` (see "Mount places" below).
 
 ## Test ships
 
@@ -137,8 +140,38 @@ Verified on a build 13533378 Random battle (Tears of the Desert, 822 s, 24 playe
   (checked: 7 lines from 3 allies). Only lines the recording client received are in the replay, so enemy team chat is
   never there. `receiveChatHistory` (a blob, for reconnects) is not read.
 
+## Mount places and firing arcs (`content/assets.bin`)
+
+Checked against builds 13533378 and 13699633. Layout after landaire/wows-toolkit (wowsunpack `models/assets_bin.rs`,
+`models/visual.rs`). `ModelNodes` refuses any other magic, version or order of record types, so a changed format
+gives mounts without places (a warning in the log) instead of wrong places.
+
+- The file is a "BWDB" prototype database: magic `0x42574442`, version `0x01010000`, body at 0x10. It holds what
+  used to be the `.model` and `.visual` files. All pointers are relative to the field that holds them.
+- Body + 0x28: an open-addressing hash table (capacity u32, 16-byte buckets of resource id and path id, 4-byte values
+  = `(record index << 8) | (record type index × 4)`); a resource id is found at `id % capacity`, then linearly.
+- Body + 0x40: the path table (32-byte entries: own id, parent folder id, name). A folder's id is the CityHash64 of
+  its path; Foretop collects the `.visual` names per folder (names with "dead" are skipped).
+- Body + 0x50: the record types (0x18 each, the type's name as MurmurHash3 x86/32). Index 1 must be
+  `VisualPrototype`; its records are 0x70 bytes: node count at +0, pointers to the node ids (MurmurHash3 of the node
+  name), the 4×4 matrices (relative to the parent) and the parent indices (u16, 0xFFFF = none) at +0x18, +0x20 and
+  +0x28, and the bounding box at +0x40 / +0x50.
+- A ship's hull is several models in one folder, all in the ship's own space; a mount key of GameParams (`HP_JGM_1`,
+  `HP_JGT_2`, …) is the name of a node in one of them. World matrix = the node's matrix times its parents'.
+- Units and axes as the armour model (1 unit = 15 m; X beam, Y up, Z forward). Foretop stores X toward the bow, Y up,
+  **Z positive to starboard**, and the mount's rest direction as **yaw in degrees from the bow, positive to
+  starboard** (`atan2(M31, M33)`).
+- GameParams gives each mount `horizSector` (the sector it can train through) and `deadZone` (a list of sectors it
+  cannot fire into), both measured from
+  the rest direction. A direction of fire over the ship is therefore **yaw + sector angle**. A sector from a to b
+  with a ≥ b runs through 0; a to a is the full circle.
+- Checked by eye: Yamato (three centreline turrets, 300° / 300° / 296°), Taranto (wing turrets fire to their own
+  side only), Shimakaze (launchers on the centreline, both sides).
+- Yamato's anti-aircraft data has a long and a short zone and no medium one in build 13699633; the page shows what
+  the data has. A torpedo's flooding chance is `uwCritical × 100` and can exceed 100 % (the game's own figure).
+
 ## Open
 
 - Shimakaze lists 23 upgrade options, the design 24.
-- Turret armour in the 3D model (needs `assets.bin` hardpoints).
+- Turret armour in the 3D model (the mount places are read now; the turret models' own armour is not).
 - Section cut in the armour viewer (in the design, not built).
