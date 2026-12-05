@@ -178,6 +178,11 @@ Clans: `--clan-sample` (made-up clans in place of the Wargaming API for this run
 `--clan-sample-open`, `--clan-sample-tracked`, `--clan-sample-fail`, `--clan-sample-loading`;
 `--clans-list <Results|Tracked>`, `--clan-tab <Members|Joined|Left|About>`. `--clan-search` and `--clan` without
 `--clan-sample` ask the Wargaming API. Replays: `--replay-part <List|Map|Details>`.
+Analytics: `--analytics-area <Performance|Ships|Tiers|Overview|Comparison>` (the tab),
+`--analytics-part <Summary|LastBattle|Trends|Battles|Periods|BestShips|PerShip|CompareShips|Tiers|CompareTiers|PrTrend>`,
+`--analytics-filters` and `--analytics-ships` (open the Filters menu, the ship list), `--analytics-table` (the tables
+in place of the bars), `--analytics-compare-all` (ticks every ship of the comparison), `--analytics-sample` (writes
+an invented result for each recorded battle without one; only together with `--data-dir`, never into your real data).
 `--account <name>` (session only, not saved).
 Others: `--data-dir <folder>` (use another data folder, so test runs never touch your real settings and database),
 `--anonymize` (player names → "Player 1, 2…", no clan tags; for screenshots), `--stats-filter <min tier>`, `--stats-mode <Random|Ranked|Coop|Operations|Battle>`,

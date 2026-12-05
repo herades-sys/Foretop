@@ -236,6 +236,28 @@
   window): General, Appearance, API, Interface, Data, Detection check and About. The page does not scroll; a long
   section turns pages. Every setting of 1.13 is there and **Save** works as before, for all sections at once.
   Settings opens on API while no application ID is saved. Texts that point into Settings name the new sections.
+- **Analytics in the new look, on pages that do not scroll.** The page has five tabs: **My performance**, **My
+  ships** and **My tiers** (your own results), **Battle overview** (the earlier *Recorded battles*: who you met)
+  and **Player comparison**. Every figure and calculation is the one of 1.13.
+  - **One part at a time.** Each tab of your own results has its parts as buttons under the filters: Summary, Last
+    battle, Trends, Battles and Compare periods; Best and worst, Damage and win rate and Compare ships; By tier,
+    Compare tiers and PR over time. The part chosen fills the page, and each tab remembers its part. Up to 1.13
+    all of them stood under each other on one long page.
+  - **Filters in one line**: source (whole account or recorded battles), tiers, classes, period, **Ships** and
+    **More**, which opens every filter (tier shortcuts, minimum battles, dates, nation, battle type) with the
+    labels of the filters that are set. A narrower window keeps the source and the tiers in the line; a narrow one
+    has the parts as a list and **Filters** and **Ships** as two buttons.
+  - **Nothing scrolls.** Tables show as many rows as fit and turn pages with the arrows or Page Up and Page Down;
+    a click on a column header sorts all rows, not only the page in view. The figures of the summary and of the
+    last battle are tiles that turn pages; bar charts turn pages on one scale; cards that do not fit side by side
+    (Battle overview, Best and worst, a low window) turn pages of whole cards.
+  - **A part with nothing to show says why** and offers the way out: *Show recorded battles* for a part that goes
+    battle by battle while the whole account is chosen, *Show the whole account* while nothing is recorded yet,
+    *Clear filters* where the filters leave no battle.
+  - **Damage and win rate, Compare ships:** a **Chart / Table** switch in place of the table under the chart. **PR
+    over time:** the lines are chosen behind the **Lines** button. **Battle overview:** four figures in a strip
+    above the cards; the ten maps and your ships or battle types are on the second page of cards where the window
+    has no room for all six.
 - **Fixed: tracked clans were checked in development runs that were meant to leave the network alone.** The timer
   that checks tracked clans started as soon as the Clans page was created, not when the app asked for it. In
   normal use nothing changes: the checks start with the app as before.

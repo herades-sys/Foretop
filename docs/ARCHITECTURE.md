@@ -309,6 +309,14 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
   the Armament tab and the plate card of the armour viewer use it.
 - **`LineFit`** (attached to a plain list of lines of one height): the twin of `RowFit` for an `ItemsControl`;
   `LineFit.Capacity` is the number of whole lines, bound to a `PagedList`'s `PageSize`.
+- **`GridFit`** (attached to a list of tiles): the same for tiles of a least width and a set height: `GridFit.Capacity`
+  is the number of tiles in whole rows, `GridFit.Columns` how many stand side by side (bound to the `UniformGrid` of
+  the list). The figures of the Analytics summary, of the last battle and of the Battle overview use it.
+- **`CardDeck`** (a panel): cards in a grid, as many columns as fit at `MinItemWidth` and as many rows as fit at
+  `MinItemHeight`; the cards without room follow on further pages of whole cards (`HasPages`, `PageText`,
+  `NextCommand`, `PreviousCommand`, as `FitDeck`). `CardDeck.Span` makes a card take several columns, and
+  `SpanLeavesRoom` keeps a wide card beside a narrow one (a table with its chart). The parts of Analytics and the
+  cards of the Battle overview use it.
 - **`RowFit`** (attached to a `DataGrid` that is stretched to the height it gets): reports how many whole rows have
   room (`RowFit.Capacity`, bound one way to the view model), and the view model fills the list with that many. A
   page that must not scroll so never cuts a row or shows a scroll bar.
@@ -343,7 +351,17 @@ page is 1064 × 620 units. Nothing in it has a fixed pixel layout; four mechanis
   (`Charts/PlotCharts.cs`) draw the bars per day and the ships by battles and win rate; both draw nothing in a
   space too small for their axes. `EvenRows` (`Views/EvenRows.cs`) is a panel that gives its children equal
   heights and leaves out those that would fall below `MinRowHeight`.
-- **Player comparison** (`PlayerComparisonViewModel`, third tab of `AnalyticsViewModel`): up to five
+- **Analytics** (`AnalyticsViewModel`): the tab line shows five tabs (`AnalyticsArea`), which are three view
+  models. Performance, Ships and Tiers are sections of `PersonalAnalyticsViewModel` (`Section`, and the part of it
+  on screen, `Part`: one part fills the page, each section remembers its last one; `PersonalAnalyticsViewModel.Parts.cs`),
+  Overview is `StatisticsViewModel`, Comparison `PlayerComparisonViewModel`. The filters (`AnalyticsFilterViewModel`)
+  belong to the three sections together. `PageMessage` and `MessageAction` are what the page says, and the button
+  it offers, in place of a part with nothing to show. The tables are `SortedTable<T>`s (`ViewModels/AnalyticsTables.cs`:
+  a `PagedList` that keeps the order it was handed until a header is clicked, with a totals row pinned last;
+  `TableSorting.Table` in the view ties a `DataGrid` to it: header clicks, the sort arrow, Page Up / Page Down), the
+  bar charts `BarPages` drawn by `PagedBarChart` (every page on the scale of the whole list, `BarChart.Scale`).
+  The calculations stay in `Core/Personal` and in the panels of `AnalyticsPanels.cs`.
+- **Player comparison** (`PlayerComparisonViewModel`, fifth tab of `AnalyticsViewModel`): up to five
   `ComparedPlayer`s, held for the session only. A player is loaded through `PlayerStatsService.LoadAsync` like a
   profile (so its snapshot is stored as for any viewed player) but is not recorded in `PlayerListStore`. `Rows`
   (the statistics with the best value marked), the two day series and `ShipPages` (ships at least two have played)

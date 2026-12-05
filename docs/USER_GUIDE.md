@@ -351,8 +351,12 @@ statistics at that moment.
   30 s after the battle, once Wargaming counts it ("…" until then). "—" when there is no own result (replays), when
   Wargaming counted several battles at once (a battle left early) or when the battle was not a Random battle (the
   rating compares with averages of Random battles); hover the value for the reason.
-- **Statistics** summarises your recorded battles: ships, maps, battle types, enemy
-  classes, team strength per battle and the players you meet most often.
+- **Analytics → Battle overview** summarises your recorded battles: four figures in a strip (battles recorded,
+  your teams' average win rate and Personal Rating beside the enemy teams', how often yours was the stronger team
+  on paper) and six cards: team strength per battle, battles per day (the last 14 days with battles), the players
+  you met most often (double-click one, or Enter, opens the profile; a click on a column header sorts), enemy ship
+  classes, the ten maps you played most, and your ships or the battle types. Where the window has no room for all
+  six, the arrows above the cards turn pages of whole cards. Up to 1.13 this tab was called *Recorded battles*.
 
 ### Dashboard
 
@@ -427,12 +431,22 @@ Comparing needs your application ID. A player you add is loaded like an opened p
 saved like any other player's), but is not put on the recently viewed list. The comparison itself is not stored:
 it is empty again after a restart.
 
-### My performance (Analytics)
+### Your own results (Analytics)
 
-**Analytics → My performance** analyses your own results; **Recorded battles** is the earlier page about who you met;
-**Player comparison** is described above.
+Three tabs of **Analytics** analyse your own results: **My performance**, **My ships** and **My tiers**. **Battle
+overview** (who you met in the recorded battles) is described under Battle History above, **Player comparison**
+just above. In a narrow window the tabs are called Performance, Ships, Tiers, Battles and Compare.
 
-**The filter toolbar** at the top stays in view and applies to everything on the page:
+The page does not scroll. Each of the three tabs has its **parts** as buttons under the filters; the part chosen
+fills the page, and each tab remembers the part it showed last. Tables show as many rows as fit and turn pages with
+the arrows under them or with Page Up and Page Down; a click on a column header sorts all rows (again: the other way
+round). The figures of a summary are tiles that turn pages the same way, and so do long bar charts, on one scale.
+Where two cards of a part do not fit side by side, the arrows at the right of the parts turn pages of whole cards.
+
+**The filters** are one line at the top and apply to all three tabs. A wide window has the source, the tiers, the
+classes, the period, **Ships** and **More** in the line; **More** opens every filter with the labels of those that
+are set (a dot on the button says some are). A narrower window keeps the source and the tiers in the line. A narrow
+one has the parts as a list and two buttons: **Ships** and **Account · Filters** (or **Recorded · Filters**).
 
 - **Source**: **Whole account** = the official per-ship totals of all your Random battles (complete, but without dates
   or battle types); **Recorded battles** = the battles Foretop recorded while it ran (Wargaming offers no battle
@@ -443,33 +457,50 @@ it is empty again after a restart.
 - **Min. battles** per ship (1+ … 100+, custom): ships with fewer battles in the selection are left out everywhere.
 - **Period** (last 7/30/90 days, this/last month, last N battles, date range) and **Type** (Random, Ranked, Co-op):
   recorded battles only.
-- **Class**, **Nation**, **Ships** (pick any ships). Active filters show as labels; ✕ removes one, **Clear filters**
-  all of them. The line under them says how many battles match.
+- **Class**, **Nation**, **Ships** (pick any ships). In the **More** menu the filters that are set show as labels;
+  ✕ removes one, **Clear filters** (or **Clear** in the line) all of them. The text at the right of the line says
+  how many battles match.
 
 All filters work together (for example Tier VIII + 20+ battles + battleships + last 90 days). Changing a filter
 recalculates from the data already loaded: no API call, no waiting.
 
-Sections (battle-by-battle ones need the recorded source):
+A part with nothing to show says why and offers the way out: **Show recorded battles** for a part that goes battle
+by battle while the whole account is chosen, **Show the whole account** while no battle is recorded yet, **Clear
+filters** where the filters leave no battle.
 
-- **Last battle** (recorded): date, map, type, ship, result, damage, kills, survival and time survived, XP and base XP,
-  spotting and potential damage, hits, team position by damage and a battle rating.
-- **Performance in the selection**: battles, victories/defeats/draws, win rate, PR, averages, kills/deaths, survival
-  (plus replay and accuracy values for recorded battles).
-- **Trends**, **Battle history**, **Compare periods** (recorded): as before; Compare periods uses the toolbar filters
-  except the period.
-- **Best and worst performing ships**: top 10 by PR, win rate, average damage or battles (best), or lowest PR, win rate
+**My performance** (Last battle, Trends, Battles and Compare periods need the recorded source):
+
+- **Summary**: battles, victories/defeats/draws, win rate, PR, averages, kills/deaths, survival (plus replay and
+  accuracy values for recorded battles), a tile each. Hover a tile for what it covers.
+- **Last battle**: the newest battle of the selection: map, type, ship, result, damage, kills, survival and time
+  survived, XP and base XP, spotting and potential damage, hits, team position by damage and a battle rating.
+- **Trends**: one figure battle by battle (per battle, rolling over 10, or the overall average), victories and
+  defeats, and the battles by damage.
+- **Battles**: every battle of the selection, with a find box (ship or map), a ship and a result choice and
+  **Export CSV**.
+- **Compare periods**: two periods side by side with the difference; it uses the filters except the period.
+
+**My ships:**
+
+- **Best and worst**: top 10 by PR, win rate, average damage or battles (best), or lowest PR, win rate
   or damage (worst), ranked from 20+ battles by default so a few unlucky battles do not count as poor.
-- **Average damage and win rate per ship**: per ship, tier or class, highest or lowest first, with battles, total
+- **Damage and win rate**: per ship, tier or class, highest or lowest first, with battles, total
   damage, victories, defeats and draws. Groups add up their battles (never an average of ship win rates).
-- **Ship comparison**: tick ships (or "Select all shown", e.g. all Tier VIII ships); a table with battles, win rate, PR,
-  average damage and base XP, kills and deaths per battle, K/D and survival, a totals row and a chart.
-- **Tier performance**: every tier in one table and chart (the toolbar's tier is highlighted, not applied). Click a
-  tier to filter the whole page by it.
+  **Chart / Table** switches between the bars and the table.
+- **Compare ships**: tick ships on the left (or "Select all shown", e.g. all Tier VIII ships). **Chart** shows the
+  ticked ships as bars of one figure, **Table** battles, win rate, PR, average damage and base XP, kills and deaths
+  per battle, K/D and survival, with a totals row.
+
+**My tiers:**
+
+- **By tier**: every tier in one table, and a chart of one figure across the tiers (the filter line's tier is
+  highlighted, not applied). Click a tier (or select it and press Enter) to filter everything by it.
 - **Compare tiers**: two or three tier groups (e.g. VIII vs X, VI–VIII vs IX–XI, VIII+ vs all), with B − A and the
-  relative difference. The groups choose the tiers; every other toolbar filter applies to all groups alike.
+  relative difference. The groups choose the tiers; every other filter applies to all groups alike.
 - **PR over time** (recorded): PR of all recorded battles up to each point, or of the last 10/20, for several lines at
-  once (the selection, all tiers, VI+, VIII+, X+, single tiers). The dashed line is your account PR for the same ships
-  and tiers. Calculated by Foretop with the expected values stored with each battle; not an official rating.
+  once; the **Lines** button chooses them (the selection, all tiers, VI+, VIII+, X+, single tiers). The dashed line
+  is your account PR for the same ships and tiers. Calculated by Foretop with the expected values stored with each
+  battle; not an official rating.
 
 Every chart can have its own **chart filter** (class) on top of the toolbar. It can only narrow the selection, never
 widen it; when set, the chart says so and **Reset chart filter** clears just that chart.

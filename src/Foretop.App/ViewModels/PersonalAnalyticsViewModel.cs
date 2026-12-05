@@ -563,7 +563,7 @@ public sealed partial class PersonalAnalyticsViewModel : ObservableObject, IAnal
         if (_accountFor != key) ClearAccount();
         if (string.IsNullOrWhiteSpace(name) || !_host.Api.HasApplicationId)
         {
-            AccountTierNote = "Needs your account name (Settings → Your account) and a Wargaming application ID.";
+            AccountTierNote = "Needs your account name (Settings → General → Your account) and a Wargaming application ID.";
             return;
         }
         AccountTierNote = "Loading your per-ship statistics…";

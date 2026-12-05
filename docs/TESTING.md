@@ -12,12 +12,12 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   install folder: battle noticed about 1 s after the file was written, app switched to
   Live Battle by itself, battle end detected when the process exited.
 - MSI install, run, uninstall (user data kept) and reinstall on Windows 11.
-- 525 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
+- 561 tests of the core in `tests\Foretop.Tests` (parser, PR, scheduler, cache, offline fallback, history,
   diagnostics, results, replays, game data, settings, database, updates and their signature, log archive, privacy
-  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle, the six-step rating scale, the lists of favourite and viewed players and of searches) and 197 of the
+  cleanup, tier and class texts, clan leagues, row and column layout of Live Battle, the six-step rating scale, the lists of favourite and viewed players and of searches) and 252 of the
   app layer in `tests\Foretop.App.Tests` (update service, Analytics, replays, ship pages, error handling, page states,
   keyboard, theme colours, the question window, value converters, league colours in every theme, the text size of
-  every kind of list, tooltip and menu, the layout of the Live Battle page and what it shows between battles, the battle page under Battle History with Delete, the player card, the Dashboard and its panels, the list of Battle History with its filters, pages, import, export and delete, Player Search with a stand-in for the Wargaming API, the lists of Player Profiles and of the Dashboard, the tabs of a profile, the player comparison and the ticks of Player Search that lead into it). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
+  every kind of list, tooltip and menu, the layout of the Live Battle page and what it shows between battles, the battle page under Battle History with Delete, the player card, the Dashboard and its panels, the list of Battle History with its filters, pages, import, export and delete, Player Search with a stand-in for the Wargaming API, the lists of Player Profiles and of the Dashboard, the tabs of a profile, the player comparison and the ticks of Player Search that lead into it, the pages of Ship Intelligence, the sections of Settings, the Clans page with a stand-in for the Wargaming API, the Replays page, and the tabs, parts, tables and paging of Analytics). `dotnet test Foretop.slnx -c Release` runs both; so does the GitHub Actions workflow on
   every push.
 - With the game installed on the development PC (December 2026, build 13699633): ship data read from the client, a
   real 24-player replay parsed with all players linked, and the pages rendered at 1080Ã—600 and at 150 % text size
@@ -45,6 +45,17 @@ not replace it: run it on the PC you play on after a larger change. It takes abo
   list were opened on screen at 150 %, and a drop-down list opened inside the Filters menu without closing it.
   `LiveBattleLayoutTests` lays the page out at 1064 Ã— 620 units (that screen at 150 %) and at 1700 Ã— 900; with the
   row height or the mirror order broken on purpose, three of its tests fail.
+- The other rebuilt pages (2026-12-05, a development build, one 1920×1080 screen at 100 % Windows scaling, Dark theme):
+  Dashboard, Battle History with the battle page, Player Search, Player Profiles, Player comparison, Ship
+  Intelligence (database, ship profile with its tabs, armour viewer, comparison, equipment, your ships), Replays,
+  Clans, Settings and Analytics were rendered at 1240×700 and at 1080×600, most of their parts also at 1080×600 with a
+  text size of 150 %, and the pictures looked at: no page scrolls, no row or card is cut, and what has no room turns
+  pages or steps out behind a choice. At 1080×600 and 150 % little is left of some pages: the map of Replays is about
+  140 px high, the Analytics summary shows two figures a page. Data: recorded battles and replays of the development PC with player names replaced; Clans
+  with made-up clans (`--clan-sample`); the parts of Analytics that need results with invented ones
+  (`--analytics-sample`, in a separate data folder). The layout tests of each page (for example `ShipPagesTests`,
+  `AnalyticsPagesTests`, `SettingsSectionsTests`, `ClansPageTests`, `ReplaysPageTests`) lay the pages out without a
+  screen and check the paging.
 
 ## Not yet checked by hand (December 2026 audit, P2)
 
@@ -72,6 +83,11 @@ setting yet:
 | The rebuilt Live Battle page in battles with fewer or more than 12 players a team, and in Co-op, Operations and Ranked (no PR column) | Needs such battles or their replay files; the development PC has one 12 v 12 Random battle |
 | Clan tag colours during a battle in the game, and beside the game's own colours | Play a battle and compare a few tags with the game's team list (Tab); the tooltip of a coloured tag must name the league. Checked so far from a replay file's roster, not while a battle ran. A clan in the Hurricane League was not in that battle; its colour is covered by the tests and the theme check only |
 | Clan tag colours while a Clan Battles season runs | The check of 2026-12-04 fell between two seasons. During a season, compare a clan that has just changed league: the colour follows within 12 hours (Refresh after "Mark cache stale" at once) |
+| The rebuilt pages (Dashboard, Battle History, Player Search, Player Profiles, Ship Intelligence, Replays, Clans, Settings, Analytics) with the mouse and the keyboard: menus and pop-ups (the Analytics Filters menu, its ship list, the **Lines** list of PR over time), dragging the 3D armour view, the replay timeline, Tab order | By hand in the running app; the pages were rendered and looked at, and the view models are tested, but nobody has clicked through them |
+| The rebuilt pages in the themes other than Dark, on a PC set to a text size of 150 % by its user, and with Windows scaling above 100 % | Switch the theme and the text size in Settings and open each page: nothing may be cut or scroll. Only Live Battle was rendered in several themes |
+| The Clans page with a real clan (search, open, track) | Search a clan and open it: figures, members, joined and left must match the clan's page at Wargaming. Rendered with made-up clans only, apart from one search |
+| Team points and capture progress in the Replays page for modes other than Domination | Open a replay of an Epicenter or Arms Race battle; the development PC has Domination only |
+| Analytics with real recorded results in every part (Last battle, Trends, Battles, Compare periods, PR over time) | Play a few battles with Foretop running and open each part; rendered with invented results in a scratch data folder |
 
 ## Checked against the live API (2026-12-03, EU)
 
