@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.0 (pre-release) — 2026-12-05
 
 - **Win rate, Personal Rating and damage are coloured in six steps** on every page and in every theme: red (weak),
   orange (below average), yellow (average), green (strong), teal (very strong), purple (exceptional). Win rate
