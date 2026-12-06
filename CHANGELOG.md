@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.3 — 2026-12-06
 
 - **Live Battle: the whole account stands on top.** With both lines of a row shown, the account line (or the line
   of the statistics filter) is now the upper, large one, with the Personal Rating as the badge, and the line in this
