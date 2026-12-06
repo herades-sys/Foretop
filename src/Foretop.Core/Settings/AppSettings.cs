@@ -62,9 +62,10 @@ public sealed class AppSettings
     public List<string> HiddenLiveColumns { get; set; } = [];
     /// <summary>
     /// Live Battle, with both lines of a row shown: the account line stands on top and is the large one, the line
-    /// "in this ship" below it. Off: the ship line is on top, as it was before this choice existed.
+    /// "in this ship" below it. Off: the ship line is on top. On unless turned off since 1.14.3; in 1.14.2 it was off
+    /// unless turned on, and a file that names it keeps what it says.
     /// </summary>
-    public bool LiveAccountLineFirst { get; set; }
+    public bool LiveAccountLineFirst { get; set; } = true;
 
     /// <summary>The player's own nickname, learnt from the last live battle (shown in the sidebar).</summary>
     public string? PlayerName { get; set; }

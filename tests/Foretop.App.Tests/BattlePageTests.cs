@@ -240,33 +240,34 @@ public class BattlePageTests(AppFixture app)
     [Fact]
     public Task Whole_account_first_is_saved_and_both_battle_pages_follow() => app.OnUi(async () =>
     {
-        Assert.False(app.Host.Settings.Current.LiveAccountLineFirst);
+        Assert.True(app.Host.Settings.Current.LiveAccountLineFirst); // ticked unless turned off
         try
         {
             var live = new LiveBattleViewModel(app.Host) { PersistStatsFilter = false };
             var page = new LiveBattleViewModel(app.Host, recordedPage: true) { PersistStatsFilter = false };
-            Assert.False(live.AccountLineFirst);
-
-            live.AccountLineFirst = true;
-            Assert.True(app.Host.Settings.Current.LiveAccountLineFirst);
-            await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.True(live.AccountLineFirst);
             Assert.True(page.AccountLineFirst);
-            Assert.True(new LiveBattleViewModel(app.Host) { PersistStatsFilter = false }.AccountLineFirst); // the next start
 
-            page.AccountLineFirst = false;
+            live.AccountLineFirst = false;
+            Assert.False(app.Host.Settings.Current.LiveAccountLineFirst);
             await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            Assert.False(live.AccountLineFirst);
-            Assert.False(app.Host.Settings.Current.LiveAccountLineFirst);
+            Assert.False(page.AccountLineFirst);
+            Assert.False(new LiveBattleViewModel(app.Host) { PersistStatsFilter = false }.AccountLineFirst); // the next start
 
-            // A development run (--account-first) shows it without saving it.
+            page.AccountLineFirst = true;
+            await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.True(live.AccountLineFirst);
+            Assert.True(app.Host.Settings.Current.LiveAccountLineFirst);
+
+            // A development run (--ship-first) shows the other order without saving it.
             var trial = new LiveBattleViewModel(app.Host) { PersistColumns = false, PersistStatsFilter = false };
-            trial.AccountLineFirst = true;
-            Assert.False(app.Host.Settings.Current.LiveAccountLineFirst);
+            trial.AccountLineFirst = false;
+            Assert.True(app.Host.Settings.Current.LiveAccountLineFirst);
         }
         finally
         {
             var s = app.Host.Settings.Clone();
-            s.LiveAccountLineFirst = false;
+            s.LiveAccountLineFirst = true;
             app.Host.Settings.TrySave(s);
         }
     });

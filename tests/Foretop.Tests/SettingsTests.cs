@@ -32,19 +32,28 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void The_order_of_the_live_battle_lines_is_saved_and_older_files_keep_the_ship_line_first()
+    public void The_account_line_is_first_unless_the_file_says_otherwise()
     {
+        // No settings file, and a file written before the choice existed (1.14.1 and earlier): the account line first.
+        Assert.True(new AppSettings().LiveAccountLineFirst);
         Directory.CreateDirectory(_dir);
         File.WriteAllText(FilePath, """{ "Region": "Eu", "HiddenLiveColumns": ["XP"] }""");
         var store = new SettingsStore(FilePath, new PlainProtector());
-        Assert.False(store.Current.LiveAccountLineFirst);
+        Assert.True(store.Current.LiveAccountLineFirst);
 
+        // Turned off, it stays off.
         var s = store.Clone();
-        s.LiveAccountLineFirst = true;
+        s.LiveAccountLineFirst = false;
         store.Save(s);
         var again = new SettingsStore(FilePath, new PlainProtector());
-        Assert.True(again.Current.LiveAccountLineFirst);
+        Assert.False(again.Current.LiveAccountLineFirst);
         Assert.Equal(["XP"], again.Current.HiddenLiveColumns);
+
+        // A file of 1.14.2, where it was off unless turned on, keeps what it says, either way.
+        File.WriteAllText(FilePath, """{ "Region": "Eu", "LiveAccountLineFirst": false }""");
+        Assert.False(new SettingsStore(FilePath, new PlainProtector()).Current.LiveAccountLineFirst);
+        File.WriteAllText(FilePath, """{ "Region": "Eu", "LiveAccountLineFirst": true }""");
+        Assert.True(new SettingsStore(FilePath, new PlainProtector()).Current.LiveAccountLineFirst);
     }
 
     [Fact]

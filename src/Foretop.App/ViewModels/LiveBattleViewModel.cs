@@ -595,7 +595,8 @@ public sealed partial class LiveBattleViewModel : ObservableObject
 
     /// <summary>
     /// With both lines shown, the account line stands on top and is the large one, and the ship line is the small one
-    /// below it. Saved (<see cref="Core.Settings.AppSettings.LiveAccountLineFirst"/>) and shared by both battle pages.
+    /// below it; off, it is the other way round. On unless turned off. Saved
+    /// (<see cref="Core.Settings.AppSettings.LiveAccountLineFirst"/>) and shared by both battle pages.
     /// </summary>
     [ObservableProperty] private bool _accountLineFirst;
 

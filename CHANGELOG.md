@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Live Battle: the whole account stands on top.** With both lines of a row shown, the account line (or the line
+  of the statistics filter) is now the upper, large one, with the Personal Rating as the badge, and the line in this
+  ship is the small one below. "Whole account first" under **Columns** → *Lines in each row*, new in 1.14.2 and off
+  there, is now ticked unless you untick it; unticked, the ship line is on top as before. A copy that ran 1.14.2
+  keeps what its settings say: there the tick has to be set once by hand.
+
 ## 1.14.2 — 2026-12-06
 
 - **Live Battle: "Whole account first".** A new tick under **Columns** → *Lines in each row*: with both lines shown,

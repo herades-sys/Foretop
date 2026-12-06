@@ -64,9 +64,10 @@ The page shows a whole battle without scrolling, also at a large text size:
   teams meet in the middle of the page. Each player is one row: name and clan, ship (icon, class, tier, name), then
   battles (BATTLES), win rate (WR), average damage (DMG), average XP (XP), Personal Rating (PR), karma (KARMA, from
   WoWS Karma) and the last 7 days.
-- **Two lines in every cell**: the upper line, marked SHIP, is the player in the ship of this battle; the lower line,
-  marked ACCT, is the whole account in the selected mode, in every ship. PR in the ship stands on a tinted field in
-  the colour of its rating. Karma and the last 7 days are one value per player;
+- **Two lines in every cell**: the upper, larger line, marked ACCT, is the whole account in the selected mode, in
+  every ship; the lower line, marked SHIP, is the player in the ship of this battle. PR of the upper line stands on
+  a tinted field in the colour of its rating. Karma and the last 7 days are one value per player. (**Columns** can
+  put the ship line on top instead; see below);
 - win rate and battles appear first, then PR and ship stats, then the rest;
 - **hover** a row for the full breakdown and where each number comes from;
 - **double-click** a player for their profile in Foretop; right-click for the
@@ -159,8 +160,9 @@ height) do the tables scroll.
 
 **Columns** (right, above the tables) chooses what the tables show. *Statistics*: tick or untick battles, win rate,
 damage, XP, PR, karma and the last 7 days. *Lines in each row*: **In this ship** and **Whole account**; one of the
-two always stays. **Whole account first** puts the account line on top as the large one and the ship line below it
-(it matters only while both lines are shown). Right-clicking a column header opens the same list. Player and ship always show. The choice is kept
+two always stays. **Whole account first**, ticked unless you untick it, puts the account line on top as the large
+one and the ship line below it; unticked, the ship line is the upper, large one, as it was up to 1.14.2 (it matters
+only while both lines are shown). Right-clicking a column header opens the same list. Player and ship always show. The choice is kept
 for the next start; the button reads "Columns 5/7" with five statistics ticked, and **Show all** brings everything
 back. A ticked column can still be left out when it has no data (PR outside Random battles, karma with the lookup
 off, XP and 7 days in compact mode) or when the window is too narrow. Up to 1.13 the ship's statistics were four
@@ -187,7 +189,7 @@ with thousands of low-tier battles are not flattered by them. Choose **All tiers
 - Battles, win rate, damage, XP and PR are recalculated from the player's official per-ship statistics: the totals
   of every eligible ship are added up, then divided (win rate = wins ÷ battles, average damage = damage ÷ battles,
   and so on; never an average of per-ship averages). PR uses the same formula and expected values, over the same ships.
-- **A set filter replaces the account line.** The lower line of every cell then shows the filtered values in place
+- **A set filter replaces the account line.** The account line of every cell then shows the filtered values in place
   of the whole account, and is marked with the filter ("VIII+") in place of ACCT. With **All tiers** it is the whole
   account again. The ship line is never filtered: it is that one ship. Team averages and the strength estimate follow
   the account line. (Up to 1.13 a switch chose Overall, Filtered or Both; it is gone, and a filter that was set to

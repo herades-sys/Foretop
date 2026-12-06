@@ -165,8 +165,13 @@ public class LiveBattleLayoutTests(AppFixture app)
             TextBlock shipPr = Line(table, "ShipPrText"), accountPr = Line(table, "PrText");
             TextBlock shipLabel = Label(table, "SHIP"), accountLabel = Label(table, "ACCT");
 
-            // As it always was: in this ship on top and large, the account below and small.
-            Assert.False(table.AccountOnTop);
+            // Unticked, as it was up to 1.14.2: in this ship on top and large, the account below and small.
+            Assert.True(live.AccountLineFirst); // ticked unless turned off
+            Assert.All(Tables(view), t => Assert.True(t.AccountOnTop));
+            live.AccountLineFirst = false;
+            await Settle();
+            Assert.All(Tables(view), t => Assert.False(t.AccountOnTop));
+            Assert.Equal(rowHeight, table.Grid.RowHeight, 3);
             Assert.True(Top(ship, table) < Top(account, table));
             Assert.True(Top(shipLabel, table) < Top(accountLabel, table));
             Assert.True(ship.FontSize > account.FontSize);
