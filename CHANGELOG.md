@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.4 — 2026-12-18
 
 - **Your own statistics follow your battles.** Statistics are reused from the cache for an hour, yours included: in
   Live Battle your own row showed the same figures battle after battle, and your own profile lacked the battles
