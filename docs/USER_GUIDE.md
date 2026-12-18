@@ -206,7 +206,9 @@ performance; it is not a prediction of the result.
 
 **Open replay…** shows the teams of any `.wowsreplay` file, without the game.
 
-**Refresh** fetches fresh statistics and ignores the cache.
+**Refresh** fetches fresh statistics and ignores the cache. Your own row needs no Refresh: when a battle starts,
+your own statistics are fetched again, so the battles you have just played are counted (a battle you left early is
+counted once it has ended on the server).
 
 ## 4. Player Profiles
 
@@ -218,6 +220,7 @@ An open profile has the player's name, clan and server at the top, with the favo
 cache), **Export** (saves the ships listed on the Ships tab as a CSV file), **Official profile** and
 **wows-numbers** (open the player's page there), and a small menu with **Copy name** and **Copy account ID**. In a
 narrow window all of them are behind **More**. The arrow left of the name leads back to the lists and the name box.
+Your own profile is fetched from Wargaming each time it opens; other players' profiles are reused for the cache time.
 
 Under the head is a strip of tiles: victories, defeats, win rate, average damage, Personal Rating (with the step of
 the rating scale in a word), frags, experience, survival, planes destroyed and Ranked battles. Point at a tile to
@@ -688,7 +691,7 @@ all sections take effect when you press **Save**.
 | Compact mode | Fewer columns, tighter rows. |
 | Start with Windows / minimised | Launch on sign-in. |
 | Show the startup screen | While Foretop opens: checks its data, the game folder, the Wargaming API and GitHub for updates, then opens the main window by itself (click or Enter to skip the wait). Never shown when starting minimised. |
-| Cache times | How long statistics are reused before fetching again. |
+| Cache times | How long statistics are reused before fetching again. Your own statistics are fetched again at every battle start and whenever your own profile opens, whatever is set here. |
 
 ## 10. Troubleshooting
 

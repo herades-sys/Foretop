@@ -68,10 +68,16 @@ public sealed class PlayerStatsService
 
     /// <param name="withExtras">False leaves out what only a battle table and a profile show: karma (a third party is
     /// asked about every player) and the clans' leagues. The table of Player Search loads its rows that way.</param>
+    /// <param name="ownFresh">The local player (<see cref="PlayerRequest.Relation"/> 0) is asked for and not taken
+    /// from the cache: their own statistics change with every battle they play, and a battle that starts is the next
+    /// one. The others still come from the cache. While the API cannot be reached, the cached copy is shown, marked
+    /// as such, like any other.</param>
     public async Task<IReadOnlyList<PlayerSummary>> LoadAsync(
         string sessionKey, Region region, IReadOnlyList<PlayerRequest> players, RequestPriority priority,
-        CancellationToken ct, bool forceRefresh = false, bool withExtras = true)
+        CancellationToken ct, bool forceRefresh = false, bool withExtras = true, bool ownFresh = false)
     {
+        bool Forced(PlayerRequest p) => forceRefresh || (ownFresh && p.Relation == 0);
+
         var state = new Dictionary<string, PlayerSummary>(StringComparer.OrdinalIgnoreCase);
         var gate = new object();
         // Changes not announced yet, oldest first, and whether a thread is announcing them right now.
@@ -165,7 +171,8 @@ public sealed class PlayerStatsService
             }
 
             // 2. Account totals, one batched call for everything not cached.
-            var infos = await GetAccountInfosAsync(region, known.Select(h => ids[h.Name]).ToList(), priority, forceRefresh, ct)
+            var forced = known.Where(Forced).Select(h => ids[h.Name]).ToHashSet();
+            var infos = await GetAccountInfosAsync(region, known.Select(h => ids[h.Name]).ToList(), priority, forced, ct)
                 .ConfigureAwait(false);
             foreach (var h in known)
             {
@@ -220,7 +227,7 @@ public sealed class PlayerStatsService
                 var id = ids[h.Name];
                 try
                 {
-                    var (ships, shipsStale) = await GetShipStatsAsync(region, id, priority, forceRefresh, ct).ConfigureAwait(false);
+                    var (ships, shipsStale) = await GetShipStatsAsync(region, id, priority, Forced(h), ct).ConfigureAwait(false);
                     var perf = ships
                         .Select(x => (x.ShipId, Totals: StatTotals.From(x.Pvp), x.LastBattleTime))
                         .Where(x => x.Totals is { Battles: > 0 } && IsTestShip?.Invoke(x.ShipId) != true)
@@ -404,8 +411,9 @@ public sealed class PlayerStatsService
     /// <param name="Unavailable">The API could not be reached and nothing was cached: unknown, not "no data".</param>
     private sealed record AccountEntry(AccountInfoDto Dto, DateTimeOffset FetchedAt, bool Stale = false, bool Unavailable = false);
 
+    /// <param name="forced">The accounts asked for whatever the cache holds (a refresh, the local player).</param>
     private async Task<Dictionary<long, AccountEntry?>> GetAccountInfosAsync(
-        Region region, List<long> ids, RequestPriority priority, bool force, CancellationToken ct)
+        Region region, List<long> ids, RequestPriority priority, HashSet<long> forced, CancellationToken ct)
     {
         var maxAge = TimeSpan.FromMinutes(_settings().PlayerCacheMinutes);
         var result = new Dictionary<long, AccountEntry?>();
@@ -414,7 +422,7 @@ public sealed class PlayerStatsService
         foreach (var id in ids)
         {
             var c = _cache.Get(region, KindAccount, Key(id));
-            if (IsFresh(c, maxAge, force))
+            if (IsFresh(c, maxAge, forced.Contains(id)))
                 result[id] = c.Json is null ? null : new AccountEntry(Deserialize<AccountInfoDto>(c.Json), c.FetchedAt);
             else
             {

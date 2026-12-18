@@ -434,8 +434,11 @@ public sealed partial class ProfileViewModel : ObservableObject
         try
         {
             var server = region ?? _host.Region;
+            // Your own profile is asked for every time it opens: it changes with every battle you play, and the copy
+            // in the cache would lack the battles since it was fetched.
+            var own = server == _host.Region && string.Equals(name, _host.Settings.Current.PlayerName, StringComparison.OrdinalIgnoreCase);
             var result = await _host.Stats.LoadAsync("profile:" + name, server, [new PlayerRequest(name, 1, 0, false)],
-                RequestPriority.Normal, ct, force);
+                RequestPriority.Normal, ct, force || own);
             if (ct.IsCancellationRequested) return;
             var p = result[0];
             Show(p, server);

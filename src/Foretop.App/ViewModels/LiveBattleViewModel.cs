@@ -849,7 +849,10 @@ public sealed partial class LiveBattleViewModel : ObservableObject
             var requests = info.Vehicles.Select(v => new PlayerRequest(v.Name, v.Relation, v.ShipId, v.IsBot)).ToList();
             // On a worker thread: with every answer cached the load has no real wait in it, and its hundred database
             // reads and 24 unpacked answers would all run here on the UI thread. Updates come back through PlayerUpdated.
-            var result = await Task.Run(() => _host.Stats.LoadAsync(key, region, requests, RequestPriority.High, ct, forceRefresh), ct);
+            // Your own statistics change with every battle you play: for the battle running now they are asked for
+            // again (two requests), while the other players come from the cache. A battle opened from a file is not
+            // the next battle after your last one, so it takes the cache for everyone.
+            var result = await Task.Run(() => _host.Stats.LoadAsync(key, region, requests, RequestPriority.High, ct, forceRefresh, ownFresh: live), ct);
             if (ct.IsCancellationRequested)
             {
                 if (live && save) SaveHistory(info, region, null, "live"); // roster at least

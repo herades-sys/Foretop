@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Your own statistics follow your battles.** Statistics are reused from the cache for an hour, yours included: in
+  Live Battle your own row showed the same figures battle after battle, and your own profile lacked the battles
+  since it was last fetched. When a battle starts, Foretop now asks Wargaming for your own account and ship
+  statistics again (two requests; the other players still come from the cache), and your own profile is fetched
+  each time it opens. While the API cannot be reached, the cached figures are shown, marked as such, as before.
+
 ## 1.14.3 — 2026-12-06
 
 - **Live Battle: the whole account stands on top.** With both lines of a row shown, the account line (or the line

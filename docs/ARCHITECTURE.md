@@ -119,6 +119,11 @@ statistics; `ships/stats` omits them and lists them in `meta.hidden`.
 Measured 2026-11-14 on EU with 22 real players: 23 requests, 3.2 s; the same
 battle again from cache: 0 requests, 0.1 s.
 
+**The local player is not taken from the cache** for the battle running now (`PlayerStatsService.LoadAsync` with
+`ownFresh`, set by Live Battle for a live battle; 1 `account/info` + 1 `ships/stats`): their statistics change with
+every battle they play, and within the cache time their row would repeat the figures of an hour ago. The profile
+page does the same for the own profile (`PlayerName` of the settings, on the server of the settings).
+
 **Clan Battles league (not the documented API).** The API above has no league. `ClanLeagueClient` reads it from
 Wargaming's clan site: `GET https://clans.worldofwarships.eu/api/clanbase/<clan id>/claninfo/` (`.com` for NA,
 `.asia`), one request per clan, at most four at a time, no application ID, outside the scheduler and its rate limit
