@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.5 — 2026-12-27
 
 - **New theme: Deep Navy and Gold.** A dark theme under Settings → Appearance → Theme: deep navy surfaces, warm
   white text and gold for the accent, the active page and the main buttons, like a ship's dress uniform. Your own
