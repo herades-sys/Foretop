@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **New theme: Deep Navy and Gold.** A dark theme under Settings → Appearance → Theme: deep navy surfaces, warm
+  white text and gold for the accent, the active page and the main buttons, like a ship's dress uniform. Your own
+  row in Live Battle is tinted gold. Rating, class, league and armour colours are those of the other dark themes,
+  and every text, rating and league colour keeps a contrast of at least 4.5:1 on every kind of row.
+- **New theme: Wardroom.** A warm dark theme, the only dark one that is not blue: mahogany brown surfaces, cream
+  text, copper for the accent, the active page and the main buttons, and serif headings as in Chart Room. Your own
+  row in Live Battle is verdigris green. Rating, class and league colours follow the other dark themes and keep a
+  contrast of at least 4.5:1 on every kind of row.
+- **Fixed: the text of the main buttons was hard to read.** "Save", "Search", "Open replay…" and the other main
+  buttons showed their text in the normal text colour instead of the colour each theme sets for them: light on a
+  bright button in Dark, Steel, Combat Information Center and Neon Christmas (a contrast of 1.6 to 2.5:1), dark on
+  blue in Light. The text now has the button's own colour, at least 4.5:1 in every theme: dark on the bright
+  buttons of the dark themes, white in Light; Chart Room looks as before. "Delete" buttons show their text in red,
+  like their border.
+
 ## 1.14.4 — 2026-12-18
 
 - **Your own statistics follow your battles.** Statistics are reused from the cache for an hour, yours included: in

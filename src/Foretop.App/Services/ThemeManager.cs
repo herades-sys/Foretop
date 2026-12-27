@@ -16,6 +16,7 @@ public static class ThemeManager
     [
         ("Dark", "Dark"), ("Light", "Light"),
         ("Steel", "Steel"), ("Chart Room", "ChartRoom"), ("Combat Information Center", "CIC"),
+        ("Deep Navy and Gold", "NavyGold"), ("Wardroom", "Wardroom"),
         // Seasonal, temporary: to be archived after the holidays (a saved "Neon Christmas" setting then falls back to System).
         ("Neon Christmas", "NeonChristmas"),
     ];

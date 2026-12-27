@@ -578,8 +578,8 @@ Changes:
   new one created; one instance per Windows session (a second launch brings the first
   to the front); unobserved task and unhandled exceptions are logged.
 - **Theme:** System (Windows' light or dark setting, read at start and when Settings are saved), Dark, Light, Steel,
-  Chart Room, Combat Information Center and the seasonal Neon Christmas; switchable while running; the title bar
-  follows the theme.
+  Chart Room, Combat Information Center, Deep Navy and Gold, Wardroom and the seasonal Neon Christmas; switchable
+  while running; the title bar follows the theme.
 - Software rendering (`--software`) saves about 20 MB but costs smoothness, so it
   stays a diagnostic switch rather than the default.
 

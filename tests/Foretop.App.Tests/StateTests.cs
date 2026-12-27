@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Foretop.App.Services;
 using Foretop.App.ViewModels;
 using Foretop.App.Views;
 
@@ -41,6 +42,86 @@ public class ThemeColourTests(AppFixture app)
     {
         var brush = await Task.Run(() => RatingBrushConverter.Res("Accent"));
         Assert.True(brush.IsFrozen); // usable from any thread, as before
+    }
+
+    /// <summary>
+    /// Every palette has each key of the Dark one, of the same kind. A view asks for these by name in any theme, and
+    /// a missing one would only show when that view is opened in that theme.
+    /// </summary>
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Steel")]
+    [InlineData("ChartRoom")]
+    [InlineData("CIC")]
+    [InlineData("NavyGold")]
+    [InlineData("Wardroom")]
+    [InlineData("NeonChristmas")]
+    public Task Every_palette_has_every_key_of_the_Dark_one(string file) => app.OnUi(() =>
+    {
+        var asm = typeof(App).Assembly.GetName().Name;
+        ResourceDictionary Palette(string name) => new() { Source = new Uri($"/{asm};component/Themes/Colors.{name}.xaml", UriKind.Relative) };
+        var (dark, palette) = (Palette("Dark"), Palette(file));
+        foreach (var key in dark.Keys)
+            Assert.True(palette.Contains(key) && palette[key].GetType() == dark[key].GetType(), $"{file}: {key} is missing or of another kind");
+    });
+
+    /// <summary>
+    /// A button shows its text in its own Foreground: the main buttons in AccentButtonFg and the deleting ones in
+    /// StatusRed (before, the TextBlock style gave every label the Text colour, light on the bright main buttons).
+    /// </summary>
+    [Theory]
+    [InlineData("AccentButton", "AccentButtonFg")]
+    [InlineData("DangerButton", "StatusRed")]
+    [InlineData(null, "Text")]
+    public Task The_text_of_a_button_has_the_colour_of_its_style(string? style, string colour) => app.OnUi(() =>
+    {
+        var button = new Button { Content = "Save" };
+        if (style is not null) button.Style = (Style)Application.Current.FindResource(style);
+        button.Measure(new Size(300, 100));
+        button.Arrange(new Rect(button.DesiredSize));
+
+        static TextBlock? Label(DependencyObject parent)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if ((child as TextBlock ?? Label(child)) is { } found) return found;
+            }
+            return null;
+        }
+        var label = Assert.IsType<TextBlock>(Label(button));
+        Assert.Equal("Save", label.Text);
+        Assert.Equal(Assert.IsType<SolidColorBrush>(Application.Current.FindResource(colour)).Color, Assert.IsType<SolidColorBrush>(label.Foreground).Color);
+        Assert.Equal(Application.Current.FindResource("UiFont"), label.FontFamily); // the font of every other text
+    });
+
+    /// <summary>The text of a main button and of a deleting one can be read in every theme.</summary>
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    [InlineData("Steel")]
+    [InlineData("ChartRoom")]
+    [InlineData("CIC")]
+    [InlineData("NavyGold")]
+    [InlineData("Wardroom")]
+    [InlineData("NeonChristmas")]
+    public Task Every_theme_has_button_text_that_can_be_read(string file) => app.OnUi(() =>
+    {
+        var asm = typeof(App).Assembly.GetName().Name;
+        var palette = new ResourceDictionary { Source = new Uri($"/{asm};component/Themes/Colors.{file}.xaml", UriKind.Relative) };
+        Color Of(string key) => Assert.IsType<SolidColorBrush>(palette[key]).Color;
+
+        foreach (var (text, on) in new[] { ("AccentButtonFg", "AccentButtonBg"), ("StatusRed", "RowHover"), ("Text", "RowHover") })
+            Assert.True(RatingColourTests.Contrast(Of(text), Of(on)) >= 4.5, $"{file}: {text} on {on} is {RatingColourTests.Contrast(Of(text), Of(on)):0.00}:1");
+    });
+
+    [Theory]
+    [InlineData("Deep Navy and Gold")]
+    [InlineData("Wardroom")]
+    public void A_new_theme_is_offered_in_Settings_and_kept_as_a_saved_setting(string name)
+    {
+        Assert.Contains(name, ThemeManager.Options);
+        Assert.Equal(name, ThemeManager.Resolve(name)); // not replaced by System's light or dark
     }
 }
 

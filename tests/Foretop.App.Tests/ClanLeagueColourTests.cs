@@ -32,6 +32,8 @@ public class ClanLeagueColourTests(AppFixture app)
     [InlineData("Steel")]
     [InlineData("ChartRoom")]
     [InlineData("CIC")]
+    [InlineData("NavyGold")]
+    [InlineData("Wardroom")]
     [InlineData("NeonChristmas")]
     public Task Every_theme_has_five_league_colours_that_can_be_read_on_every_row(string file) => app.OnUi(() =>
     {
@@ -51,7 +53,7 @@ public class ClanLeagueColourTests(AppFixture app)
     public Task The_dark_themes_show_the_colours_of_the_game() => app.OnUi(() =>
     {
         var asm = typeof(App).Assembly.GetName().Name;
-        foreach (var file in new[] { "Dark", "Steel", "CIC", "NeonChristmas" })
+        foreach (var file in new[] { "Dark", "Steel", "CIC", "NavyGold", "Wardroom", "NeonChristmas" })
         {
             var palette = new ResourceDictionary { Source = new Uri($"/{asm};component/Themes/Colors.{file}.xaml", UriKind.Relative) };
             foreach (var (key, colour) in Keys.Zip(["#cda4ff", "#bee7bd", "#e3d6a0", "#cce4e4", "#cc9966"]))

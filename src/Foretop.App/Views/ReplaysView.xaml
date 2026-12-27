@@ -330,7 +330,8 @@
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconPlay}" Style="{StaticResource ButtonIcon}" StrokeThickness="0" Width="9" Height="10"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            <TextBlock Text="Open selected" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Open selected" Margin="7,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>

@@ -41,6 +41,8 @@ public class RatingColourTests(AppFixture app)
     [InlineData("Steel")]
     [InlineData("ChartRoom")]
     [InlineData("CIC")]
+    [InlineData("NavyGold")]
+    [InlineData("Wardroom")]
     [InlineData("NeonChristmas")]
     public Task Every_theme_has_six_rating_colours_that_can_be_read_on_every_row(string file) => app.OnUi(() =>
     {
@@ -55,7 +57,7 @@ public class RatingColourTests(AppFixture app)
     });
 
     /// <summary>WCAG 2 contrast ratio of two opaque colours.</summary>
-    private static double Contrast(Color a, Color b)
+    internal static double Contrast(Color a, Color b)
     {
         static double Lum(Color c)
         {

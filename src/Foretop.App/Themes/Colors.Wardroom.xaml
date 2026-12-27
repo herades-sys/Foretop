@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Foretop theme "Wardroom": generated from its design tokens (design canvas "Foretop design themes").
+         Every key of Colors.Dark.xaml is here; keep them in step. -->
+    <SolidColorBrush x:Key="Bg" Color="#130E0B" />
+    <SolidColorBrush x:Key="Sidebar" Color="#19130F" />
+    <SolidColorBrush x:Key="Input" Color="#17110D" />
+    <SolidColorBrush x:Key="Panel" Color="#201814" />
+    <SolidColorBrush x:Key="Panel2" Color="#2B211B" />
+    <SolidColorBrush x:Key="Selected" Color="#40301F" />
+    <SolidColorBrush x:Key="Border" Color="#3D3027" />
+    <SolidColorBrush x:Key="Border2" Color="#57463A" />
+    <SolidColorBrush x:Key="InputBorder" Color="#917E6C" />
+    <SolidColorBrush x:Key="RowHover" Color="#2E231C" />
+    <SolidColorBrush x:Key="RowSelected" Color="#3D2C20" />
+    <SolidColorBrush x:Key="SelfRow" Color="#1C302B" />
+    <SolidColorBrush x:Key="AltRow" Color="#251C17" />
+    <SolidColorBrush x:Key="NavActive" Color="#33E8A274" />
+    <SolidColorBrush x:Key="Text" Color="#F5EBDC" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#DDD0BE" />
+    <SolidColorBrush x:Key="TextDim" Color="#C2B4A2" />
+    <SolidColorBrush x:Key="TextFaint" Color="#A89987" />
+    <SolidColorBrush x:Key="Accent" Color="#E8A274" />
+    <SolidColorBrush x:Key="AccentLight" Color="#F3C3A2" />
+    <SolidColorBrush x:Key="AccentButtonBg" Color="#D98A55" />
+    <SolidColorBrush x:Key="AccentButtonFg" Color="#19130F" />
+    <SolidColorBrush x:Key="StatusGreen" Color="#5CC78F" />
+    <SolidColorBrush x:Key="StatusAmber" Color="#EFAE55" />
+    <SolidColorBrush x:Key="StatusRed" Color="#F5827B" />
+    <SolidColorBrush x:Key="NoticeBg" Color="#33270F" />
+    <SolidColorBrush x:Key="Friendly" Color="#A4ECE0" />
+    <SolidColorBrush x:Key="ChatOverlay" Color="#E019130F" />
+    <SolidColorBrush x:Key="Enemy" Color="#EF796F" />
+    <SolidColorBrush x:Key="RateRed" Color="#F5827B" />
+    <SolidColorBrush x:Key="RateOrange" Color="#EC9C69" />
+    <SolidColorBrush x:Key="RateYellow" Color="#E6C453" />
+    <SolidColorBrush x:Key="RateGreen" Color="#5CC78F" />
+    <SolidColorBrush x:Key="RateTeal" Color="#5CCBD0" />
+    <SolidColorBrush x:Key="RatePurple" Color="#C29BFF" />
+    <SolidColorBrush x:Key="ClassDD" Color="#8FC0F2" />
+    <SolidColorBrush x:Key="ClassCA" Color="#A3D98F" />
+    <SolidColorBrush x:Key="ClassBB" Color="#EFC06A" />
+    <SolidColorBrush x:Key="ClassCV" Color="#CDA4F6" />
+    <SolidColorBrush x:Key="ClassSS" Color="#72D9CD" />
+    <SolidColorBrush x:Key="LeagueHurricane" Color="#CDA4FF" />
+    <SolidColorBrush x:Key="LeagueTyphoon" Color="#BEE7BD" />
+    <SolidColorBrush x:Key="LeagueStorm" Color="#E3D6A0" />
+    <SolidColorBrush x:Key="LeagueGale" Color="#CCE4E4" />
+    <SolidColorBrush x:Key="LeagueSquall" Color="#CC9966" />
+    <SolidColorBrush x:Key="Armour1" Color="#9A7AD1" />
+    <SolidColorBrush x:Key="Armour2" Color="#2FB3A3" />
+    <SolidColorBrush x:Key="Armour3" Color="#8DC63F" />
+    <SolidColorBrush x:Key="Armour4" Color="#F2B33D" />
+    <SolidColorBrush x:Key="Armour5" Color="#E8604B" />
+    <SolidColorBrush x:Key="ArmourNone" Color="#7A6E64" />
+
+    <!-- Shape, type and density -->
+    <CornerRadius x:Key="RadiusCard">6</CornerRadius>
+    <CornerRadius x:Key="RadiusSection">4</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">4</CornerRadius>
+    <CornerRadius x:Key="RadiusChip">12</CornerRadius>
+    <CornerRadius x:Key="RadiusSmall">3</CornerRadius>
+    <FontFamily x:Key="ThemeFontUi">Segoe UI</FontFamily>
+    <FontFamily x:Key="ThemeFontHeading">Georgia</FontFamily>
+    <sys:Double x:Key="RowHeight">28</sys:Double>
+    <sys:Boolean x:Key="IsDarkTheme">True</sys:Boolean>
+</ResourceDictionary>
